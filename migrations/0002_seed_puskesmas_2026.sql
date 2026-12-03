@@ -1,12 +1,12 @@
-INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('af8b1475-56ed-47f9-bebb-c986bbf3c12b', 'ENCO HQ (Admin)', 'HQ-001', 'PRO', 'ACTIVE', NULL, 10, '2026-12-03T14:45:10.532Z');
+INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('13e772e9-2635-4793-99f4-bbe261d6719c', 'ENCO HQ (Admin)', 'HQ-001', 'PRO', 'ACTIVE', NULL, 10, '2026-12-03T15:02:09.485Z');
 
-INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('a07f00d6-a842-4d7a-a548-5c55cb49c20a', 'af8b1475-56ed-47f9-bebb-c986bbf3c12b', 'admin@enco.id', '8c9b90681f19ac0f81eb93722477d53a:08cf6fcd6933385276735aef6b1bb7de7feff540a92f1496bc5dd96849004573f59f5705233f91cdc05ef25a68f08e0e1de6937c69ca9ae9b4350231993ba62c', 'Superadmin ENCO', 'SUPERADMIN', 1, '2026-12-03T14:45:10.532Z');
+INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('5ca4700a-0a63-49f0-8ca7-2fb7ca0910dc', '13e772e9-2635-4793-99f4-bbe261d6719c', 'admin@enco.id', '304639511495c020ca9027ab07fdd248:f046da228d55d9b3d720e6cdc0d342b606f29aa4c07033bc59e352c44ad413850d3726df95e699159863d389e3614a44e7c5d97d039e6b6cbcd2f811d8dc785b', 'Superadmin ENCO', 'SUPERADMIN', 1, '2026-12-03T15:02:09.485Z');
 
-INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('60d63f43-97d2-40c1-b3a9-f4ecbe9e544c', 'Puskesmas Demo Soreang', '1000099999', 'PRO', 'ACTIVE', '2026-12-10T14:45:10.533Z', 5, '2026-12-03T14:45:10.532Z');
+INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('e28f8811-84dc-4618-a655-c9c82ce65a33', 'Puskesmas Demo Soreang', '1000099999', 'PRO', 'ACTIVE', '2026-12-10T15:02:09.485Z', 5, '2026-12-03T15:02:09.485Z');
 
-INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('336c8740-7e39-40b9-b935-c8a43a55e06a', '60d63f43-97d2-40c1-b3a9-f4ecbe9e544c', 'demo@puskesmas.id', '549aec67c231017ab867ae7b6d2caa6d:a9358b2052a7609f330497bd5cc55c07371011bc2c7086bb5e36d701c332b283f02acb896769ff799d0ae5cd9009ec9f08c719869cab088b4a18cfe0245b6713', 'Petugas Demo', 'TENANT_ADMIN', 1, '2026-12-03T14:45:10.532Z');
+INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('5791ee27-3b75-4351-bcf2-9dbdc1db21ad', 'e28f8811-84dc-4618-a655-c9c82ce65a33', 'demo@puskesmas.id', 'abd521ef3938d304ab2e94e1e695ff93:c74ff2a4287f5b154546aeb2614e6f648ffe95f78e91b1cf25ae3869b726e358d3e9654d4da48d61da78312e970215a2e71e41a37dc453b7c095410342d53bbb', 'Petugas Demo', 'TENANT_ADMIN', 1, '2026-12-03T15:02:09.485Z');
 
-INSERT OR IGNORE INTO announcements (id, title, message, level, is_active, created_at) VALUES ('3a533410-214e-4921-b892-a933dd383994', 'Selamat Datang di ENCO Pro SaaS', 'Portal khusus Puskesmas mitra di luar PKM Banjaran Kota. Tersedia paket Pro 1 Hari, 7 Hari, dan 30 Hari.', 'info', 1, '2026-12-03T14:45:10.532Z');
+INSERT OR IGNORE INTO announcements (id, title, message, level, is_active, created_at) VALUES ('c201835d-52b7-41f6-ae23-fd501fc6c5ce', 'Selamat Datang di ENCO Pro SaaS', 'Portal khusus Puskesmas mitra di luar PKM Banjaran Kota. Tersedia paket Pro 1 Hari, 7 Hari, dan 30 Hari.', 'info', 1, '2026-12-03T15:02:09.485Z');
 
 INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES
 ('1000126725', 'PUSKESMAS BAKONGAN', 'Jl. T. Tjut Ali Ds. Keude Bakongan, Kec. Bakongan Kode Pos 23773', 'BAKONGAN', 'ACEH SELATAN', 'ACEH'),
@@ -2004,7 +2004,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000088533', 'PUSKESMAS SERI TANJUNG', 'R Ds. Sri Tanjung.Kec.Tanjung Batu', 'TANJUNG BATU', 'OGAN ILIR', 'SUMATERA SELATAN'),
 ('1000088349', 'PUSKESMAS TANJUNG RAJA', 'Jl. Kesehatan No. 54, Kel. Tanjung Raja, Kec. Tanjung Raja', 'TANJUNG RAJA', 'OGAN ILIR', 'SUMATERA SELATAN'),
 ('1000088519', 'PUSKESMAS KERINJING', 'E Jl. Raya Lintas Timur, Desa Kerinjing , Kec.Tanjung Raja', 'TANJUNG RAJA', 'OGAN ILIR', 'SUMATERA SELATAN'),
-('1000088375', 'PUSKESMAS INDRALAYA', 'T Jl. Raya Lintas Timur Km. 36, Kel. Indralaya Mulya,   Kec. Indralaya', 'INDRALAYA', 'OGAN ILIR', 'SUMATERA SELATAN'),
+('1000088375', 'PUSKESMAS INDRALAYA', 'T Jl. Raya Lintas Timur Km. 36, Kel. Indralaya Mulya, Kec. Indralaya', 'INDRALAYA', 'OGAN ILIR', 'SUMATERA SELATAN'),
 ('1000088569', 'PUSKESMAS TALANG AUR', 'N Ds. Talang Alur, Kec.Indralaya', 'INDRALAYA', 'OGAN ILIR', 'SUMATERA SELATAN'),
 ('1000088399', 'PUSKESMAS PEMULUTAN', 'Ds. Pemulutan Ulu, Kec. Pemulutan', 'PEMULUTAN', 'OGAN ILIR', 'SUMATERA SELATAN'),
 ('1000088492', 'PUSKESMAS PEGAYUT', 'E Ds. Pegayut, Kec. Pemulutan', 'PEMULUTAN', 'OGAN ILIR', 'SUMATERA SELATAN'),
@@ -3094,7 +3094,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000064836', 'PUSKESMAS PANCA', 'Kp. Panca RT 03 RW 04 Desa Nagrak Kec. Pacet', 'PACET', 'BANDUNG', 'JAWA BARAT'),
 ('1000064678', 'PUSKESMAS KERTA SARI', 'Jl. Lebaksari Ds. Cibeureum Kec. Kertasari', 'KERTASARI', 'BANDUNG', 'JAWA BARAT'),
 ('1000064898', 'PUSKESMAS SANTOSA', 'N Jl. Raya Santosa Ds. Santosa, Kec. Kertasari', 'KERTASARI', 'BANDUNG', 'JAWA BARAT'),
-('1000064654', 'PUSKESMAS RANCA MALAKA ENDAH', 'A Jl. Desa Bojongmalaka     Jatimekar', 'BALEENDAH', 'BANDUNG', 'JAWA BARAT'),
+('1000064654', 'PUSKESMAS RANCA MALAKA ENDAH', 'A Jl. Desa Bojongmalaka Jatimekar', 'BALEENDAH', 'BANDUNG', 'JAWA BARAT'),
 ('1000064915', 'PUSKESMAS JELEKONG', 'I Jl. Raya Laswi No. 705 Kel. Wargamekar, Kec. Baleendah', 'BALEENDAH', 'BANDUNG', 'JAWA BARAT'),
 ('1000065062', 'PUSKESMAS BALEENDAH', 'R Jl. Raya Banjaran Km 11,5, Kec. Baleendah', 'BALEENDAH', 'BANDUNG', 'JAWA BARAT'),
 ('1000064795', 'PUSKESMAS CIKARO', 'Jl. Kesehatan No.21 Ds. Majakerta Rt. 03 RW 03 Kec. Majalaya', 'MAJALAYA', 'BANDUNG', 'JAWA BARAT'),
@@ -3377,7 +3377,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES
 ('1000142145', 'PUSKESMAS LEUWIMUNDING', 'Jl. Raya Utara Leuwimunding No. 54', 'LEUWIMUNDING', 'MAJALENGKA', 'JAWA BARAT'),
 ('1000141907', 'PUSKESMAS JATIWANGI', 'Jalan Lanud S. Sukani No. 01', 'JATIWANGI', 'MAJALENGKA', 'JAWA BARAT'),
-('1000141995', 'PUSKESMAS LOJI', 'Jl. Raya Jatiwangi     Tonjong Dusun Wage RT 002/RW 009', 'JATIWANGI', 'MAJALENGKA', 'JAWA BARAT'),
+('1000141995', 'PUSKESMAS LOJI', 'Jl. Raya Jatiwangi Tonjong Dusun Wage RT 002/RW 009', 'JATIWANGI', 'MAJALENGKA', 'JAWA BARAT'),
 ('1000142119', 'PUSKESMAS BALIDA', 'Jalan Margasopana No. 1, RT. 004 RW. 002', 'DAWUAN', 'MAJALENGKA', 'JAWA BARAT'),
 ('1000142092', 'PUSKESMAS KADIPATEN', 'Blok Kamun, RT.001 RW.003', 'KADIPATEN', 'MAJALENGKA', 'JAWA BARAT'),
 ('1000142121', 'PUSKESMAS KERTAJATI', 'Blok Cuyu No. 90', 'KERTAJATI', 'MAJALENGKA', 'JAWA BARAT'),
@@ -4006,7 +4006,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000121373', 'PUSKESMAS MAJENANG I', 'Jl. Raya Cilopadang No. 49, Kec. Majenang', 'MAJENANG', 'CILACAP', 'JAWA TENGAH'),
 ('1000121397', 'PUSKESMAS MAJENANG II', 'Jl.Margasari No.66 Ds. Jenang Kec. Majenang', 'MAJENANG', 'CILACAP', 'JAWA TENGAH'),
 ('1000121050', 'PUSKESMAS WANAREJA I', 'Jl. Tanjung No. 6, Kec. Wanareja', 'WANAREJA', 'CILACAP', 'JAWA TENGAH'),
-('1000121385', 'PUSKESMAS WANAREJA II', 'Jl. Raya M  luwung Tarisi, Kec. Wanareja', 'WANAREJA', 'CILACAP', 'JAWA TENGAH'),
+('1000121385', 'PUSKESMAS WANAREJA II', 'Jl. Raya M luwung Tarisi, Kec. Wanareja', 'WANAREJA', 'CILACAP', 'JAWA TENGAH'),
 ('1000121103', 'PUSKESMAS DAYEUH LUHUR II', 'Jl. Raya Panulisan-Warungbatok, Kec. Dayeuhluhur', 'DAYEUHLUHUR', 'CILACAP', 'JAWA TENGAH'),
 ('1000121165', 'PUSKESMAS DAYEUH LUHUR I', 'Jl. Jendral Sudirman No. 97 Kec. Dayeuhluhur', 'DAYEUHLUHUR', 'CILACAP', 'JAWA TENGAH'),
 ('1000121191', 'PUSKESMAS SAMPANG', 'Jl. Tugu Barat No. 27 Sampang, Kec. Sampang', 'SAMPANG', 'CILACAP', 'JAWA TENGAH'),
@@ -4538,7 +4538,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000119760', 'PUSKESMAS PAKIS AJI', 'Jl. Jepara-Lebak Km.12, Lebak, Kec. Pakis Aji', 'PAKIS AJI', 'JEPARA', 'JAWA TENGAH'),
 ('1000119681', 'PUSKESMAS DONOROJO', 'Ds. Clering RT 01 RW 01, Kec. Donorojo', 'DONOROJO', 'JEPARA', 'JAWA TENGAH'),
 ('1000097273', 'PUSKESMAS MRANGGEN 3', 'Jl. Pucang Gading Raya No. 54.Batu Sari, Kec. Mranggen', 'MRANGGEN', 'DEMAK', 'JAWA TENGAH'),
-('1000097352', 'PUSKESMAS MRANGGEN II', 'Jl. Raya Onggorawe     Mranggen Kalimas', 'MRANGGEN', 'DEMAK', 'JAWA TENGAH'),
+('1000097352', 'PUSKESMAS MRANGGEN II', 'Jl. Raya Onggorawe Mranggen Kalimas', 'MRANGGEN', 'DEMAK', 'JAWA TENGAH'),
 ('1000097429', 'PUSKESMAS MRANGGEN 1', 'Jl. Raya Mranggen 90, Kec. Mranggen', 'MRANGGEN', 'DEMAK', 'JAWA TENGAH'),
 ('1000097223', 'PUSKESMAS KARANGAWEN I', 'Jl. Raya Karangawen - Purwodadi Km 21, Kec. Karangawen', 'KARANGAWEN', 'DEMAK', 'JAWA TENGAH'),
 ('1000097405', 'PUSKESMAS KARANGAWEN II', 'RT : 004 RW: 004', 'KARANGAWEN', 'DEMAK', 'JAWA TENGAH'),
@@ -4952,7 +4952,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000067216', 'PUSKESMAS PONJONG I', 'Jln. Sultan Agung No. 62, Kerjo II RT 03 RW 02', 'PONJONG', 'GUNUNGKIDUL', 'YOGYAKARTA'),
 ('1000067199', 'PUSKESMAS RONGKOP', 'Jln. Baran - Wonosari KM 1, Kerdonmiri RT 03 RW 01', 'RONGKOP', 'GUNUNGKIDUL', 'YOGYAKARTA'),
 ('1000067096', 'PUSKESMAS SEMIN I', 'Jln. Raya Semin-Karangmojo Km 0.5 RT. 009 RW. 001', 'SEMIN', 'GUNUNGKIDUL', 'YOGYAKARTA'),
-('1000067175', 'PUSKESMAS SEMIN II', 'Jln. Semin     Manyaran Km 4, Klepu RT. 04 RW. 04', 'SEMIN', 'GUNUNGKIDUL', 'YOGYAKARTA'),
+('1000067175', 'PUSKESMAS SEMIN II', 'Jln. Semin Manyaran Km 4, Klepu RT. 04 RW. 04', 'SEMIN', 'GUNUNGKIDUL', 'YOGYAKARTA'),
 ('1000067149', 'PUSKESMAS NGAWEN II', 'Tancep RT 03 RW 06', 'NGAWEN', 'GUNUNGKIDUL', 'YOGYAKARTA'),
 ('1000067242', 'PUSKESMAS NGAWEN I', 'Jambu RT 01 RW 01', 'NGAWEN', 'GUNUNGKIDUL', 'YOGYAKARTA'),
 ('1000067280', 'PUSKESMAS GEDANGSARI II', 'Plasan RT 03 RW 04', 'GEDANGSARI', 'GUNUNGKIDUL', 'YOGYAKARTA'),
@@ -8769,7 +8769,7 @@ INSERT OR IGNORE INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_no
 ('1000085684', 'PUSKESMAS KONDORAN', 'Lembang Saluallo, Kec. Sanggalla Utara', 'SANGALLA'' UTARA', 'TANA TORAJA', 'SULAWESI SELATAN'),
 ('1000085842', 'PUSKESMAS TUMBANG DATU', 'Lembang Tumbang Datu, Kec. Sanggala Utara', 'SANGALLA'' UTARA', 'TANA TORAJA', 'SULAWESI SELATAN'),
 ('1000085799', 'PUSKESMAS REMBON', 'Kec. Malimbong Balepe', 'MALIMBONG BALEPE''', 'TANA TORAJA', 'SULAWESI SELATAN'),
-('1010697253', 'PUSKESMAS BONE MALIMBONG', 'Jln kanan datu, Lembang Lemo Menduruk Kec. Malimbong  Balepe''', 'MALIMBONG BALEPE''', 'TANA TORAJA', 'SULAWESI SELATAN'),
+('1010697253', 'PUSKESMAS BONE MALIMBONG', 'Jln kanan datu, Lembang Lemo Menduruk Kec. Malimbong Balepe''', 'MALIMBONG BALEPE''', 'TANA TORAJA', 'SULAWESI SELATAN'),
 ('1000085804', 'PUSKESMAS RANO', 'Lembang Rano, Kec. Rano', 'RANO', 'TANA TORAJA', 'SULAWESI SELATAN'),
 ('1000085828', 'PUSKESMAS KURRA', 'N Dusun Peta, Kec. Kurra', 'KURRA', 'TANA TORAJA', 'SULAWESI SELATAN'),
 ('1000101440', 'PUSKESMAS MALANGKE', 'A Jl Dg Manggatta', 'MALANGKE', 'LUWU UTARA', 'SULAWESI SELATAN'),
