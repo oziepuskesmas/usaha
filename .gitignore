@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+.wrangler/
+data/.jwt_secret
+data/enco_saas.db
+data/.jwt_secret
+data/enco_saas.db-wal
+data/.jwt_secret
+data/enco_saas.db-shm
+.DS_Store
+Thumbs.db
