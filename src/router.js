@@ -165,7 +165,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
   }
 
   if (method === "GET" && pathname === "/api/saas/wilayah/puskesmas") {
-    const items = wilayah.getPuskesmasList(
+    const items = await wilayah.getPuskesmasList(
       urlObj.searchParams.get("province_name"),
       urlObj.searchParams.get("regency_name"),
       urlObj.searchParams.get("district_name")
@@ -218,7 +218,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       });
     }
 
-    const exists = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
+    const exists = await db.prepare("SELECT id FROM users WHERE email = ?").get(email);
     if (exists) {
       return sendJson(res, 409, { success: false, error: "Email sudah terdaftar." });
     }
@@ -228,24 +228,24 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     const userId = crypto.randomUUID();
 
     // Akun baru langsung berstatus EXPIRED sampai memilih & mengaktifkan paket 1/7/30 hari
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, created_at)
       VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?)
     `).run(tenantId, puskesmasName, faskesCode, nowIso, province, regency, district, nowIso);
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
       VALUES (?, ?, ?, ?, ?, 'TENANT_ADMIN', 1, ?)
     `).run(userId, tenantId, email, hashPassword(password), fullName, nowIso);
 
     if (deviceId) {
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, last_seen_at, is_active)
         VALUES (?, ?, ?, ?, ?, ?, 1)
       `).run(crypto.randomUUID(), tenantId, userId, deviceId, deviceName, nowIso);
     }
 
-    const tenant = db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
+    const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     const entitlement = computeEntitlement(tenant, 0);
     const token = signJwt({ userId, tenantId, role: "TENANT_ADMIN", deviceId: deviceId || null });
 
@@ -255,7 +255,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       user: { id: userId, email, full_name: fullName, role: "TENANT_ADMIN" },
       tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
       entitlement,
-      announcement: getActiveAnnouncement()
+      announcement: await getActiveAnnouncement()
     });
   }
 
@@ -266,17 +266,17 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     const deviceId = String(body.device_id || "").trim();
     const deviceName = String(body.device_name || "Browser Extension").trim();
 
-    const user = db.prepare("SELECT * FROM users WHERE email = ? AND is_active = 1").get(email);
+    const user = await db.prepare("SELECT * FROM users WHERE email = ? AND is_active = 1").get(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       return sendJson(res, 401, { success: false, error: "Email atau password salah." });
     }
 
-    const tenant = db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
+    const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
     if (!tenant) {
       return sendJson(res, 404, { success: false, error: "Data Puskesmas tidak ditemukan." });
     }
 
-    const usedToday = getTodayUsageCount(tenant.id);
+    const usedToday = await getTodayUsageCount(tenant.id);
     const entitlement = computeEntitlement(tenant, usedToday);
 
     if (entitlement.isSuspended) {
@@ -289,20 +289,17 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
 
     const now = new Date().toISOString();
     if (deviceId) {
-      const existingDev = db
-        .prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?")
+      const existingDev = await db.prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?")
         .get(tenant.id, deviceId);
 
       if (existingDev) {
-        db.prepare("UPDATE devices SET user_id = ?, device_name = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
+        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
           .run(user.id, deviceName, now, existingDev.id);
       } else {
-        const activeCountRow = db
-          .prepare("SELECT COUNT(*) AS cnt FROM devices WHERE tenant_id = ? AND is_active = 1")
+        const activeCountRow = await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE tenant_id = ? AND is_active = 1")
           .get(tenant.id);
         if (activeCountRow.cnt >= entitlement.maxDevices) {
-          const activeDevices = db
-            .prepare("SELECT id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1")
+          const activeDevices = await db.prepare("SELECT id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1")
             .all(tenant.id);
           return sendJson(res, 403, {
             success: false,
@@ -312,7 +309,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
             activeDevices
           });
         }
-        db.prepare(`
+        await db.prepare(`
           INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, last_seen_at, is_active)
           VALUES (?, ?, ?, ?, ?, ?, 1)
         `).run(crypto.randomUUID(), tenant.id, user.id, deviceId, deviceName, now);
@@ -326,16 +323,15 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
       tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
       entitlement,
-      announcement: getActiveAnnouncement()
+      announcement: await getActiveAnnouncement()
     });
   }
 
   // ── 4. Auth: Live Entitlement & Info Akun ────────────────────────────────
   if (method === "GET" && pathname === "/api/saas/entitlement") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const devices = db
-      .prepare("SELECT id, device_id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 ORDER BY last_seen_at DESC")
+    const devices = await db.prepare("SELECT id, device_id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 ORDER BY last_seen_at DESC")
       .all(ctx.tenant.id);
 
     return sendJson(res, 200, {
@@ -344,13 +340,13 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       tenant: { id: ctx.tenant.id, name: ctx.tenant.name, faskes_code: ctx.tenant.faskes_code },
       entitlement: ctx.entitlement,
       devices,
-      announcement: getActiveAnnouncement()
+      announcement: await getActiveAnnouncement()
     });
   }
 
   // ── 5. Auth: Consume Quota & Validasi Menu (Server-Side Gate) ────────────
   if (method === "POST" && pathname === "/api/saas/quota/consume") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
 
     const menu = String(body.menu || "").trim();
@@ -388,20 +384,20 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       }
     }
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO daily_usage (tenant_id, usage_date, count)
       VALUES (?, ?, ?)
       ON CONFLICT(tenant_id, usage_date) DO UPDATE SET count = count + excluded.count
     `).run(ctx.tenant.id, today, count);
 
-    const updatedUsage = getTodayUsageCount(ctx.tenant.id);
+    const updatedUsage = await getTodayUsageCount(ctx.tenant.id);
     const updatedEntitlement = computeEntitlement(ctx.tenant, updatedUsage);
     return sendJson(res, 200, { success: true, entitlement: updatedEntitlement });
   }
 
   // ── 6. Auth: Rekam Hasil Entry Pasien (Single & Batch) ───────────────────
   if (method === "POST" && (pathname === "/api/saas/sync-patient" || pathname === "/api/saas/sync-patients-batch")) {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
 
     const list = pathname.endsWith("-batch")
@@ -419,7 +415,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     let inserted = 0;
     for (const item of list) {
       if (!item || (!item.nik && !item.nama)) continue;
-      insertStmt.run(
+      await insertStmt.run(
         crypto.randomUUID(),
         ctx.tenant.id,
         ctx.user.id,
@@ -443,7 +439,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
 
   // ── 7. Auth: List & Statistik Hasil Entry ────────────────────────────────
   if (method === "GET" && pathname === "/api/saas/entries") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
 
     const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
@@ -453,8 +449,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     let rows;
     if (q) {
       const like = `%${q}%`;
-      rows = db
-        .prepare(`
+      rows = await db.prepare(`
           SELECT id, petugas_name, nik, nama, kategori, no_tiket, status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, created_at
           FROM entry_logs
           WHERE tenant_id = ? AND (LOWER(nama) LIKE ? OR nik LIKE ? OR LOWER(no_tiket) LIKE ?)
@@ -462,8 +457,7 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
         `)
         .all(ctx.tenant.id, like, like, like, limit, offset);
     } else {
-      rows = db
-        .prepare(`
+      rows = await db.prepare(`
           SELECT id, petugas_name, nik, nama, kategori, no_tiket, status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, created_at
           FROM entry_logs
           WHERE tenant_id = ?
@@ -472,9 +466,8 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
         .all(ctx.tenant.id, limit, offset);
     }
 
-    const totalRow = db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ?").get(ctx.tenant.id);
-    const doneRow = db
-      .prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ? AND status_pelayanan LIKE '%Selesai%'")
+    const totalRow = await db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ?").get(ctx.tenant.id);
+    const doneRow = await db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ? AND status_pelayanan LIKE '%Selesai%'")
       .get(ctx.tenant.id);
 
     return sendJson(res, 200, {
@@ -490,28 +483,26 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
 
   // ── 8. Auth: Cloud Sessions (Riwayat Sesi Ekstensi) ──────────────────────
   if (method === "GET" && pathname === "/api/saas/sessions") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const menu = urlObj.searchParams.get("menu");
     const rows = menu
-      ? db
-          .prepare("SELECT id, menu, file_name, category, total, berhasil, gagal, pernah_input, status, timestamp FROM sessions WHERE tenant_id = ? AND menu = ? ORDER BY timestamp DESC LIMIT 30")
+      ? await db.prepare("SELECT id, menu, file_name, category, total, berhasil, gagal, pernah_input, status, timestamp FROM sessions WHERE tenant_id = ? AND menu = ? ORDER BY timestamp DESC LIMIT 30")
           .all(ctx.tenant.id, menu)
-      : db
-          .prepare("SELECT id, menu, file_name, category, total, berhasil, gagal, pernah_input, status, timestamp FROM sessions WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT 30")
+      : await db.prepare("SELECT id, menu, file_name, category, total, berhasil, gagal, pernah_input, status, timestamp FROM sessions WHERE tenant_id = ? ORDER BY timestamp DESC LIMIT 30")
           .all(ctx.tenant.id);
     return sendJson(res, 200, { success: true, data: rows });
   }
 
   if (method === "POST" && pathname === "/api/saas/sessions") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const id = String(body.id || crypto.randomUUID());
     const menu = String(body.menu || "pasien");
     const ts = Number(body.timestamp) || Date.now();
     const dataJson = JSON.stringify(Array.isArray(body.data) ? body.data : []);
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO sessions (id, tenant_id, user_id, menu, file_name, category, total, berhasil, gagal, pernah_input, status, data_json, timestamp)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
@@ -542,10 +533,10 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
   }
 
   if (method === "GET" && pathname === "/api/saas/sessions/detail") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const id = String(urlObj.searchParams.get("id") || "");
-    const row = db.prepare("SELECT * FROM sessions WHERE id = ? AND tenant_id = ?").get(id, ctx.tenant.id);
+    const row = await db.prepare("SELECT * FROM sessions WHERE id = ? AND tenant_id = ?").get(id, ctx.tenant.id);
     if (!row) return sendJson(res, 404, { success: false, error: "Sesi tidak ditemukan." });
     let data = [];
     try { data = JSON.parse(row.data_json || "[]"); } catch {}
@@ -554,25 +545,24 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
 
   // ── 9. Auth: Device Manager ──────────────────────────────────────────────
   if (method === "POST" && pathname === "/api/saas/devices/kick") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const targetId = String(body.id || "");
-    db.prepare("UPDATE devices SET is_active = 0 WHERE id = ? AND tenant_id = ?").run(targetId, ctx.tenant.id);
+    await db.prepare("UPDATE devices SET is_active = 0 WHERE id = ? AND tenant_id = ?").run(targetId, ctx.tenant.id);
     return sendJson(res, 200, { success: true });
   }
 
   // ── 10. Auth: Tenant Users (Operator sub-accounts) ───────────────────────
   if (method === "GET" && pathname === "/api/saas/users") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const users = db
-      .prepare("SELECT id, email, full_name, role, is_active, created_at FROM users WHERE tenant_id = ? ORDER BY created_at ASC")
+    const users = await db.prepare("SELECT id, email, full_name, role, is_active, created_at FROM users WHERE tenant_id = ? ORDER BY created_at ASC")
       .all(ctx.tenant.id);
     return sendJson(res, 200, { success: true, data: users });
   }
 
   if (method === "POST" && pathname === "/api/saas/users") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     if (ctx.user.role !== "TENANT_ADMIN" && ctx.user.role !== "SUPERADMIN") {
       return sendJson(res, 403, { success: false, error: "Hanya admin Puskesmas yang dapat menambah operator." });
@@ -583,11 +573,11 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     if (!email || !fullName || password.length < 6) {
       return sendJson(res, 400, { success: false, error: "Nama, email, dan password (min. 6 karakter) wajib diisi." });
     }
-    if (db.prepare("SELECT id FROM users WHERE email = ?").get(email)) {
+    if (await db.prepare("SELECT id FROM users WHERE email = ?").get(email)) {
       return sendJson(res, 409, { success: false, error: "Email sudah digunakan." });
     }
     const id = crypto.randomUUID();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
       VALUES (?, ?, ?, ?, ?, 'OPERATOR', 1, ?)
     `).run(id, ctx.tenant.id, email, hashPassword(password), fullName, new Date().toISOString());
@@ -596,43 +586,41 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
 
   // ── 11. Auth: Upgrade Orders ─────────────────────────────────────────────
   if (method === "GET" && pathname === "/api/saas/orders") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const rows = db
-      .prepare("SELECT * FROM orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 20")
+    const rows = await db.prepare("SELECT * FROM orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 20")
       .all(ctx.tenant.id);
     return sendJson(res, 200, { success: true, data: rows });
   }
 
   if (method === "POST" && pathname === "/api/saas/orders") {
-    const ctx = requireAuth(req, res);
+    const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI");
     const orderId = `INV-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO orders (id, tenant_id, user_id, package_code, plan, duration_days, duration_months, amount, status, payment_method, created_at)
       VALUES (?, ?, ?, ?, 'PRO', ?, 1, ?, 'PENDING', ?, ?)
     `).run(orderId, ctx.tenant.id, ctx.user.id, pkg.code, pkg.days, pkg.price, String(body.payment_method || "QRIS"), new Date().toISOString());
 
-    const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
     return sendJson(res, 201, { success: true, order });
   }
 
   // ── 12. Superadmin Endpoints ─────────────────────────────────────────────
   if (method === "GET" && pathname === "/api/saas/admin/overview") {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const today = getLocalTodayIso();
     const nowIso = new Date().toISOString();
-    const totalTenants = db.prepare("SELECT COUNT(*) AS cnt FROM tenants").get().cnt;
-    const activeProCount = db
-      .prepare("SELECT COUNT(*) AS cnt FROM tenants WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > ?)")
+    const totalTenants = await db.prepare("SELECT COUNT(*) AS cnt FROM tenants").get().cnt;
+    const activeProCount = await db.prepare("SELECT COUNT(*) AS cnt FROM tenants WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > ?)")
       .get(nowIso).cnt;
     const expiredCount = Math.max(0, totalTenants - activeProCount);
-    const totalEntries = db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs").get().cnt;
-    const todayEntries = db.prepare("SELECT COALESCE(SUM(count), 0) AS cnt FROM daily_usage WHERE usage_date = ?").get(today).cnt;
-    const pendingOrders = db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'PENDING'").get().cnt;
+    const totalEntries = await db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs").get().cnt;
+    const todayEntries = await db.prepare("SELECT COALESCE(SUM(count), 0) AS cnt FROM daily_usage WHERE usage_date = ?").get(today).cnt;
+    const pendingOrders = await db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'PENDING'").get().cnt;
 
     return sendJson(res, 200, {
       success: true,
@@ -641,10 +629,10 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
   }
 
   if (method === "GET" && pathname === "/api/saas/admin/tenants") {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const today = getLocalTodayIso();
-    const tenants = db.prepare(`
+    const tenants = await db.prepare(`
       SELECT t.*,
         COALESCE((SELECT count FROM daily_usage d WHERE d.tenant_id = t.id AND d.usage_date = ?), 0) AS used_today,
         (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1) AS active_devices,
@@ -657,10 +645,10 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
   }
 
   if (method === "POST" && pathname.startsWith("/api/saas/admin/tenants/") && pathname.endsWith("/update")) {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const tenantId = pathname.split("/")[5];
-    const tenant = db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
+    const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     if (!tenant) return sendJson(res, 404, { success: false, error: "Tenant tidak ditemukan." });
 
     const nextPlan = "PRO";
@@ -676,18 +664,18 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
       nextExpiresAt = body.expires_at || null;
     }
 
-    db.prepare(`
+    await db.prepare(`
       UPDATE tenants SET plan = ?, status = ?, expires_at = ?, max_devices = ? WHERE id = ?
     `).run(nextPlan, nextStatus, nextExpiresAt, nextMaxDev, tenantId);
 
-    const updated = db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
+    const updated = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     return sendJson(res, 200, { success: true, tenant: updated });
   }
 
   if (method === "GET" && pathname === "/api/saas/admin/orders") {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
-    const rows = db.prepare(`
+    const rows = await db.prepare(`
       SELECT o.*, t.name AS tenant_name, t.faskes_code
       FROM orders o
       JOIN tenants t ON t.id = o.tenant_id
@@ -697,22 +685,22 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
   }
 
   if (method === "POST" && pathname.startsWith("/api/saas/admin/orders/") && pathname.endsWith("/approve")) {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const orderId = pathname.split("/")[5];
-    const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
     if (!order) return sendJson(res, 404, { success: false, error: "Order tidak ditemukan." });
     if (order.status === "PAID") return sendJson(res, 200, { success: true, order });
 
-    db.prepare("UPDATE orders SET status = 'PAID', paid_at = ? WHERE id = ?").run(new Date().toISOString(), orderId);
-    activatePlanForTenant(order.tenant_id, order.duration_days || 30);
+    await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ? WHERE id = ?").run(new Date().toISOString(), orderId);
+    await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
 
-    const updated = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    const updated = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
     return sendJson(res, 200, { success: true, order: updated });
   }
 
   if (method === "POST" && pathname === "/api/saas/admin/announcements") {
-    const ctx = requireSuperadmin(req, res);
+    const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const title = String(body.title || "").trim();
     const message = String(body.message || "").trim();
@@ -720,9 +708,9 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     if (!title || !message) {
       return sendJson(res, 400, { success: false, error: "Judul dan isi pengumuman wajib diisi." });
     }
-    db.prepare("UPDATE announcements SET is_active = 0").run();
+    await db.prepare("UPDATE announcements SET is_active = 0").run();
     const id = crypto.randomUUID();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO announcements (id, title, message, level, is_active, created_at)
       VALUES (?, ?, ?, ?, 1, ?)
     `).run(id, title, message, level, new Date().toISOString());

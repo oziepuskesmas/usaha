@@ -1,7 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
 const { createDatabase } = require("../src/db");
 const { createWilayah } = require("../src/wilayah");
+const { createD1Adapter, createD1Wilayah } = require("../src/d1-adapter");
 const { createRouter } = require("../src/router");
 
 function createTestHarness({ turnstilePass = true } = {}) {
@@ -131,4 +135,69 @@ test("order creation and superadmin approval activates PRO plan duration", async
   );
   assert.equal(approve.status, 200);
   assert.equal(approve.body.order.status, "PAID");
+});
+
+test("D1 adapter and D1 migration SQL run full registration flow", async () => {
+  const rawSqlite = new DatabaseSync(":memory:");
+  const initSql = fs.readFileSync(path.join(__dirname, "..", "migrations", "0001_init.sql"), "utf8");
+  rawSqlite.exec(initSql);
+  rawSqlite.prepare(
+    "INSERT INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES (?, ?, ?, ?, ?, ?)"
+  ).run("1000065000", "PUSKESMAS BANJARAN KOTA", "Jl. Pajagalan No. 18", "BANJARAN", "BANDUNG", "JAWA BARAT");
+
+  const fakeD1 = {
+    prepare(sql) {
+      const stmt = rawSqlite.prepare(sql);
+      const bound = (args = []) => ({
+        async first() { return stmt.get(...args) || null; },
+        async all() { return { results: stmt.all(...args) }; },
+        async run() { return stmt.run(...args); }
+      });
+      return {
+        ...bound([]),
+        bind(...args) { return bound(args); }
+      };
+    }
+  };
+
+  const router = createRouter({
+    db: createD1Adapter(fakeD1),
+    wilayah: createD1Wilayah(fakeD1),
+    verifyTurnstile: async token => token === "VALID_TOKEN"
+  });
+
+  let statusCode = 0;
+  let body = null;
+  const res = {
+    writeHead(c) { statusCode = c; },
+    end(raw) { body = JSON.parse(raw); }
+  };
+
+  await router(
+    { method: "GET", headers: {}, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/wilayah/puskesmas?province_name=JAWA%20BARAT&regency_name=KABUPATEN%20BANDUNG&district_name=BANJARAN"),
+    {}
+  );
+  assert.equal(statusCode, 200);
+  assert.equal(body.items[0].unit_kerja, "PUSKESMAS BANJARAN KOTA");
+
+  await router(
+    { method: "POST", headers: {}, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/auth/register"),
+    {
+      email: "d1user@mail.com",
+      password: "Password!1",
+      repassword: "Password!1",
+      province: "JAWA BARAT",
+      regency: "KABUPATEN BANDUNG",
+      district: "BANJARAN",
+      puskesmas_name: "PUSKESMAS BANJARAN KOTA",
+      faskes_code: "1000065000",
+      turnstile_token: "VALID_TOKEN"
+    }
+  );
+  assert.equal(statusCode, 201);
+  assert.equal(body.success, true);
 });
