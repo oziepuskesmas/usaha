@@ -1,8 +1,8 @@
-import { createRequire } from "node:module";
+import routerCorePkg from "./router-core.js";
+import d1AdapterPkg from "./d1-adapter.js";
 
-const require = createRequire(import.meta.url);
-const { createRouter } = require("./router.js");
-const { createD1Adapter, createD1Wilayah } = require("./d1-adapter.js");
+const { createRouter } = routerCorePkg;
+const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
