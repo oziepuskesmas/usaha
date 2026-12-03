@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "enco-saas-portal",
+  "name": "usaha",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "enco-saas-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_ID",
+      "database_id": "b90fe46c-86c2-4e02-8e34-beea3b14fc4f",
       "migrations_dir": "migrations"
     }
   ]
