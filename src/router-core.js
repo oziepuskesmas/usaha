@@ -1,18 +1,15 @@
 const crypto = require("node:crypto");
-const { db: defaultDb } = require("./db");
 const { PACKAGES, getPackageConfig, getLocalTodayIso, computeEntitlement } = require("./plans");
 const { hashPassword, verifyPassword, signJwt, verifyJwt } = require("./security");
-const defaultWilayah = require("./wilayah");
-
-const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET || "1x0000000000000000000000000000000AA";
 
 async function verifyTurnstileToken(token, remoteIp) {
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) {
     return false;
   }
+  const secret = process.env.TURNSTILE_SECRET || "1x0000000000000000000000000000000AA";
   try {
     const body = new URLSearchParams({
-      secret: TURNSTILE_SECRET,
+      secret,
       response: token
     });
     if (remoteIp) body.set("remoteip", remoteIp);

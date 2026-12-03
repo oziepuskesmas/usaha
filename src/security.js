@@ -6,9 +6,12 @@ function resolveJwtSecret() {
   if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
     return process.env.JWT_SECRET;
   }
-  const dataDir = path.join(__dirname, "..", "data");
-  const secretPath = path.join(dataDir, ".jwt_secret");
   try {
+    if (typeof __dirname === "undefined") {
+      return "enco-saas-fallback-dev-secret-change-in-prod";
+    }
+    const dataDir = path.join(__dirname, "..", "data");
+    const secretPath = path.join(dataDir, ".jwt_secret");
     if (fs.existsSync(secretPath)) {
       const existing = fs.readFileSync(secretPath, "utf8").trim();
       if (existing.length >= 32) return existing;
@@ -22,7 +25,12 @@ function resolveJwtSecret() {
   }
 }
 
-const JWT_SECRET = resolveJwtSecret();
+function getJwtSecret() {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
+    return process.env.JWT_SECRET;
+  }
+  return resolveJwtSecret();
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -61,7 +69,7 @@ function signJwt(payload, expiresInSec = 7 * 86400) {
     })
   );
   const sig = b64urlEncode(
-    crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${body}`).digest()
+    crypto.createHmac("sha256", getJwtSecret()).update(`${header}.${body}`).digest()
   );
   return `${header}.${body}.${sig}`;
 }
@@ -72,7 +80,7 @@ function verifyJwt(token) {
     if (parts.length !== 3) return null;
     const [header, body, sig] = parts;
     const expectedSig = b64urlEncode(
-      crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${body}`).digest()
+      crypto.createHmac("sha256", getJwtSecret()).update(`${header}.${body}`).digest()
     );
     const sigBuf = Buffer.from(sig);
     const expBuf = Buffer.from(expectedSig);
