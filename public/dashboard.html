@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Panel Puskesmas — ENCO SaaS</title>
+  <link rel="icon" type="image/png" href="/iconenco.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/iconenco.png" alt="ENCO" style="width: 30px; height: 30px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);" />
+        <span>ENCO Control Panel</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="tab-btn active" data-tab="entries" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span>Rekam Hasil Entry</span>
+        </button>
+        <button class="tab-btn" data-tab="account" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Info Akun &amp; Menu</span>
+        </button>
+        <button class="tab-btn" data-tab="devices" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Perangkat Aktif</span>
+        </button>
+        <button class="tab-btn" data-tab="upgrade" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Perpanjang Paket</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a id="btn-go-admin" href="/admin" class="btn btn-secondary btn-sm" hidden>Superadmin Panel</a>
+        <button id="btn-logout" class="btn btn-danger btn-sm" type="button">Keluar Akun</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="main-header">
+        <div>
+          <div style="font-size: 11.5px; color: var(--muted); font-weight: 600;">PORTAL PUSKESMAS MITRA</div>
+          <div id="hdr-tenant-name" style="font-size: 17px; font-weight: 800;">Control Panel Puskesmas</div>
+        </div>
+        <span id="hdr-plan-badge" class="badge badge-free">FREE</span>
+      </header>
+
+      <main class="main-content">
+        <div id="ann-banner" class="alert" hidden></div>
+
+        <!-- KPI Stats -->
+        <section class="grid-4" style="margin-bottom: 20px;">
+          <div class="stat-card">
+            <div class="stat-label">Paket Aktif &amp; Status</div>
+            <div class="stat-value" id="st-plan">-</div>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-expiry">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Kuota Hari Ini</div>
+            <div class="stat-value" id="st-quota">-</div>
+            <div class="progress-track"><div class="progress-fill" id="st-quota-bar" style="width:0%"></div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Hasil Entry</div>
+            <div class="stat-value" id="st-total-entries">0</div>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-selesai-entries">0 selesai pelayanan</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Perangkat &amp; Paralel</div>
+            <div class="stat-value" id="st-devices">0 / 1</div>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-parallel">Maks. paralel: 1</div>
+          </div>
+        </section>
+
+        <!-- Tab 1: Entries -->
+        <section id="tab-entries" class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+            <div>
+              <h3 style="margin: 0;">Rekam Hasil Entry Pasien</h3>
+              <p style="margin: 2px 0 0; font-size: 12.5px; color: var(--muted);">Seluruh riwayat entry yang disinkronkan dari ekstensi ENCO.</p>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input id="entry-search" class="input" style="width: 240px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+              <button id="btn-export-csv" class="btn btn-secondary btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Nama</th>
+                  <th>NIK</th>
+                  <th>Kategori</th>
+                  <th>No. Tiket</th>
+                  <th>Pendaftaran</th>
+                  <th>Pelayanan</th>
+                  <th>Petugas</th>
+                </tr>
+              </thead>
+              <tbody id="entries-tbody">
+                <tr><td colspan="8" style="text-align:center; color: var(--muted);">Memuat data...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 2: Account & Allowed Menus -->
+        <section id="tab-account" class="card" hidden>
+          <h3 style="margin-top: 0;">Informasi Akun &amp; Hak Akses Menu Ekstensi</h3>
+          <div class="grid-2">
+            <div class="stat-card">
+              <p style="margin: 0 0 8px;"><strong>Puskesmas:</strong> <span id="acc-pkm">-</span></p>
+              <p style="margin: 0 0 8px;"><strong>Kode Faskes:</strong> <span id="acc-faskes" class="mono">-</span></p>
+              <p style="margin: 0 0 8px;"><strong>Pengguna:</strong> <span id="acc-user">-</span></p>
+              <p style="margin: 0;"><strong>Email:</strong> <span id="acc-email">-</span></p>
+            </div>
+            <div class="stat-card">
+              <p style="margin: 0 0 10px;"><strong>Menu yang Terbuka di Ekstensi:</strong></p>
+              <div id="acc-menus" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+            </div>
+          </div>
+
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;" />
+          <h4 style="margin-top: 0;">Daftar Operator Puskesmas</h4>
+          <form id="add-operator-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px;">
+            <input id="op-name" class="input" placeholder="Nama lengkap operator" required />
+            <input id="op-email" class="input" type="email" placeholder="Email operator" required />
+            <input id="op-pass" class="input" type="password" minlength="6" placeholder="Password (min. 6)" required />
+            <button class="btn btn-primary" type="submit">+ Tambah Operator</button>
+          </form>
+          <div id="op-msg" class="alert" hidden></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 3: Devices -->
+        <section id="tab-devices" class="card" hidden>
+          <h3 style="margin-top: 0;">Perangkat Browser Terhubung</h3>
+          <p style="font-size: 13px; color: var(--muted);">Jika batas perangkat penuh, keluarkan perangkat lama dari daftar di bawah ini agar browser baru bisa login.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Perangkat</th><th>ID Perangkat</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
+              <tbody id="devices-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 4: Upgrade -->
+        <section id="tab-upgrade" class="card" hidden>
+          <h3 style="margin-top: 0;">Perpanjang / Aktifkan Paket ENCO Pro</h3>
+          <div id="order-msg" class="alert" hidden></div>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 20px;">
+            <div class="field" style="margin:0; min-width: 260px;">
+              <label for="up-pkg">Pilih Durasi Paket Pro</label>
+              <select id="up-pkg" class="select">
+                <option value="1_HARI">Pro 1 Hari — Rp 5.000</option>
+                <option value="7_HARI">Pro 7 Hari — Rp 30.000</option>
+                <option value="30_HARI" selected>Pro 30 Hari — Rp 135.000</option>
+              </select>
+            </div>
+            <button id="btn-create-order" class="btn btn-success" type="button">Buat Invoice Aktivasi</button>
+          </div>
+          <h4>Riwayat Tagihan / Order</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>No. Invoice</th><th>Paket</th><th>Durasi</th><th>Total</th><th>Status</th><th>Tanggal</th></tr></thead>
+              <tbody id="orders-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/notify.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>

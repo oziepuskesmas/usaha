@@ -1,0 +1,14 @@
+{
+  "name": "enco-saas-portal",
+  "version": "1.0.0",
+  "description": "Portal SaaS & Control Panel untuk Ekstensi ENCO (Multi-Tenant di luar PKM Banjaran Kota)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

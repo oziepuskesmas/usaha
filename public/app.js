@@ -1,0 +1,547 @@
+function formatRupiah(num) {
+  if (!num) return "Gratis";
+  return "Rp " + Number(num).toLocaleString("id-ID");
+}
+
+function getDeviceId() {
+  let id = localStorage.getItem("enco_web_device_id");
+  if (!id) {
+    id = "web-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
+    localStorage.setItem("enco_web_device_id", id);
+  }
+  return id;
+}
+
+const CHECK_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+const modalLogin = document.getElementById("modal-login");
+const modalRegister = document.getElementById("modal-register");
+const regModalBox = document.getElementById("register-modal-box");
+const regStepForm = document.getElementById("reg-step-form");
+const regStepPlans = document.getElementById("reg-step-plans");
+
+function openModal(el) {
+  el.hidden = false;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      el.classList.add("is-open");
+    });
+  });
+}
+
+function closeModal(el) {
+  el.classList.remove("is-open");
+  setTimeout(() => {
+    if (!el.classList.contains("is-open")) el.hidden = true;
+  }, 240);
+}
+
+const regProvinceEl = document.getElementById("reg-province");
+const regRegencyField = document.getElementById("field-regency");
+const regRegencyEl = document.getElementById("reg-regency");
+const regDistrictField = document.getElementById("field-district");
+const regDistrictEl = document.getElementById("reg-district");
+const regPkmField = document.getElementById("field-puskesmas");
+const regPkmEl = document.getElementById("reg-pkm");
+let provincesLoaded = false;
+
+const searchableRegistry = new Map();
+
+function closeAllSearchable(exceptWrap = null) {
+  for (const { wrap, panel } of searchableRegistry.values()) {
+    if (wrap !== exceptWrap) {
+      wrap.classList.remove("is-open");
+      panel.hidden = true;
+    }
+  }
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest(".ss-wrap")) closeAllSearchable();
+});
+
+function renderSearchableList(selectEl, query = "") {
+  const entry = searchableRegistry.get(selectEl);
+  if (!entry) return;
+  const { listEl } = entry;
+  const q = query.trim().toLowerCase();
+  listEl.innerHTML = "";
+  let totalRendered = 0;
+
+  const appendOption = (opt, container) => {
+    if (!opt.value) return;
+    if (q && !opt.textContent.toLowerCase().includes(q)) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ss-option" + (opt.value === selectEl.value ? " is-selected" : "");
+    btn.textContent = opt.textContent;
+    btn.addEventListener("click", () => {
+      selectEl.value = opt.value;
+      closeAllSearchable();
+      syncSearchableSelect(selectEl);
+      selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    container.appendChild(btn);
+    totalRendered++;
+  };
+
+  for (const child of selectEl.children) {
+    if (child.tagName === "OPTGROUP") {
+      const groupWrap = document.createElement("div");
+      let groupCount = 0;
+      for (const opt of child.children) {
+        const before = totalRendered;
+        appendOption(opt, groupWrap);
+        if (totalRendered > before) groupCount++;
+      }
+      if (groupCount > 0) {
+        const lbl = document.createElement("div");
+        lbl.className = "ss-group";
+        lbl.textContent = child.label;
+        listEl.appendChild(lbl);
+        listEl.appendChild(groupWrap);
+      }
+    } else if (child.tagName === "OPTION") {
+      appendOption(child, listEl);
+    }
+  }
+
+  if (totalRendered === 0) {
+    const empty = document.createElement("div");
+    empty.className = "ss-empty";
+    empty.textContent = q ? `Tidak ditemukan "${query}"` : "Belum ada data";
+    listEl.appendChild(empty);
+  }
+}
+
+function syncSearchableSelect(selectEl) {
+  const entry = searchableRegistry.get(selectEl);
+  if (!entry) return;
+  const { trigger, triggerText, searchInput } = entry;
+  const selectedOpt = selectEl.options[selectEl.selectedIndex];
+  const hasVal = Boolean(selectEl.value && selectedOpt);
+  triggerText.textContent = hasVal ? selectedOpt.textContent : (selectEl.options[0]?.textContent || "Pilih...");
+  triggerText.classList.toggle("is-placeholder", !hasVal);
+  trigger.disabled = selectEl.disabled;
+  renderSearchableList(selectEl, searchInput.value || "");
+}
+
+function initSearchableSelect(selectEl, searchPlaceholder) {
+  if (!selectEl || searchableRegistry.has(selectEl)) return;
+  const wrap = document.createElement("div");
+  wrap.className = "ss-wrap";
+  selectEl.parentNode.insertBefore(wrap, selectEl);
+  selectEl.classList.add("ss-native");
+  selectEl.tabIndex = -1;
+  wrap.appendChild(selectEl);
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "ss-trigger";
+  const triggerText = document.createElement("span");
+  triggerText.className = "ss-trigger-text is-placeholder";
+  trigger.appendChild(triggerText);
+  trigger.insertAdjacentHTML(
+    "beforeend",
+    `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:.75;"><polyline points="6 9 12 15 18 9"/></svg>`
+  );
+
+  const panel = document.createElement("div");
+  panel.className = "ss-panel";
+  panel.hidden = true;
+  panel.innerHTML = `<div class="ss-search-wrap"><input type="text" class="ss-search" placeholder="${searchPlaceholder}" /></div><div class="ss-list"></div>`;
+
+  wrap.appendChild(trigger);
+  wrap.appendChild(panel);
+
+  const searchInput = panel.querySelector(".ss-search");
+  const listEl = panel.querySelector(".ss-list");
+
+  trigger.addEventListener("click", () => {
+    if (selectEl.disabled) return;
+    const willOpen = panel.hidden;
+    closeAllSearchable(willOpen ? wrap : null);
+    panel.hidden = !willOpen;
+    wrap.classList.toggle("is-open", willOpen);
+    if (willOpen) {
+      searchInput.value = "";
+      renderSearchableList(selectEl, "");
+      setTimeout(() => searchInput.focus(), 10);
+    }
+  });
+
+  searchInput.addEventListener("input", () => {
+    renderSearchableList(selectEl, searchInput.value);
+  });
+
+  searchableRegistry.set(selectEl, { wrap, trigger, triggerText, panel, searchInput, listEl });
+  syncSearchableSelect(selectEl);
+}
+
+initSearchableSelect(regProvinceEl, "Cari provinsi...");
+initSearchableSelect(regRegencyEl, "Cari kab / kota...");
+initSearchableSelect(regDistrictEl, "Cari kecamatan...");
+initSearchableSelect(regPkmEl, "Cari instansi / puskesmas...");
+
+function resetSelect(selectEl, fieldEl, placeholder) {
+  selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+  selectEl.value = "";
+  selectEl.disabled = true;
+  if (fieldEl) fieldEl.hidden = true;
+  syncSearchableSelect(selectEl);
+}
+
+async function ensureProvincesLoaded() {
+  if (provincesLoaded || !regProvinceEl) return;
+  try {
+    const res = await fetch("/api/saas/wilayah/provinces");
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat provinsi");
+    regProvinceEl.innerHTML = `<option value="">-- Pilih Provinsi --</option>` +
+      data.items.map(p => `<option value="${p.id}" data-name="${p.name}">${p.name}</option>`).join("");
+    provincesLoaded = true;
+    syncSearchableSelect(regProvinceEl);
+  } catch (err) {
+    regProvinceEl.innerHTML = `<option value="">Gagal memuat provinsi (${err.message})</option>`;
+    syncSearchableSelect(regProvinceEl);
+  }
+}
+
+regProvinceEl?.addEventListener("change", async () => {
+  const provId = regProvinceEl.value;
+  resetSelect(regRegencyEl, regRegencyField, "-- Pilih Kab / Kota --");
+  resetSelect(regDistrictEl, regDistrictField, "-- Pilih Kecamatan --");
+  resetSelect(regPkmEl, regPkmField, "-- Pilih Instansi / Puskesmas --");
+  if (!provId) return;
+
+  regRegencyField.hidden = false;
+  regRegencyEl.innerHTML = `<option value="">Memuat Kab / Kota...</option>`;
+  syncSearchableSelect(regRegencyEl);
+  try {
+    const res = await fetch(`/api/saas/wilayah/regencies?province_id=${encodeURIComponent(provId)}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat Kab/Kota");
+    regRegencyEl.innerHTML = `<option value="">-- Pilih Kab / Kota --</option>` +
+      data.items.map(r => `<option value="${r.id}" data-name="${r.name}">${r.name}</option>`).join("");
+    regRegencyEl.disabled = false;
+    syncSearchableSelect(regRegencyEl);
+  } catch (err) {
+    regRegencyEl.innerHTML = `<option value="">Gagal memuat (${err.message})</option>`;
+    syncSearchableSelect(regRegencyEl);
+  }
+});
+
+regRegencyEl?.addEventListener("change", async () => {
+  const regId = regRegencyEl.value;
+  resetSelect(regDistrictEl, regDistrictField, "-- Pilih Kecamatan --");
+  resetSelect(regPkmEl, regPkmField, "-- Pilih Instansi / Puskesmas --");
+  if (!regId) return;
+
+  regDistrictField.hidden = false;
+  regDistrictEl.innerHTML = `<option value="">Memuat Kecamatan...</option>`;
+  syncSearchableSelect(regDistrictEl);
+  try {
+    const res = await fetch(`/api/saas/wilayah/districts?regency_id=${encodeURIComponent(regId)}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat Kecamatan");
+    regDistrictEl.innerHTML = `<option value="">-- Pilih Kecamatan --</option>` +
+      data.items.map(d => `<option value="${d.id}" data-name="${d.name}">${d.name}</option>`).join("");
+    regDistrictEl.disabled = false;
+    syncSearchableSelect(regDistrictEl);
+  } catch (err) {
+    regDistrictEl.innerHTML = `<option value="">Gagal memuat (${err.message})</option>`;
+    syncSearchableSelect(regDistrictEl);
+  }
+});
+
+regDistrictEl?.addEventListener("change", async () => {
+  const regId = regRegencyEl.value;
+  const provName = regProvinceEl.options[regProvinceEl.selectedIndex]?.dataset?.name || "";
+  const regName = regRegencyEl.options[regRegencyEl.selectedIndex]?.dataset?.name || "";
+  const distOpt = regDistrictEl.options[regDistrictEl.selectedIndex];
+  const distName = distOpt?.dataset?.name || "";
+  resetSelect(regPkmEl, regPkmField, "-- Pilih Instansi / Puskesmas --");
+  if (!regDistrictEl.value) return;
+
+  regPkmField.hidden = false;
+  regPkmEl.innerHTML = `<option value="">Memuat Instansi / Puskesmas...</option>`;
+  syncSearchableSelect(regPkmEl);
+  try {
+    const qs = new URLSearchParams({
+      regency_id: regId,
+      province_name: provName,
+      regency_name: regName,
+      district_name: distName
+    });
+    const res = await fetch(`/api/saas/wilayah/puskesmas?${qs.toString()}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat Puskesmas");
+    if (!data.items.length) {
+      regPkmEl.innerHTML = `<option value="">Tidak ada data Puskesmas di wilayah ini</option>`;
+      syncSearchableSelect(regPkmEl);
+      return;
+    }
+    const matched = data.items.filter(i => i.is_district_match);
+    const others = data.items.filter(i => !i.is_district_match);
+    let html = `<option value="">-- Pilih Instansi / Puskesmas --</option>`;
+    if (matched.length) {
+      html += `<optgroup label="Kecamatan ${distName}">` +
+        matched.map(p => `<option value="${p.unit_kerja}" data-code="${p.kode_instansi}">${p.unit_kerja} (${p.kode_instansi})</option>`).join("") +
+        `</optgroup>`;
+    }
+    if (others.length) {
+      html += `<optgroup label="Puskesmas Lainnya di ${regName}">` +
+        others.map(p => `<option value="${p.unit_kerja}" data-code="${p.kode_instansi}">${p.unit_kerja} (${p.kode_instansi})</option>`).join("") +
+        `</optgroup>`;
+    }
+    regPkmEl.innerHTML = html;
+    regPkmEl.disabled = false;
+    syncSearchableSelect(regPkmEl);
+  } catch (err) {
+    regPkmEl.innerHTML = `<option value="">Gagal memuat (${err.message})</option>`;
+    syncSearchableSelect(regPkmEl);
+  }
+});
+
+function openRegisterFlow() {
+  regModalBox.classList.remove("modal-box--wide");
+  regStepForm.hidden = false;
+  regStepPlans.hidden = true;
+  document.getElementById("reg-msg").hidden = true;
+  ensureProvincesLoaded();
+  openModal(modalRegister);
+}
+
+document.getElementById("btn-open-login")?.addEventListener("click", () => openModal(modalLogin));
+document.getElementById("hero-btn-login")?.addEventListener("click", () => openModal(modalLogin));
+document.getElementById("btn-open-register")?.addEventListener("click", openRegisterFlow);
+document.getElementById("hero-btn-register")?.addEventListener("click", openRegisterFlow);
+
+document.querySelectorAll("[data-close-modal]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = document.getElementById(btn.dataset.closeModal);
+    if (target) closeModal(target);
+  });
+});
+
+[modalLogin, modalRegister].forEach(backdrop => {
+  backdrop.addEventListener("click", e => {
+    if (e.target === backdrop) closeModal(backdrop);
+  });
+});
+
+async function loadPlansIntoModal() {
+  const grid = document.getElementById("plans-grid");
+  try {
+    const res = await fetch("/api/saas/plans");
+    const data = await res.json();
+    if (!data.success) return;
+    grid.innerHTML = data.plans
+      .map(p => {
+        const isPopular = p.code === "30_HARI";
+        const cardCls = isPopular ? "card price-card price-card--pro" : "card price-card";
+        return `
+          <div class="${cardCls}">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="badge badge-pro">${p.name.toUpperCase()}</span>
+                <span class="badge ${isPopular ? "badge-pro" : "badge-plus"}" style="font-size:10px;">${p.badge || `${p.days} HARI`}</span>
+              </div>
+              <div class="price-tag">${formatRupiah(p.price)}<span class="price-sub"> / ${p.days} hari</span></div>
+              <ul class="feature-list">
+                ${p.features.map(f => `<li>${CHECK_SVG}<span>${f}</span></li>`).join("")}
+              </ul>
+            </div>
+            <button type="button" class="btn ${isPopular ? "btn-success" : "btn-primary"} btn-select-plan" data-pkg="${p.code}" style="width:100%;">
+              Pilih ${p.name}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    grid.querySelectorAll(".btn-select-plan").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const token = localStorage.getItem("enco_saas_token");
+        const msgEl = document.getElementById("plan-order-msg");
+        if (!token) {
+          location.href = "/dashboard";
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/saas/orders", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ package_code: btn.dataset.pkg })
+          });
+          const orderData = await res.json();
+          if (res.ok && orderData.success) {
+            msgEl.className = "alert";
+            msgEl.innerHTML = `Invoice <code>${orderData.order.id}</code> (Rp ${Number(orderData.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Mengarahkan ke Control Panel...`;
+            msgEl.hidden = false;
+            setTimeout(() => { location.href = "/dashboard"; }, 1200);
+          } else {
+            msgEl.className = "alert alert-err";
+            msgEl.textContent = orderData.error || "Gagal membuat invoice.";
+            msgEl.hidden = false;
+            btn.disabled = false;
+          }
+        } catch (err) {
+          msgEl.className = "alert alert-err";
+          msgEl.textContent = err.message;
+          msgEl.hidden = false;
+          btn.disabled = false;
+        }
+      });
+    });
+  } catch (err) {
+    grid.innerHTML = `<div class="alert alert-err">Gagal memuat paket: ${err.message}</div>`;
+  }
+}
+
+function saveSessionAndRedirect(data) {
+  localStorage.setItem("enco_saas_token", data.token);
+  localStorage.setItem("enco_saas_user", JSON.stringify(data.user));
+  if (data.user?.role === "SUPERADMIN") {
+    location.href = "/admin";
+  } else {
+    location.href = "/dashboard";
+  }
+}
+
+document.getElementById("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msgEl = document.getElementById("login-msg");
+  msgEl.hidden = true;
+  try {
+    const res = await fetch("/api/saas/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: document.getElementById("login-email").value,
+        password: document.getElementById("login-pass").value,
+        device_id: getDeviceId(),
+        device_name: "Web Control Panel"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      msgEl.textContent = data.error || "Login gagal.";
+      msgEl.hidden = false;
+      window.notifyError?.("Login Gagal", data.error || "Login gagal.");
+      return;
+    }
+    window.notifyToast?.("success", "Login berhasil! Mengalihkan...");
+    saveSessionAndRedirect(data);
+  } catch (err) {
+    msgEl.textContent = err.message;
+    msgEl.hidden = false;
+    window.notifyError?.("Terjadi Kesalahan", err.message);
+  }
+});
+
+document.getElementById("register-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msgEl = document.getElementById("reg-msg");
+  msgEl.hidden = true;
+
+  const email = document.getElementById("reg-email").value.trim();
+  const password = document.getElementById("reg-pass").value;
+  const repassword = document.getElementById("reg-repass").value;
+  const provName = regProvinceEl.options[regProvinceEl.selectedIndex]?.dataset?.name || "";
+  const regName = regRegencyEl.options[regRegencyEl.selectedIndex]?.dataset?.name || "";
+  const distName = regDistrictEl.options[regDistrictEl.selectedIndex]?.dataset?.name || "";
+  const pkmOpt = regPkmEl.options[regPkmEl.selectedIndex];
+  const pkmName = regPkmEl.value;
+  const faskesCode = pkmOpt?.dataset?.code || "";
+  const turnstileToken = document.querySelector('#register-form [name="cf-turnstile-response"]')?.value || "";
+
+  if (!email || !password || !repassword || !provName || !regName || !distName || !pkmName) {
+    const errText = "Semua kolom wajib diisi secara lengkap.";
+    msgEl.textContent = errText;
+    msgEl.hidden = false;
+    window.notifyError?.("Data Belum Lengkap", errText);
+    return;
+  }
+
+  if (!turnstileToken) {
+    const errText = "Silakan selesaikan verifikasi keamanan Cloudflare terlebih dahulu.";
+    msgEl.textContent = errText;
+    msgEl.hidden = false;
+    window.notifyError?.("Verifikasi Diperlukan", errText);
+    return;
+  }
+
+  if (password.length < 6 || !/[A-Z]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    const errText = "Password minimal 6 karakter, wajib ada minimal 1 huruf besar dan 1 karakter spesial.";
+    msgEl.textContent = errText;
+    msgEl.hidden = false;
+    window.notifyError?.("Password Tidak Memenuhi Syarat", errText);
+    return;
+  }
+
+  if (password !== repassword) {
+    const errText = "Password dan Re-Password tidak sama.";
+    msgEl.textContent = errText;
+    msgEl.hidden = false;
+    window.notifyError?.("Password Tidak Cocok", errText);
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/saas/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        password,
+        repassword,
+        province: provName,
+        regency: regName,
+        district: distName,
+        puskesmas_name: pkmName,
+        faskes_code: faskesCode,
+        full_name: pkmName,
+        turnstile_token: turnstileToken,
+        device_id: getDeviceId(),
+        device_name: "Web Control Panel"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      msgEl.textContent = data.error || "Registrasi gagal.";
+      msgEl.hidden = false;
+      window.notifyError?.("Registrasi Gagal", data.error || "Registrasi gagal.");
+      if (window.turnstile) window.turnstile.reset();
+      return;
+    }
+
+    localStorage.setItem("enco_saas_token", data.token);
+    localStorage.setItem("enco_saas_user", JSON.stringify(data.user));
+    window.notifyToast?.("success", "Akun berhasil dibuat! Silakan pilih durasi aktif.");
+
+    // Lanjut ke langkah 2: tampilkan pilihan paket harga di popup
+    regStepForm.hidden = true;
+    regStepPlans.hidden = false;
+    regModalBox.classList.add("modal-box--wide");
+    await loadPlansIntoModal();
+  } catch (err) {
+    msgEl.textContent = err.message;
+    msgEl.hidden = false;
+    window.notifyError?.("Terjadi Kesalahan", err.message);
+  }
+});
+
+document.getElementById("btn-demo-user").addEventListener("click", () => {
+  document.getElementById("login-email").value = "demo@puskesmas.id";
+  document.getElementById("login-pass").value = "demo123";
+});
+
+document.getElementById("btn-demo-admin").addEventListener("click", () => {
+  document.getElementById("login-email").value = "admin@enco.id";
+  document.getElementById("login-pass").value = "admin123";
+});

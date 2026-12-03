@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENCO — Entry CKG Otomatis</title>
+  <link rel="icon" type="image/png" href="/iconenco.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/iconenco.png" alt="ENCO" style="width: 30px; height: 30px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);" />
+      <span>ENCO</span>
+    </div>
+    <div class="nav-actions">
+      <button id="btn-open-register" class="btn btn-secondary btn-sm" type="button">Daftar</button>
+      <button id="btn-open-login" class="btn btn-primary btn-sm" type="button">Login</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero Section (Clean Landing without inline pricing/auth blocks) -->
+    <section class="hero">
+      <div>
+        <div class="hero-title-row">
+          <img src="/iconenco.png" alt="Logo ENCO" class="hero-app-icon" />
+          <h1>
+            <span class="accent-word">ENCO</span><br />Entry CKG Otomatis
+          </h1>
+        </div>
+        <p style="color: var(--text-soft); font-size: 16px; max-width: 540px; margin: 14px 0 24px;">
+          Selesaikan pendaftaran, pelayanan skrining, hingga tatalaksana di SehatIndonesiaKu tanpa input manual satu per satu. Jalankan hingga 5 proses sekaligus dengan akses penuh selama <strong>1, 7, atau 30 hari</strong>.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 12px; max-width: 440px;">
+          <a href="https://chromewebstore.google.com/detail/enco/nokbkcjepcchmilgkapmnbcoacheahbl" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg" style="width: 100%;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Download Ekstensi ENCO (Chrome Web Store)</span>
+          </a>
+          <button id="hero-btn-register" class="btn btn-success btn-lg" type="button" style="width: 100%; color: #ffffff;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            <span>Daftar Sekarang</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="hero-preview-glow" aria-hidden="true"></div>
+        <div class="hero-mockup-stage">
+          <div class="hero-mockup-frame">
+            <img src="/enco-preview.jpg" alt="Tampilan Ekstensi ENCO" class="hero-preview-img" />
+          </div>
+          <div class="hero-float-badge hero-float-badge--top">
+            <span>5 Proses Data Dalam 1 Waktu</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tentang Aplikasi & Fitur Utama -->
+    <section id="features" style="margin-top: 12px; padding-top: 32px; border-top: 1px solid var(--border);">
+      <div style="max-width: 720px; margin-bottom: 24px;">
+        <span class="badge badge-plus">Tentang ENCO</span>
+        <h2 style="font-size: 26px; margin: 10px 0 8px;">Apa Itu Ekstensi ENCO?</h2>
+        <p style="color: var(--text-soft); margin: 0; font-size: 14.5px;">
+          <strong>ENCO</strong> adalah ekstensi browser untuk membantu petugas Puskesmas dan faskes mempercepat alur kerja <strong>Cek Kesehatan Gratis (CKG)</strong> di portal SehatIndonesiaKu Kemkes—mulai dari pendaftaran peserta, pengisian form skrining, penyelesaian layanan, hingga tatalaksana lanjutan secara terstruktur dan terekam di Control Panel.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">One-Stop CKG</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Daftarkan pasien baru sekaligus langsung selesaikan seluruh formulir pelayanan skrining dalam satu kali jalan dari file Excel atau antrian aktif.
+          </p>
+        </article>
+
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">Tatalaksana Lanjutan (Otomatis)</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Scan pasien berstatus Selesai Pemeriksaan berdasarkan rentang tanggal, lalu isi form tatalaksana 100% otomatis langsung ke sistem dengan aturan Excel kustom.
+          </p>
+        </article>
+
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">Pendaftaran, Pasien &amp; Pelayanan</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Mendukung CKG Umum dan CKG Sekolah secara terpisah maupun instan, lengkap dengan validasi data dan riwayat sesi yang bisa dilanjutkan kapan saja.
+          </p>
+        </article>
+
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">Proses 5 Data Sekaligus Dalam 1 Waktu &amp; Anti 429</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Jalankan hingga 5 data pasien sekaligus secara otomatis di latar belakang dengan pengaturan jeda fleksibel serta dukungan proxy untuk mencegah kendala batas akses (429).
+          </p>
+        </article>
+
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">Auto-Tanggal Lewat 00:00</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Antrian yang masih berjalan melewati pukul 00:00 WIB otomatis menyesuaikan tanggal ke hari baru tanpa perlu menghentikan proses.
+          </p>
+        </article>
+
+        <article class="card">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            </span>
+            <h3 style="margin:0; font-size:15.5px;">Control Panel &amp; Rekam Entry</h3>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
+            Pantau masa aktif lisensi, kelola hingga 5 perangkat terhubung, tambah akun operator Puskesmas, dan export rekap hasil entry ke CSV.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Login -->
+  <div id="modal-login" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h2 id="login-modal-title" style="margin: 0; font-size: 19px;">Masuk ke Control Panel</h2>
+          <span class="badge badge-plus">Member</span>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="modal-login" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="login-msg" class="alert alert-err" hidden></div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" class="input" type="email" required placeholder="petugas@puskesmas.id" />
+        </div>
+        <div class="field">
+          <label for="login-pass">Password</label>
+          <input id="login-pass" class="input" type="password" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Masuk Sekarang</button>
+      </form>
+      <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <span style="font-size: 11.5px; color: var(--muted);">Akun Demo:</span>
+        <button type="button" id="btn-demo-user" class="btn btn-secondary btn-sm">Puskesmas (Pro 7 Hari)</button>
+        <button type="button" id="btn-demo-admin" class="btn btn-secondary btn-sm">Superadmin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Daftar & Pilih Paket Harga (2 Langkah) -->
+  <div id="modal-register" class="modal-backdrop" hidden>
+    <div id="register-modal-box" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
+      <!-- Step 1: Form Pendaftaran -->
+      <div id="reg-step-form">
+        <div class="modal-header">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <h2 id="reg-modal-title" style="margin: 0; font-size: 19px;">Daftar Akun Enco</h2>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="reg-msg" class="alert alert-err" hidden></div>
+        <form id="register-form">
+          <div class="field">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" />
+          </div>
+          <div class="grid-2" style="gap: 10px;">
+            <div class="field">
+              <label for="reg-pass">Password</label>
+              <input id="reg-pass" class="input" type="password" required minlength="6" placeholder="Min. 6 karakter" />
+            </div>
+            <div class="field">
+              <label for="reg-repass">Re-Password</label>
+              <input id="reg-repass" class="input" type="password" required minlength="6" placeholder="Ulangi password" />
+            </div>
+          </div>
+          <div id="reg-pass-hint" style="font-size: 11.5px; color: var(--muted); margin: -6px 0 12px; line-height: 1.45;">
+            Wajib min. 6 karakter, mengandung <strong>1 huruf besar</strong> &amp; <strong>1 karakter spesial</strong> (contoh: <code>!@#$%</code>).
+          </div>
+
+          <div class="field">
+            <label for="reg-province">Provinsi</label>
+            <select id="reg-province" class="select" required>
+              <option value="">Memuat daftar provinsi...</option>
+            </select>
+          </div>
+
+          <div class="field" id="field-regency" hidden>
+            <label for="reg-regency">Kab / Kota</label>
+            <select id="reg-regency" class="select" required disabled>
+              <option value="">-- Pilih Kab / Kota --</option>
+            </select>
+          </div>
+
+          <div class="field" id="field-district" hidden>
+            <label for="reg-district">Kecamatan</label>
+            <select id="reg-district" class="select" required disabled>
+              <option value="">-- Pilih Kecamatan --</option>
+            </select>
+          </div>
+
+          <div class="field" id="field-puskesmas" hidden>
+            <label for="reg-pkm">Instansi / Puskesmas</label>
+            <select id="reg-pkm" class="select" required disabled>
+              <option value="">-- Pilih Instansi / Puskesmas --</option>
+            </select>
+          </div>
+
+          <div id="reg-turnstile" class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="dark" data-action="signup" style="margin-bottom: 14px;"></div>
+
+          <button type="submit" class="btn btn-success" style="width: 100%; color: #ffffff;">Daftar &amp; Lanjut Pilih Durasi</button>
+        </form>
+      </div>
+
+      <!-- Step 2: Pilih Paket Harga (Muncul setelah klik Daftar & Lanjut) -->
+      <div id="reg-step-plans" hidden>
+        <div class="modal-header">
+          <div>
+            <h2 style="margin: 0; font-size: 20px;">Paket ENCO Pro — Pilih Durasi Aktif</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Akun berhasil dibuat! Pilih durasi aktif 1 Hari, 7 Hari, atau 30 Hari.
+            </p>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="plan-order-msg" class="alert" hidden></div>
+        <div class="grid-3" id="plans-grid"></div>
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+          <a href="/dashboard" class="btn btn-secondary btn-sm">Lanjut ke Control Panel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/notify.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
