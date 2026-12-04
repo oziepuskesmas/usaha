@@ -406,6 +406,7 @@ async function loadPlansIntoModal() {
 function saveSessionAndRedirect(data) {
   localStorage.setItem("enco_saas_token", data.token);
   localStorage.setItem("enco_saas_user", JSON.stringify(data.user));
+  localStorage.setItem("enco_last_activity", String(Date.now()));
   if (data.user?.role === "SUPERADMIN") {
     location.href = "/admin";
   } else {
@@ -532,6 +533,7 @@ document.getElementById("register-form").addEventListener("submit", async e => {
 
     localStorage.setItem("enco_saas_token", data.token);
     localStorage.setItem("enco_saas_user", JSON.stringify(data.user));
+    localStorage.setItem("enco_last_activity", String(Date.now()));
     window.notifyToast?.("success", "Akun berhasil dibuat! Silakan pilih durasi aktif.");
 
     // Lanjut ke langkah 2: tampilkan pilihan paket harga di popup

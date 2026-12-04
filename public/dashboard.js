@@ -42,11 +42,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
-document.getElementById("btn-logout").addEventListener("click", () => {
-  localStorage.removeItem("enco_saas_token");
-  localStorage.removeItem("enco_saas_user");
-  location.href = "/";
-});
+window.setupSessionGuard?.({ logoutBtnId: "btn-logout", idleTimeoutMs: 60 * 60 * 1000 });
 
 async function loadOverview() {
   const { ok, data } = await apiFetch("/api/saas/entitlement");
