@@ -200,4 +200,29 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   );
   assert.equal(statusCode, 201);
   assert.equal(body.success, true);
+
+  // Verify authenticated entitlement lookup with device_id works on async D1 adapter
+  await router(
+    { method: "POST", headers: {}, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/auth/login"),
+    {
+      email: "d1user@mail.com",
+      password: "Password!1",
+      device_id: "web-test-1",
+      device_name: "Web Control Panel",
+      turnstile_token: "VALID_TOKEN"
+    }
+  );
+  assert.equal(statusCode, 200);
+  const token = body.token;
+
+  await router(
+    { method: "GET", headers: { authorization: `Bearer ${token}` }, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/entitlement"),
+    {}
+  );
+  assert.equal(statusCode, 200);
+  assert.equal(body.success, true);
 });

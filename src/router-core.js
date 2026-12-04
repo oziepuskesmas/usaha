@@ -42,53 +42,53 @@ function createRouter(deps = {}) {
   const wilayah = deps.wilayah;
   const verifyTurnstile = deps.verifyTurnstile || verifyTurnstileToken;
 
-  function getTodayUsageCount(tenantId) {
+  async function getTodayUsageCount(tenantId) {
   const today = getLocalTodayIso();
-  const row = db
+  const row = await db
     .prepare("SELECT count FROM daily_usage WHERE tenant_id = ? AND usage_date = ?")
     .get(tenantId, today);
   return row ? Number(row.count) : 0;
 }
 
-function getActiveAnnouncement() {
+async function getActiveAnnouncement() {
   return (
-    db
+    (await db
       .prepare("SELECT id, title, message, level, created_at FROM announcements WHERE is_active = 1 ORDER BY created_at DESC LIMIT 1")
-      .get() || null
+      .get()) || null
   );
 }
 
-function getAuthContext(req) {
+async function getAuthContext(req) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return null;
   const decoded = verifyJwt(token);
   if (!decoded?.userId) return null;
 
-  const user = db.prepare("SELECT * FROM users WHERE id = ? AND is_active = 1").get(decoded.userId);
+  const user = await db.prepare("SELECT * FROM users WHERE id = ? AND is_active = 1").get(decoded.userId);
   if (!user) return null;
-  const tenant = db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
+  const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
   if (!tenant) return null;
 
   if (decoded.deviceId) {
-    const dev = db
+    const dev = await db
       .prepare("SELECT id, is_active FROM devices WHERE tenant_id = ? AND device_id = ?")
       .get(tenant.id, decoded.deviceId);
     if (dev && !dev.is_active) {
       return { revokedDevice: true };
     }
     if (dev) {
-      db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(new Date().toISOString(), dev.id);
+      await db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(new Date().toISOString(), dev.id);
     }
   }
 
-  const usedToday = getTodayUsageCount(tenant.id);
+  const usedToday = await getTodayUsageCount(tenant.id);
   const entitlement = computeEntitlement(tenant, usedToday);
   return { user, tenant, entitlement, deviceId: decoded.deviceId || null };
 }
 
-function requireAuth(req, res) {
-  const ctx = getAuthContext(req);
+async function requireAuth(req, res) {
+  const ctx = await getAuthContext(req);
   if (!ctx) {
     sendJson(res, 401, { success: false, error: "Sesi tidak valid atau sudah berakhir. Silakan login ulang." });
     return null;
@@ -100,8 +100,8 @@ function requireAuth(req, res) {
   return ctx;
 }
 
-function requireSuperadmin(req, res) {
-  const ctx = requireAuth(req, res);
+async function requireSuperadmin(req, res) {
+  const ctx = await requireAuth(req, res);
   if (!ctx) return null;
   if (ctx.user.role !== "SUPERADMIN") {
     sendJson(res, 403, { success: false, error: "Akses ditolak: khusus Superadmin." });
@@ -110,14 +110,14 @@ function requireSuperadmin(req, res) {
   return ctx;
 }
 
-function activatePlanForTenant(tenantId, durationDays = 30) {
+async function activatePlanForTenant(tenantId, durationDays = 30) {
   const days = Math.max(1, Number(durationDays) || 30);
   const now = new Date();
-  const tenant = db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId);
+  const tenant = await db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId);
   const baseDate = tenant?.expires_at && new Date(tenant.expires_at) > now ? new Date(tenant.expires_at) : now;
   const expiresAt = new Date(baseDate.getTime() + days * 86400000).toISOString();
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE tenants
     SET plan = 'PRO', status = 'ACTIVE', expires_at = ?, max_devices = 5
     WHERE id = ?
