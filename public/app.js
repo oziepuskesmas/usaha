@@ -408,10 +408,20 @@ function saveSessionAndRedirect(data) {
   }
 }
 
+const loginEmailEl = document.getElementById("login-email");
+const loginRememberEl = document.getElementById("login-remember");
+const savedRememberEmail = localStorage.getItem("enco_remember_email");
+if (savedRememberEmail && loginEmailEl && loginRememberEl) {
+  loginEmailEl.value = savedRememberEmail;
+  loginRememberEl.checked = true;
+}
+
 document.getElementById("login-form").addEventListener("submit", async e => {
   e.preventDefault();
   const msgEl = document.getElementById("login-msg");
   msgEl.hidden = true;
+  const emailVal = loginEmailEl.value.trim();
+  const rememberMe = Boolean(loginRememberEl?.checked);
   const turnstileToken = document.querySelector('#login-form [name="cf-turnstile-response"]')?.value || "";
   if (!turnstileToken) {
     const errText = "Silakan selesaikan verifikasi keamanan Cloudflare terlebih dahulu.";
@@ -425,8 +435,9 @@ document.getElementById("login-form").addEventListener("submit", async e => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: document.getElementById("login-email").value,
+        email: emailVal,
         password: document.getElementById("login-pass").value,
+        remember_me: rememberMe,
         turnstile_token: turnstileToken,
         device_id: getDeviceId(),
         device_name: "Web Control Panel"
@@ -439,6 +450,11 @@ document.getElementById("login-form").addEventListener("submit", async e => {
       window.notifyError?.("Login Gagal", data.error || "Login gagal.");
       if (window.turnstile) window.turnstile.reset("#login-turnstile");
       return;
+    }
+    if (rememberMe) {
+      localStorage.setItem("enco_remember_email", emailVal);
+    } else {
+      localStorage.removeItem("enco_remember_email");
     }
     window.notifyToast?.("success", "Login berhasil! Mengalihkan...");
     saveSessionAndRedirect(data);

@@ -325,7 +325,8 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       }
     }
 
-    const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: deviceId || null });
+    const ttlSec = body.remember_me ? 30 * 86400 : 7 * 86400;
+    const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: deviceId || null }, ttlSec);
     return sendJson(res, 200, {
       success: true,
       token,

@@ -160,11 +160,17 @@
       <form id="login-form">
         <div class="field">
           <label for="login-email">Email</label>
-          <input id="login-email" class="input" type="email" required placeholder="petugas@puskesmas.id" />
+          <input id="login-email" class="input" type="email" required placeholder="email@mail.com" />
         </div>
         <div class="field">
           <label for="login-pass">Password</label>
           <input id="login-pass" class="input" type="password" required placeholder="••••••••" />
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin: -2px 0 14px;">
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); cursor: pointer; user-select: none;">
+            <input id="login-remember" type="checkbox" style="width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer;" />
+            <span>Ingat Saya</span>
+          </label>
         </div>
         <div id="login-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAGfx5qCKsN8r-nrb" data-theme="dark" data-action="login" style="margin-bottom: 14px;"></div>
         <button type="submit" class="btn btn-primary" style="width: 100%;">Masuk Sekarang</button>
@@ -282,7 +288,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="/notify.js?v=3"></script>
-  <script src="/app.js?v=3"></script>
+  <script src="/notify.js?v=6"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>
