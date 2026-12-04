@@ -71,10 +71,12 @@ function renderTenantsTable() {
       const stLabel = t.status !== "ACTIVE" ? "SUSPENDED" : isExpired ? "EXPIRED" : "ACTIVE";
       const stCls = stLabel === "ACTIVE" ? "badge-pro" : stLabel === "EXPIRED" ? "badge-warn" : "badge-err";
       const expStr = t.expires_at ? new Date(t.expires_at).toLocaleDateString("id-ID") : "∞";
+      const roleLabel = t.owner_role === "SUPERADMIN" ? "SUPERADMIN" : "CLIENT";
+      const roleCls = roleLabel === "SUPERADMIN" ? "badge-pro" : "badge-plus";
       return `
         <tr>
           <td><strong>${t.name}</strong><br><span style="font-size:11px;color:var(--muted);">${t.faskes_code || "-"}</span></td>
-          <td>${t.owner_email || "-"}</td>
+          <td>${t.owner_email || "-"}<br><span class="badge ${roleCls}" style="margin-top:4px;font-size:10px;">${roleLabel}</span></td>
           <td><span class="badge badge-pro">PRO</span></td>
           <td><span class="badge ${stCls}">${stLabel}</span></td>
           <td>${t.used_today}</td>
@@ -143,6 +145,7 @@ document.getElementById("btn-add-tenant")?.addEventListener("click", () => {
   document.getElementById("tenant-form").reset();
   document.getElementById("t-devices").value = "5";
   document.getElementById("t-days").value = "30";
+  document.getElementById("t-role").value = "CLIENT";
   document.getElementById("t-status").value = "ACTIVE";
   document.getElementById("t-pass").required = true;
   document.getElementById("t-pass-label").textContent = "Password (min. 6 karakter)";
@@ -160,6 +163,7 @@ window.openEditTenant = id => {
   document.getElementById("t-faskes").value = t.faskes_code || "";
   document.getElementById("t-devices").value = t.max_devices || 5;
   document.getElementById("t-email").value = t.owner_email || "";
+  document.getElementById("t-role").value = t.owner_role === "SUPERADMIN" ? "SUPERADMIN" : "CLIENT";
   document.getElementById("t-pass").value = "";
   document.getElementById("t-pass").required = false;
   document.getElementById("t-pass-label").textContent = "Password Baru (opsional, kosongkan jika tetap)";
@@ -178,6 +182,7 @@ document.getElementById("tenant-form")?.addEventListener("submit", async e => {
     faskes_code: document.getElementById("t-faskes").value.trim(),
     max_devices: parseInt(document.getElementById("t-devices").value, 10) || 5,
     email: document.getElementById("t-email").value.trim(),
+    role: document.getElementById("t-role").value,
     password: document.getElementById("t-pass").value,
     status: document.getElementById("t-status").value
   };

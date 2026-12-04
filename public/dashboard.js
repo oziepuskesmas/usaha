@@ -50,6 +50,12 @@ async function loadOverview() {
 
   const { user, tenant, entitlement, devices, announcement } = data;
   document.getElementById("hdr-tenant-name").textContent = tenant.name;
+  const roleBadge = document.getElementById("hdr-role-badge");
+  if (roleBadge) {
+    const isSuper = user.role === "SUPERADMIN";
+    roleBadge.textContent = isSuper ? "SUPERADMIN" : "CLIENT";
+    roleBadge.className = `badge ${isSuper ? "badge-pro" : "badge-plus"}`;
+  }
   const badge = document.getElementById("hdr-plan-badge");
   badge.textContent = `PRO (${entitlement.status})`;
   badge.className = `badge ${entitlement.canOperate ? "badge-pro" : "badge-err"}`;

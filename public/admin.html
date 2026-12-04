@@ -195,9 +195,18 @@
             <input id="t-devices" class="input" type="number" min="1" value="5" required />
           </div>
         </div>
-        <div class="field">
-          <label for="t-email">Email Login</label>
-          <input id="t-email" class="input" type="email" required placeholder="email@mail.com" />
+        <div class="grid-2" style="gap: 10px;">
+          <div class="field">
+            <label for="t-email">Email Login</label>
+            <input id="t-email" class="input" type="email" required placeholder="email@mail.com" />
+          </div>
+          <div class="field">
+            <label for="t-role">Role Akun</label>
+            <select id="t-role" class="select">
+              <option value="CLIENT">Client</option>
+              <option value="SUPERADMIN">Superadmin</option>
+            </select>
+          </div>
         </div>
         <div class="field">
           <label for="t-pass" id="t-pass-label">Password (min. 6 karakter)</label>

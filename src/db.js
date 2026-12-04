@@ -25,7 +25,7 @@ const SCHEMA_SQL = `
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     full_name TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'TENANT_ADMIN',
+    role TEXT NOT NULL DEFAULT 'CLIENT',
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
@@ -148,7 +148,7 @@ function seedIfEmpty(db) {
 
   db.prepare(`
     INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
-    VALUES (?, ?, ?, ?, ?, 'TENANT_ADMIN', 1, ?)
+    VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
   `).run(crypto.randomUUID(), demoTenantId, "demo@puskesmas.id", hashPassword("demo123"), "Petugas Demo", nowIso);
 
   db.prepare(`

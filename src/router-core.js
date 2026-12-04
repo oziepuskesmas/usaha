@@ -232,7 +232,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
     await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
-      VALUES (?, ?, ?, ?, ?, 'TENANT_ADMIN', 1, ?)
+      VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
     `).run(userId, tenantId, email, hashPassword(password), fullName, nowIso);
 
     if (deviceId) {
@@ -244,12 +244,12 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
     const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     const entitlement = computeEntitlement(tenant, 0);
-    const token = signJwt({ userId, tenantId, role: "TENANT_ADMIN", deviceId: deviceId || null });
+    const token = signJwt({ userId, tenantId, role: "CLIENT", deviceId: deviceId || null });
 
     return sendJson(res, 201, {
       success: true,
       token,
-      user: { id: userId, email, full_name: fullName, role: "TENANT_ADMIN" },
+      user: { id: userId, email, full_name: fullName, role: "CLIENT" },
       tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
       entitlement,
       announcement: await getActiveAnnouncement()
@@ -573,7 +573,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
   if (method === "POST" && pathname === "/api/saas/users") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    if (ctx.user.role !== "TENANT_ADMIN" && ctx.user.role !== "SUPERADMIN") {
+    if (!["CLIENT", "TENANT_ADMIN", "SUPERADMIN"].includes(ctx.user.role)) {
       return sendJson(res, 403, { success: false, error: "Hanya admin Puskesmas yang dapat menambah operator." });
     }
     const email = String(body.email || "").trim().toLowerCase();
@@ -646,7 +646,8 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
         COALESCE((SELECT count FROM daily_usage d WHERE d.tenant_id = t.id AND d.usage_date = ?), 0) AS used_today,
         (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1) AS active_devices,
         (SELECT COUNT(*) FROM entry_logs el WHERE el.tenant_id = t.id) AS total_entries,
-        (SELECT email FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_email
+        (SELECT email FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_email,
+        (SELECT role FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_role
       FROM tenants t
       ORDER BY t.created_at DESC
     `).all(today);
@@ -663,6 +664,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     const durationDays = Math.max(0, parseInt(body.duration_days, 10) || 0);
     const maxDevices = Math.max(1, parseInt(body.max_devices, 10) || 5);
     const status = body.status ? String(body.status).toUpperCase() : "ACTIVE";
+    const role = String(body.role || "CLIENT").toUpperCase() === "SUPERADMIN" ? "SUPERADMIN" : "CLIENT";
 
     if (!name || !email || password.length < 6) {
       return sendJson(res, 400, { success: false, error: "Nama Puskesmas, email, dan password (min. 6 karakter) wajib diisi." });
@@ -685,8 +687,8 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
     await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
-      VALUES (?, ?, ?, ?, ?, 'TENANT_ADMIN', 1, ?)
-    `).run(userId, tenantId, email, hashPassword(password), name, nowIso);
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+    `).run(userId, tenantId, email, hashPassword(password), name, role, nowIso);
 
     const created = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     return sendJson(res, 201, { success: true, tenant: created });
@@ -718,14 +720,18 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       UPDATE tenants SET name = ?, faskes_code = ?, plan = ?, status = ?, expires_at = ?, max_devices = ? WHERE id = ?
     `).run(nextName, nextFaskes, nextPlan, nextStatus, nextExpiresAt, nextMaxDev, tenantId);
 
-    const owner = await db.prepare("SELECT id, email FROM users WHERE tenant_id = ? ORDER BY created_at ASC LIMIT 1").get(tenantId);
+    const owner = await db.prepare("SELECT id, email, role FROM users WHERE tenant_id = ? ORDER BY created_at ASC LIMIT 1").get(tenantId);
     if (owner) {
       const nextEmail = body.email !== undefined ? String(body.email).trim().toLowerCase() : owner.email;
       const nextPass = body.password ? String(body.password) : "";
+      const nextRole = body.role ? (String(body.role).toUpperCase() === "SUPERADMIN" ? "SUPERADMIN" : "CLIENT") : owner.role;
       if (nextEmail && nextEmail !== owner.email) {
         const dup = await db.prepare("SELECT id FROM users WHERE email = ? AND id != ?").get(nextEmail, owner.id);
         if (dup) return sendJson(res, 409, { success: false, error: "Email sudah digunakan akun lain." });
         await db.prepare("UPDATE users SET email = ? WHERE id = ?").run(nextEmail, owner.id);
+      }
+      if (nextRole && nextRole !== owner.role) {
+        await db.prepare("UPDATE users SET role = ? WHERE id = ?").run(nextRole, owner.id);
       }
       if (nextPass) {
         if (nextPass.length < 6) return sendJson(res, 400, { success: false, error: "Password baru minimal 6 karakter." });
