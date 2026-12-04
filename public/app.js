@@ -545,13 +545,3 @@ document.getElementById("register-form").addEventListener("submit", async e => {
     window.notifyError?.("Terjadi Kesalahan", err.message);
   }
 });
-
-document.getElementById("btn-demo-user").addEventListener("click", () => {
-  document.getElementById("login-email").value = "demo@puskesmas.id";
-  document.getElementById("login-pass").value = "demo123";
-});
-
-document.getElementById("btn-demo-admin").addEventListener("click", () => {
-  document.getElementById("login-email").value = "admin@enco.id";
-  document.getElementById("login-pass").value = "admin123";
-});
