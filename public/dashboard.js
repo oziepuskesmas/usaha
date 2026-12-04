@@ -76,13 +76,25 @@ async function loadOverview() {
     ? `Berlaku s/d ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")}`
     : "Berlaku selamanya";
 
-  if (entitlement.dailyLimit === null) {
-    document.getElementById("st-quota").textContent = `${entitlement.usedToday} / Unlimited`;
-    document.getElementById("st-quota-bar").style.width = "100%";
+  const quotaEl = document.getElementById("st-quota");
+  const quotaBarEl = document.getElementById("st-quota-bar");
+  if (!entitlement.expiresAt) {
+    quotaEl.textContent = "Selamanya (∞)";
+    quotaBarEl.style.width = "100%";
+    quotaBarEl.style.background = "";
   } else {
-    document.getElementById("st-quota").textContent = `${entitlement.usedToday} / ${entitlement.dailyLimit}`;
-    const pct = Math.min(100, Math.round((entitlement.usedToday / entitlement.dailyLimit) * 100));
-    document.getElementById("st-quota-bar").style.width = `${pct}%`;
+    const diffMs = new Date(entitlement.expiresAt).getTime() - Date.now();
+    const daysLeft = Math.max(0, Math.ceil(diffMs / 86400000));
+    if (diffMs <= 0 || entitlement.isExpired) {
+      quotaEl.textContent = "0 Hari (Expired)";
+      quotaBarEl.style.width = "100%";
+      quotaBarEl.style.background = "#ef4444";
+    } else {
+      quotaEl.textContent = `${daysLeft} Hari Lagi`;
+      const pct = Math.min(100, Math.max(8, Math.round((daysLeft / 30) * 100)));
+      quotaBarEl.style.width = `${pct}%`;
+      quotaBarEl.style.background = daysLeft <= 2 ? "#f59e0b" : "";
+    }
   }
 
   document.getElementById("st-devices").textContent = `${devices.length} / ${entitlement.maxDevices}`;
