@@ -417,6 +417,14 @@ document.getElementById("login-form").addEventListener("submit", async e => {
   e.preventDefault();
   const msgEl = document.getElementById("login-msg");
   msgEl.hidden = true;
+  const turnstileToken = document.querySelector('#login-form [name="cf-turnstile-response"]')?.value || "";
+  if (!turnstileToken) {
+    const errText = "Silakan selesaikan verifikasi keamanan Cloudflare terlebih dahulu.";
+    msgEl.textContent = errText;
+    msgEl.hidden = false;
+    window.notifyError?.("Verifikasi Diperlukan", errText);
+    return;
+  }
   try {
     const res = await fetch("/api/saas/auth/login", {
       method: "POST",
@@ -424,6 +432,7 @@ document.getElementById("login-form").addEventListener("submit", async e => {
       body: JSON.stringify({
         email: document.getElementById("login-email").value,
         password: document.getElementById("login-pass").value,
+        turnstile_token: turnstileToken,
         device_id: getDeviceId(),
         device_name: "Web Control Panel"
       })
@@ -433,6 +442,7 @@ document.getElementById("login-form").addEventListener("submit", async e => {
       msgEl.textContent = data.error || "Login gagal.";
       msgEl.hidden = false;
       window.notifyError?.("Login Gagal", data.error || "Login gagal.");
+      if (window.turnstile) window.turnstile.reset("#login-turnstile");
       return;
     }
     window.notifyToast?.("success", "Login berhasil! Mengalihkan...");
@@ -516,7 +526,7 @@ document.getElementById("register-form").addEventListener("submit", async e => {
       msgEl.textContent = data.error || "Registrasi gagal.";
       msgEl.hidden = false;
       window.notifyError?.("Registrasi Gagal", data.error || "Registrasi gagal.");
-      if (window.turnstile) window.turnstile.reset();
+      if (window.turnstile) window.turnstile.reset("#reg-turnstile");
       return;
     }
 

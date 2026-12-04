@@ -263,6 +263,18 @@ function activatePlanForTenant(tenantId, durationDays = 30) {
     const deviceId = String(body.device_id || "").trim();
     const deviceName = String(body.device_name || "Browser Extension").trim();
 
+    if (deviceName === "Web Control Panel" || body.turnstile_token !== undefined) {
+      const turnstileToken = String(body.turnstile_token || body["cf-turnstile-response"] || "").trim();
+      const clientIp = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+      const isHuman = await verifyTurnstile(turnstileToken, clientIp);
+      if (!isHuman) {
+        return sendJson(res, 403, {
+          success: false,
+          error: "Verifikasi keamanan Cloudflare gagal atau kedaluwarsa. Silakan ulangi."
+        });
+      }
+    }
+
     const user = await db.prepare("SELECT * FROM users WHERE email = ? AND is_active = 1").get(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       return sendJson(res, 401, { success: false, error: "Email atau password salah." });
