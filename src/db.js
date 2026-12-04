@@ -156,8 +156,8 @@ function seedIfEmpty(db) {
     VALUES (?, ?, ?, 'info', 1, ?)
   `).run(
     crypto.randomUUID(),
-    "Selamat Datang di ENCO Pro SaaS",
-    "Portal khusus Puskesmas mitra di luar PKM Banjaran Kota. Tersedia paket Pro 1 Hari, 7 Hari, dan 30 Hari.",
+    "Selamat Datang di ENCO Control Panel",
+    "Kelola lisensi aktif, pantau hasil entry CKG secara real-time, dan atur perangkat terhubung dengan mudah. Pilih paket 1 Hari, 7 Hari, atau 30 Hari sesuai kebutuhan tim Anda.",
     nowIso
   );
 }
