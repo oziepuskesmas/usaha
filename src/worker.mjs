@@ -9,7 +9,7 @@ const { createIpaymuGateway } = ipaymuPkg;
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-IPv4"
 };
 
 export default {
@@ -74,7 +74,7 @@ export default {
         reqHeaders[k.toLowerCase()] = v;
       });
 
-      await router({ method, headers: reqHeaders, socket: {} }, resShim, urlObj, body);
+      await router({ method, headers: reqHeaders, cf: request.cf || {}, socket: {} }, resShim, urlObj, body);
       return new Response(respBody, { status: statusCode, headers: respHeaders });
     }
 

@@ -101,6 +101,14 @@ async function loadOverview() {
     })
     .join("");
 
+function formatDateTime24(isoStr) {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "-";
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
   // Devices table
   const devBody = document.getElementById("devices-tbody");
   devBody.innerHTML = devices.length
@@ -110,13 +118,15 @@ async function loadOverview() {
           <tr>
             <td>${d.device_name}</td>
             <td><code>${d.device_id}</code></td>
-            <td>${new Date(d.last_seen_at).toLocaleString("id-ID")}</td>
+            <td><code>${d.ip_address || "-"}</code></td>
+            <td>${d.location || "-"}</td>
+            <td>${formatDateTime24(d.last_seen_at)}</td>
             <td><button class="btn btn-danger btn-sm" onclick="kickDevice('${d.id}')">Keluarkan</button></td>
           </tr>
         `
         )
         .join("")
-    : `<tr><td colspan="4" style="text-align:center;color:var(--muted);">Belum ada perangkat aktif.</td></tr>`;
+    : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada perangkat aktif.</td></tr>`;
 }
 
 window.kickDevice = async id => {
@@ -221,26 +231,37 @@ document.getElementById("btn-export-csv").addEventListener("click", () => {
   window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
 });
 
-document.getElementById("add-operator-form").addEventListener("submit", async e => {
+document.getElementById("change-password-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const msgEl = document.getElementById("op-msg");
-  const { ok, data } = await apiFetch("/api/saas/users", {
+  const msgEl = document.getElementById("cp-msg");
+  const oldPassword = document.getElementById("cp-old").value;
+  const newPassword = document.getElementById("cp-new").value;
+  const confirmPassword = document.getElementById("cp-confirm").value;
+
+  if (newPassword !== confirmPassword) {
+    msgEl.className = "alert alert-err";
+    msgEl.textContent = "Konfirmasi password baru tidak cocok.";
+    msgEl.hidden = false;
+    window.notifyError?.("Gagal", "Konfirmasi password baru tidak cocok.");
+    return;
+  }
+
+  const { ok, data } = await apiFetch("/api/saas/auth/change-password", {
     method: "POST",
     body: JSON.stringify({
-      full_name: document.getElementById("op-name").value,
-      email: document.getElementById("op-email").value,
-      password: document.getElementById("op-pass").value
+      old_password: oldPassword,
+      new_password: newPassword,
+      confirm_password: confirmPassword
     })
   });
   msgEl.className = ok ? "alert" : "alert alert-err";
-  msgEl.textContent = ok ? "Operator berhasil ditambahkan." : (data.error || "Gagal menambah operator.");
+  msgEl.textContent = ok ? (data.message || "Password berhasil diperbarui.") : (data.error || "Gagal mengganti password.");
   msgEl.hidden = false;
   if (ok) {
-    window.notifySuccess?.("Berhasil", "Operator baru berhasil ditambahkan.");
+    window.notifySuccess?.("Berhasil", "Password akun berhasil diperbarui.");
     e.target.reset();
-    loadUsers();
   } else {
-    window.notifyError?.("Gagal", data.error || "Gagal menambah operator.");
+    window.notifyError?.("Gagal", data.error || "Gagal mengganti password.");
   }
 });
 

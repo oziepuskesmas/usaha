@@ -153,14 +153,17 @@
           </div>
 
           <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;" />
-          <h4 style="margin-top: 0;">Daftar Operator Puskesmas</h4>
-          <form id="add-operator-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px;">
-            <input id="op-name" class="input" placeholder="Nama lengkap operator" required />
-            <input id="op-email" class="input" type="email" placeholder="Email operator" required />
-            <input id="op-pass" class="input" type="password" minlength="6" placeholder="Password (min. 6)" required />
-            <button class="btn btn-primary" type="submit">+ Tambah Operator</button>
+          <h4 style="margin-top: 0;">Ganti Password</h4>
+          <form id="change-password-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px;">
+            <input id="cp-old" class="input" type="password" placeholder="Password lama" required />
+            <input id="cp-new" class="input" type="password" minlength="6" placeholder="Password baru (min. 6)" required />
+            <input id="cp-confirm" class="input" type="password" minlength="6" placeholder="Konfirmasi password baru" required />
+            <button class="btn btn-primary" type="submit">Simpan Password</button>
           </form>
-          <div id="op-msg" class="alert" hidden></div>
+          <div id="cp-msg" class="alert" hidden></div>
+
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;" />
+          <h4 style="margin-top: 0;">Daftar Akun Puskesmas</h4>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
@@ -175,7 +178,7 @@
           <p style="font-size: 13px; color: var(--muted);">Jika batas perangkat penuh, keluarkan perangkat lama dari daftar di bawah ini agar browser baru bisa login.</p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nama Perangkat</th><th>ID Perangkat</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Nama Perangkat</th><th>ID Perangkat</th><th>IP Address</th><th>Lokasi</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
               <tbody id="devices-tbody"></tbody>
             </table>
           </div>

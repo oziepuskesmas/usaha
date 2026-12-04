@@ -28,7 +28,7 @@ const PACKAGES = {
     name: "Pro 1 Hari",
     days: 1,
     price: 5000,
-    maxDevices: 5,
+    maxDevices: 1,
     maxParallel: 5,
     badge: "HARIAN",
     features: PRO_FEATURES
@@ -39,7 +39,7 @@ const PACKAGES = {
     name: "Pro 7 Hari",
     days: 7,
     price: 30000,
-    maxDevices: 5,
+    maxDevices: 1,
     maxParallel: 5,
     badge: "MINGGUAN",
     features: PRO_FEATURES
@@ -50,7 +50,7 @@ const PACKAGES = {
     name: "Pro 30 Hari",
     days: 30,
     price: 135000,
-    maxDevices: 5,
+    maxDevices: 1,
     maxParallel: 5,
     badge: "PALING POPULER",
     features: PRO_FEATURES
@@ -75,13 +75,16 @@ function getLocalTodayIso(dateObj = new Date()) {
   ].join("-");
 }
 
-function computeEntitlement(tenant, usedToday = 0) {
+function computeEntitlement(tenant, usedToday = 0, userRole = "CLIENT") {
   const now = new Date();
   const isSuspended = String(tenant?.status || "ACTIVE").toUpperCase() !== "ACTIVE";
   const expiresAt = tenant?.expires_at || null;
   const isExpired = Boolean(expiresAt && new Date(expiresAt) <= now);
   const canOperate = !isSuspended && !isExpired;
-  const maxDevices = Number(tenant?.max_devices) > 0 ? Number(tenant.max_devices) : 5;
+  const isSuperadmin = String(userRole || "").toUpperCase() === "SUPERADMIN";
+  const maxDevices = isSuperadmin
+    ? (Number(tenant?.max_devices) > 0 ? Number(tenant.max_devices) : 5)
+    : 1;
 
   return {
     plan: "PRO",

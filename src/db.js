@@ -37,6 +37,8 @@ const SCHEMA_SQL = `
     user_id TEXT NOT NULL,
     device_id TEXT NOT NULL,
     device_name TEXT NOT NULL DEFAULT 'Browser',
+    ip_address TEXT,
+    location TEXT,
     last_seen_at TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
     UNIQUE(tenant_id, device_id),

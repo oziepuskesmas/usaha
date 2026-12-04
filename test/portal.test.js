@@ -141,6 +141,8 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   const rawSqlite = new DatabaseSync(":memory:");
   const initSql = fs.readFileSync(path.join(__dirname, "..", "migrations", "0001_init.sql"), "utf8");
   rawSqlite.exec(initSql);
+  const mig003 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0003_devices_ip_location_and_max1.sql"), "utf8");
+  rawSqlite.exec(mig003);
   rawSqlite.prepare(
     "INSERT INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES (?, ?, ?, ?, ?, ?)"
   ).run("1000065000", "PUSKESMAS BANJARAN KOTA", "Jl. Pajagalan No. 18", "BANJARAN", "BANDUNG", "JAWA BARAT");

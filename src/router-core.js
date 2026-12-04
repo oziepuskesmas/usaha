@@ -59,6 +59,44 @@ async function getActiveAnnouncement() {
   );
 }
 
+function getClientMeta(req, body) {
+  const candidates = [
+    body?.client_ipv4,
+    req.headers["x-client-ipv4"],
+    req.headers["cf-pseudo-ipv4"],
+    req.headers["cf-connecting-ip"],
+    req.headers["x-forwarded-for"],
+    req.socket?.remoteAddress
+  ];
+  let fallbackIp = "";
+  let ipv4 = "";
+  for (const raw of candidates) {
+    if (!raw) continue;
+    for (const part of String(raw).split(",")) {
+      let val = part.trim();
+      if (!val) continue;
+      if (val.startsWith("::ffff:")) val = val.slice(7);
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(val)) {
+        ipv4 = val;
+        break;
+      }
+      if (!fallbackIp) fallbackIp = val;
+    }
+    if (ipv4) break;
+  }
+  const ip = ipv4 || fallbackIp || "-";
+  const cf = req.cf || {};
+  const locParts = [cf.city, cf.region, cf.country].filter(Boolean);
+  const location = locParts.length ? locParts.join(", ") : "-";
+  return { ip, location };
+}
+
+function isWebDevice(deviceId, deviceName) {
+  const idStr = String(deviceId || "").trim().toLowerCase();
+  const nameStr = String(deviceName || "").trim().toLowerCase();
+  return nameStr === "web control panel" || idStr.startsWith("web-");
+}
+
 async function getAuthContext(req) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
@@ -71,7 +109,7 @@ async function getAuthContext(req) {
   const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
   if (!tenant) return null;
 
-  if (decoded.deviceId) {
+  if (decoded.deviceId && !isWebDevice(decoded.deviceId, "")) {
     const dev = await db
       .prepare("SELECT id, is_active FROM devices WHERE tenant_id = ? AND device_id = ?")
       .get(tenant.id, decoded.deviceId);
@@ -79,12 +117,14 @@ async function getAuthContext(req) {
       return { revokedDevice: true };
     }
     if (dev) {
-      await db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(new Date().toISOString(), dev.id);
+      const { ip, location } = getClientMeta(req);
+      await db.prepare("UPDATE devices SET last_seen_at = ?, ip_address = ?, location = ? WHERE id = ?")
+        .run(new Date().toISOString(), ip, location, dev.id);
     }
   }
 
   const usedToday = await getTodayUsageCount(tenant.id);
-  const entitlement = computeEntitlement(tenant, usedToday);
+  const entitlement = computeEntitlement(tenant, usedToday, user.role);
   return { user, tenant, entitlement, deviceId: decoded.deviceId || null };
 }
 
@@ -120,7 +160,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
   await db.prepare(`
     UPDATE tenants
-    SET plan = 'PRO', status = 'ACTIVE', expires_at = ?, max_devices = 5
+    SET plan = 'PRO', status = 'ACTIVE', expires_at = ?, max_devices = 1
     WHERE id = ?
   `).run(expiresAt, tenantId);
 }
@@ -236,16 +276,18 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
     `).run(userId, tenantId, email, hashPassword(password), fullName, nowIso);
 
-    if (deviceId) {
+    const webRegister = isWebDevice(deviceId, deviceName);
+    if (deviceId && !webRegister) {
+      const { ip, location } = getClientMeta(req);
       await db.prepare(`
-        INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, last_seen_at, is_active)
-        VALUES (?, ?, ?, ?, ?, ?, 1)
-      `).run(crypto.randomUUID(), tenantId, userId, deviceId, deviceName, nowIso);
+        INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, ip_address, location, last_seen_at, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(crypto.randomUUID(), tenantId, userId, deviceId, deviceName, ip, location, nowIso);
     }
 
     const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
-    const entitlement = computeEntitlement(tenant, 0);
-    const token = signJwt({ userId, tenantId, role: "CLIENT", deviceId: deviceId || null });
+    const entitlement = computeEntitlement(tenant, 0, "CLIENT");
+    const token = signJwt({ userId, tenantId, role: "CLIENT", deviceId: (!webRegister && deviceId) ? deviceId : null });
 
     return sendJson(res, 201, {
       success: true,
@@ -287,7 +329,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     }
 
     const usedToday = await getTodayUsageCount(tenant.id);
-    const entitlement = computeEntitlement(tenant, usedToday);
+    const entitlement = computeEntitlement(tenant, usedToday, user.role);
 
     if (entitlement.isSuspended) {
       return sendJson(res, 403, {
@@ -298,36 +340,41 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     }
 
     const now = new Date().toISOString();
-    if (deviceId) {
+    const webLogin = isWebDevice(deviceId, deviceName);
+    if (deviceId && !webLogin) {
+      const { ip, location } = getClientMeta(req, body);
       const existingDev = await db.prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?")
         .get(tenant.id, deviceId);
 
       if (existingDev) {
-        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
-          .run(user.id, deviceName, now, existingDev.id);
+        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
+          .run(user.id, deviceName, ip, location, now, existingDev.id);
       } else {
-        const activeCountRow = await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE tenant_id = ? AND is_active = 1")
-          .get(tenant.id);
+        const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
+        const activeCountRow = isSuper
+          ? await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").get(tenant.id)
+          : await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").get(user.id);
         if (activeCountRow.cnt >= entitlement.maxDevices) {
-          const activeDevices = await db.prepare("SELECT id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1")
-            .all(tenant.id);
+          const activeDevices = isSuper
+            ? await db.prepare("SELECT id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(tenant.id)
+            : await db.prepare("SELECT id, device_name, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(user.id);
           return sendJson(res, 403, {
             success: false,
             code: "DEVICE_LIMIT_REACHED",
-            error: `Batas perangkat paket ${entitlement.planName} (${entitlement.maxDevices} perangkat) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
+            error: `Batas perangkat akun (${entitlement.maxDevices} perangkat Chrome Extension) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
             maxDevices: entitlement.maxDevices,
             activeDevices
           });
         }
         await db.prepare(`
-          INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, last_seen_at, is_active)
-          VALUES (?, ?, ?, ?, ?, ?, 1)
-        `).run(crypto.randomUUID(), tenant.id, user.id, deviceId, deviceName, now);
+          INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, ip_address, location, last_seen_at, is_active)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+        `).run(crypto.randomUUID(), tenant.id, user.id, deviceId, deviceName, ip, location, now);
       }
     }
 
     const ttlSec = body.remember_me ? 30 * 86400 : 7 * 86400;
-    const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: deviceId || null }, ttlSec);
+    const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: (!webLogin && deviceId) ? deviceId : null }, ttlSec);
     return sendJson(res, 200, {
       success: true,
       token,
@@ -342,8 +389,12 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
   if (method === "GET" && pathname === "/api/saas/entitlement") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const devices = await db.prepare("SELECT id, device_id, device_name, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 ORDER BY last_seen_at DESC")
-      .all(ctx.tenant.id);
+    const isSuper = String(ctx.user.role || "").toUpperCase() === "SUPERADMIN";
+    const devices = isSuper
+      ? await db.prepare("SELECT id, device_id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
+          .all(ctx.tenant.id)
+      : await db.prepare("SELECT id, device_id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
+          .all(ctx.tenant.id, ctx.user.id);
 
     return sendJson(res, 200, {
       success: true,
@@ -353,6 +404,31 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       devices,
       announcement: await getActiveAnnouncement()
     });
+  }
+
+  // ── 4b. Auth: Ganti Password ─────────────────────────────────────────────
+  if (method === "POST" && pathname === "/api/saas/auth/change-password") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const oldPassword = String(body.old_password || "");
+    const newPassword = String(body.new_password || "");
+    const confirmPassword = String(body.confirm_password ?? newPassword);
+
+    if (!oldPassword || !newPassword) {
+      return sendJson(res, 400, { success: false, error: "Password lama dan password baru wajib diisi." });
+    }
+    if (newPassword.length < 6) {
+      return sendJson(res, 400, { success: false, error: "Password baru minimal 6 karakter." });
+    }
+    if (newPassword !== confirmPassword) {
+      return sendJson(res, 400, { success: false, error: "Konfirmasi password baru tidak cocok." });
+    }
+    if (!verifyPassword(oldPassword, ctx.user.password_hash)) {
+      return sendJson(res, 401, { success: false, error: "Password lama tidak sesuai." });
+    }
+
+    await db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(newPassword), ctx.user.id);
+    return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui." });
   }
 
   // ── 5. Auth: Consume Quota & Validasi Menu (Server-Side Gate) ────────────
@@ -694,7 +770,7 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     const tenants = await db.prepare(`
       SELECT t.*,
         COALESCE((SELECT count FROM daily_usage d WHERE d.tenant_id = t.id AND d.usage_date = ?), 0) AS used_today,
-        (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1) AS active_devices,
+        (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1 AND dv.device_id NOT LIKE 'web-%' AND dv.device_name != 'Web Control Panel') AS active_devices,
         (SELECT COUNT(*) FROM entry_logs el WHERE el.tenant_id = t.id) AS total_entries,
         (SELECT email FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_email,
         (SELECT role FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_role
