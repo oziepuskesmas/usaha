@@ -300,3 +300,22 @@ loadOverview();
 loadEntries();
 loadUsers();
 loadOrders();
+
+let livePollInFlight = false;
+async function refreshDashboardLive() {
+  if (livePollInFlight || document.visibilityState !== "visible") return;
+  livePollInFlight = true;
+  try {
+    await loadOverview();
+    const searchVal = document.getElementById("entry-search")?.value || "";
+    await loadEntries(searchVal);
+  } finally {
+    livePollInFlight = false;
+  }
+}
+
+setInterval(refreshDashboardLive, 3000);
+window.addEventListener("focus", refreshDashboardLive);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshDashboardLive();
+});

@@ -431,6 +431,17 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui." });
   }
 
+  // ── 4c. Auth: Logout Perangkat Ekstensi ──────────────────────────────────
+  if (method === "POST" && pathname === "/api/saas/auth/logout") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    if (ctx.deviceId) {
+      await db.prepare("UPDATE devices SET is_active = 0 WHERE tenant_id = ? AND device_id = ?")
+        .run(ctx.tenant.id, ctx.deviceId);
+    }
+    return sendJson(res, 200, { success: true });
+  }
+
   // ── 5. Auth: Consume Quota & Validasi Menu (Server-Side Gate) ────────────
   if (method === "POST" && pathname === "/api/saas/quota/consume") {
     const ctx = await requireAuth(req, res);
