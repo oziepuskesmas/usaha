@@ -449,6 +449,60 @@ document.getElementById("login-form").addEventListener("submit", async e => {
   }
 });
 
+const regPassEl = document.getElementById("reg-pass");
+const regRepassEl = document.getElementById("reg-repass");
+
+function updatePasswordMeter() {
+  const pw = regPassEl?.value || "";
+  const repw = regRepassEl?.value || "";
+  const hasLen = pw.length >= 6;
+  const hasUpper = /[A-Z]/.test(pw);
+  const hasSpecial = /[^A-Za-z0-9]/.test(pw);
+  const hasDigitOrLong = /[0-9]/.test(pw) || pw.length >= 10;
+  const isMatch = pw.length > 0 && pw === repw;
+
+  const setRule = (id, ok, label) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle("is-ok", ok);
+    el.textContent = `${ok ? "✓" : "○"} ${label}`;
+  };
+  setRule("pw-rule-len", hasLen, "Min. 6 karakter");
+  setRule("pw-rule-upper", hasUpper, "1 Huruf besar");
+  setRule("pw-rule-special", hasSpecial, "1 Karakter spesial");
+  setRule("pw-rule-match", isMatch, "Password cocok");
+
+  let score = 0;
+  if (pw.length > 0) {
+    if (hasLen) score++;
+    if (hasUpper) score++;
+    if (hasSpecial) score++;
+    if (hasLen && hasUpper && hasSpecial && hasDigitOrLong) score++;
+  }
+
+  const levels = [
+    { cls: "", text: "Belum diisi", color: "var(--muted)" },
+    { cls: "is-weak", text: "Lemah", color: "#ff2357" },
+    { cls: "is-fair", text: "Cukup", color: "#f59e0b" },
+    { cls: "is-good", text: "Kuat", color: "#93c5fd" },
+    { cls: "is-strong", text: "Sangat Kuat", color: "#05df72" }
+  ];
+  const lvl = levels[score] || levels[0];
+  const lblEl = document.getElementById("pw-strength-label");
+  if (lblEl) {
+    lblEl.textContent = lvl.text;
+    lblEl.style.color = lvl.color;
+  }
+  for (let i = 1; i <= 4; i++) {
+    const bar = document.getElementById(`pw-bar-${i}`);
+    if (!bar) continue;
+    bar.className = "pw-bar" + (i <= score && lvl.cls ? ` ${lvl.cls}` : "");
+  }
+}
+
+regPassEl?.addEventListener("input", updatePasswordMeter);
+regRepassEl?.addEventListener("input", updatePasswordMeter);
+
 document.getElementById("register-form").addEventListener("submit", async e => {
   e.preventDefault();
   const msgEl = document.getElementById("reg-msg");

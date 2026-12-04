@@ -201,8 +201,23 @@
               <input id="reg-repass" class="input" type="password" required minlength="6" placeholder="Ulangi password" />
             </div>
           </div>
-          <div id="reg-pass-hint" style="font-size: 11.5px; color: var(--muted); margin: -6px 0 12px; line-height: 1.45;">
-            Wajib min. 6 karakter, mengandung <strong>1 huruf besar</strong> &amp; <strong>1 karakter spesial</strong> (contoh: <code>!@#$%</code>).
+          <div id="reg-pw-meter" class="pw-meter">
+            <div class="pw-meter-top">
+              <span>Kekuatan Password:</span>
+              <strong id="pw-strength-label">Belum diisi</strong>
+            </div>
+            <div class="pw-bars" aria-hidden="true">
+              <span class="pw-bar" id="pw-bar-1"></span>
+              <span class="pw-bar" id="pw-bar-2"></span>
+              <span class="pw-bar" id="pw-bar-3"></span>
+              <span class="pw-bar" id="pw-bar-4"></span>
+            </div>
+            <div class="pw-rules">
+              <span class="pw-rule" id="pw-rule-len">○ Min. 6 karakter</span>
+              <span class="pw-rule" id="pw-rule-upper">○ 1 Huruf besar</span>
+              <span class="pw-rule" id="pw-rule-special">○ 1 Karakter spesial</span>
+              <span class="pw-rule" id="pw-rule-match">○ Password cocok</span>
+            </div>
           </div>
 
           <div class="field">
