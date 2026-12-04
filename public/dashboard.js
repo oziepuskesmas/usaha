@@ -259,7 +259,16 @@ document.getElementById("btn-create-order").addEventListener("click", async () =
   msgEl.textContent = text;
   msgEl.hidden = false;
   if (ok) {
-    window.notifySuccess?.("Invoice Dibuat", text);
+    if (data.qris && window.showQrisPaymentModal) {
+      await window.showQrisPaymentModal({
+        order: data.order,
+        qris: data.qris,
+        token,
+        onPaid: () => { loadOverview(); loadOrders(); }
+      });
+    } else {
+      window.notifySuccess?.("Invoice Dibuat", text);
+    }
   } else {
     window.notifyError?.("Gagal Membuat Order", text);
   }

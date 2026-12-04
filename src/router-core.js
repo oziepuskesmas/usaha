@@ -41,6 +41,7 @@ function createRouter(deps = {}) {
   const db = deps.db;
   const wilayah = deps.wilayah;
   const verifyTurnstile = deps.verifyTurnstile || verifyTurnstileToken;
+  const paymentGateway = deps.paymentGateway || null;
 
   async function getTodayUsageCount(tenantId) {
   const today = getLocalTodayIso();
@@ -614,8 +615,56 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       VALUES (?, ?, ?, ?, 'PRO', ?, 1, ?, 'PENDING', ?, ?)
     `).run(orderId, ctx.tenant.id, ctx.user.id, pkg.code, pkg.days, pkg.price, String(body.payment_method || "QRIS"), new Date().toISOString());
 
+    let qris = null;
+    if (paymentGateway && paymentGateway.isConfigured) {
+      try {
+        const host = String(req.headers.host || "enco.web.id");
+        const proto = host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https";
+        qris = await paymentGateway.createQrisPayment({
+          orderId,
+          amount: pkg.price,
+          productName: `ENCO ${pkg.name}`,
+          buyerName: ctx.tenant.name,
+          buyerEmail: ctx.user.email,
+          notifyUrl: `${proto}://${host}/api/saas/webhooks/ipaymu`
+        });
+        if (qris?.trxId) {
+          await db.prepare("UPDATE orders SET external_ref = ? WHERE id = ?").run(qris.trxId, orderId);
+        }
+      } catch (err) {
+        return sendJson(res, 502, { success: false, error: err.message });
+      }
+    }
+
     const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
-    return sendJson(res, 201, { success: true, order });
+    return sendJson(res, 201, { success: true, order, qris });
+  }
+
+  if (method === "GET" && pathname.startsWith("/api/saas/orders/")) {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const orderId = pathname.split("/")[4];
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ? AND tenant_id = ?").get(orderId, ctx.tenant.id);
+    if (!order) return sendJson(res, 404, { success: false, error: "Invoice tidak ditemukan." });
+    return sendJson(res, 200, { success: true, order });
+  }
+
+  // ── 11b. Public Webhook: iPaymu Payment Notification ────────────────────
+  if (method === "POST" && pathname === "/api/saas/webhooks/ipaymu") {
+    const refId = String(body.reference_id || body.referenceId || "").trim();
+    const trxId = String(body.trx_id || body.trxId || "").trim();
+    const statusText = String(body.status || "").trim().toLowerCase();
+    const statusCode = String(body.status_code ?? "").trim();
+
+    if (refId && (statusText === "berhasil" || statusCode === "1")) {
+      const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(refId);
+      if (order && order.status !== "PAID") {
+        await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ?, external_ref = ? WHERE id = ?")
+          .run(new Date().toISOString(), trxId || order.external_ref || "", refId);
+        await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
+      }
+    }
+    return sendJson(res, 200, { success: true });
   }
 
   // ── 12. Superadmin Endpoints ─────────────────────────────────────────────

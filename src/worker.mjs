@@ -1,8 +1,10 @@
 import routerCorePkg from "./router-core.js";
 import d1AdapterPkg from "./d1-adapter.js";
+import ipaymuPkg from "./ipaymu.js";
 
 const { createRouter } = routerCorePkg;
 const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
+const { createIpaymuGateway } = ipaymuPkg;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -27,20 +29,30 @@ export default {
       if (method === "POST" || method === "PATCH" || method === "PUT") {
         const raw = await request.text();
         if (raw) {
-          try {
-            body = JSON.parse(raw);
-          } catch {
-            return new Response(JSON.stringify({ success: false, error: "Invalid JSON body" }), {
-              status: 400,
-              headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
-            });
+          const ct = (request.headers.get("content-type") || "").toLowerCase();
+          if (ct.includes("application/x-www-form-urlencoded")) {
+            body = Object.fromEntries(new URLSearchParams(raw));
+          } else {
+            try {
+              body = JSON.parse(raw);
+            } catch {
+              return new Response(JSON.stringify({ success: false, error: "Invalid JSON body" }), {
+                status: 400,
+                headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+              });
+            }
           }
         }
       }
 
       const router = createRouter({
         db: createD1Adapter(env.DB),
-        wilayah: createD1Wilayah(env.DB)
+        wilayah: createD1Wilayah(env.DB),
+        paymentGateway: createIpaymuGateway({
+          va: env.IPAYMU_VA,
+          apiKey: env.IPAYMU_API_KEY,
+          isSandbox: env.IPAYMU_SANDBOX
+        })
       });
 
       let statusCode = 200;
@@ -66,8 +78,9 @@ export default {
       return new Response(respBody, { status: statusCode, headers: respHeaders });
     }
 
-    // Serve static assets from ./public (with clean /dashboard and /admin routes)
-    if (urlObj.pathname === "/dashboard" || urlObj.pathname === "/admin") {
+    // Serve static assets from ./public with clean URL routes
+    const CLEAN_ROUTES = new Set(["/dashboard", "/admin", "/syarat-ketentuan", "/refund-policy", "/faq"]);
+    if (CLEAN_ROUTES.has(urlObj.pathname)) {
       const mapped = new URL(urlObj);
       mapped.pathname = `${urlObj.pathname}.html`;
       return env.ASSETS.fetch(new Request(mapped.toString(), request));

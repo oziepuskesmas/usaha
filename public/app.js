@@ -374,10 +374,20 @@ async function loadPlansIntoModal() {
           });
           const orderData = await res.json();
           if (res.ok && orderData.success) {
-            msgEl.className = "alert";
-            msgEl.innerHTML = `Invoice <code>${orderData.order.id}</code> (Rp ${Number(orderData.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Mengarahkan ke Control Panel...`;
-            msgEl.hidden = false;
-            setTimeout(() => { location.href = "/dashboard"; }, 1200);
+            if (orderData.qris && window.showQrisPaymentModal) {
+              await window.showQrisPaymentModal({
+                order: orderData.order,
+                qris: orderData.qris,
+                token,
+                onPaid: () => { location.href = "/dashboard"; }
+              });
+              btn.disabled = false;
+            } else {
+              msgEl.className = "alert";
+              msgEl.innerHTML = `Invoice <code>${orderData.order.id}</code> (Rp ${Number(orderData.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Mengarahkan ke Control Panel...`;
+              msgEl.hidden = false;
+              setTimeout(() => { location.href = "/dashboard"; }, 1200);
+            }
           } else {
             msgEl.className = "alert alert-err";
             msgEl.textContent = orderData.error || "Gagal membuat invoice.";

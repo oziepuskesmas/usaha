@@ -148,4 +148,70 @@
       });
     }
   };
+
+  window.showQrisPaymentModal = async function ({ order, qris, token, onPaid }) {
+    if (!hasSwal() || !qris) return false;
+    const qrImgSrc = qris.qrImage ||
+      (qris.qrString
+        ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qris.qrString)}`
+        : "");
+    const amountStr = "Rp " + Number(qris.total || order.amount || 0).toLocaleString("id-ID");
+
+    let pollTimer = null;
+    const res = await window.Swal.fire({
+      title: "Pembayaran QRIS",
+      html: `
+        <div style="text-align:center;">
+          <div style="font-size:13px;color:#a1a1aa;margin-bottom:8px;">Invoice <code>${order.id}</code></div>
+          <div style="font-size:22px;font-weight:800;color:#05df72;margin-bottom:12px;">${amountStr}</div>
+          ${qrImgSrc ? `<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block;margin-bottom:12px;"><img src="${qrImgSrc}" alt="QRIS ENCO" style="width:210px;height:210px;display:block;" /></div>` : ""}
+          <div style="font-size:12.5px;color:#d4d4d8;line-height:1.5;">Scan QRIS di atas dengan GoPay, DANA, OVO, ShopeePay, atau Mobile Banking. Paket aktif otomatis setelah dibayar.</div>
+          <div id="qris-poll-status" style="margin-top:10px;font-size:12px;color:#93c5fd;">Menunggu pembayaran...</div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: "Cek Status Pembayaran",
+      cancelButtonText: "Tutup",
+      background: "#131317",
+      color: "#f4f4f5",
+      confirmButtonColor: "#356eff",
+      cancelButtonColor: "#27272a",
+      allowOutsideClick: false,
+      customClass: { popup: "enco-swal-popup" },
+      didOpen: () => {
+        if (!token) return;
+        pollTimer = setInterval(async () => {
+          try {
+            const r = await fetch(`/api/saas/orders/${encodeURIComponent(order.id)}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const d = await r.json();
+            if (r.ok && d.order?.status === "PAID") {
+              clearInterval(pollTimer);
+              window.Swal.close();
+              await window.notifySuccess("Pembayaran Berhasil!", "Paket ENCO Pro Anda sudah aktif.");
+              if (typeof onPaid === "function") onPaid(d.order);
+            }
+          } catch {}
+        }, 3500);
+      },
+      willClose: () => {
+        if (pollTimer) clearInterval(pollTimer);
+      }
+    });
+
+    if (res.isConfirmed && token) {
+      const r = await fetch(`/api/saas/orders/${encodeURIComponent(order.id)}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.order?.status === "PAID") {
+        await window.notifySuccess("Pembayaran Berhasil!", "Paket ENCO Pro Anda sudah aktif.");
+        if (typeof onPaid === "function") onPaid(d.order);
+        return true;
+      }
+      window.notifyToast?.("info", "Pembayaran masih menunggu konfirmasi.");
+    }
+    return true;
+  };
 })();

@@ -226,3 +226,72 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   assert.equal(statusCode, 200);
   assert.equal(body.success, true);
 });
+
+test("iPaymu QRIS order and webhook activate PRO plan automatically", async () => {
+  const { call, db } = createTestHarness();
+  const stubGateway = {
+    isConfigured: true,
+    async createQrisPayment({ orderId, amount }) {
+      return { trxId: "TRX-999", qrString: `000201010212${orderId}`, expired: "2026-12-05", total: amount };
+    }
+  };
+  const router = createRouter({
+    db,
+    wilayah: createWilayah({ fetchImpl: async () => ({ ok: true, json: async () => [] }) }),
+    verifyTurnstile: async () => true,
+    paymentGateway: stubGateway
+  });
+
+  let statusCode = 0;
+  let body = null;
+  const res = {
+    writeHead(c) { statusCode = c; },
+    end(raw) { body = JSON.parse(raw); }
+  };
+
+  await router(
+    { method: "POST", headers: {}, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/auth/register"),
+    {
+      email: "qris@mail.com",
+      password: "Password!1",
+      repassword: "Password!1",
+      province: "JAWA BARAT",
+      regency: "KABUPATEN BANDUNG",
+      district: "BANJARAN",
+      puskesmas_name: "PUSKESMAS BANJARAN KOTA",
+      faskes_code: "1000065000",
+      turnstile_token: "VALID_TOKEN"
+    }
+  );
+  assert.equal(statusCode, 201);
+  const token = body.token;
+
+  await router(
+    { method: "POST", headers: { authorization: `Bearer ${token}`, host: "enco.web.id" }, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/orders"),
+    { package_code: "7_HARI" }
+  );
+  assert.equal(statusCode, 201);
+  assert.equal(body.qris.trxId, "TRX-999");
+  const orderId = body.order.id;
+
+  await router(
+    { method: "POST", headers: {}, socket: {} },
+    res,
+    new URL("http://localhost/api/saas/webhooks/ipaymu"),
+    { reference_id: orderId, trx_id: "TRX-999", status: "berhasil", status_code: "1" }
+  );
+  assert.equal(statusCode, 200);
+
+  await router(
+    { method: "GET", headers: { authorization: `Bearer ${token}` }, socket: {} },
+    res,
+    new URL(`http://localhost/api/saas/orders/${orderId}`),
+    {}
+  );
+  assert.equal(statusCode, 200);
+  assert.equal(body.order.status, "PAID");
+});
