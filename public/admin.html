@@ -66,7 +66,10 @@
         </section>
 
         <section id="tab-tenants" class="card">
-          <h3 style="margin-top: 0;">Daftar Puskesmas / Pelanggan</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom: 14px;">
+            <h3 style="margin: 0;">Daftar Puskesmas / Pelanggan</h3>
+            <button type="button" id="btn-add-tenant" class="btn btn-success btn-sm" style="color:#ffffff;">+ Tambah Puskesmas</button>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -123,6 +126,61 @@
           </form>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Puskesmas -->
+  <div id="modal-tenant" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tenant-modal-title">
+      <div class="modal-header">
+        <h2 id="tenant-modal-title" style="margin: 0; font-size: 18px;">Tambah Puskesmas</h2>
+        <button class="modal-close" type="button" id="btn-close-tenant-modal" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="tenant-form">
+        <input type="hidden" id="t-id" />
+        <div class="field">
+          <label for="t-name">Nama Puskesmas / Instansi</label>
+          <input id="t-name" class="input" type="text" required placeholder="Contoh: PUSKESMAS BANJARAN KOTA" />
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="field">
+            <label for="t-faskes">Kode Faskes</label>
+            <input id="t-faskes" class="input" type="text" placeholder="1000065000" />
+          </div>
+          <div class="field">
+            <label for="t-devices">Maks. Device</label>
+            <input id="t-devices" class="input" type="number" min="1" value="5" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="t-email">Email Login</label>
+          <input id="t-email" class="input" type="email" required placeholder="email@mail.com" />
+        </div>
+        <div class="field">
+          <label for="t-pass" id="t-pass-label">Password (min. 6 karakter)</label>
+          <input id="t-pass" class="input" type="password" placeholder="Min. 6 karakter" />
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="field" id="t-days-wrap">
+            <label for="t-days">Durasi Aktif (Hari, 0 = ∞)</label>
+            <input id="t-days" class="input" type="number" min="0" value="30" />
+          </div>
+          <div class="field" id="t-exp-wrap" hidden>
+            <label for="t-expires">Masa Aktif Hingga (kosong = ∞)</label>
+            <input id="t-expires" class="input" type="date" />
+          </div>
+          <div class="field">
+            <label for="t-status">Status</label>
+            <select id="t-status" class="select">
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="SUSPENDED">SUSPENDED</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Simpan Data</button>
+      </form>
     </div>
   </div>
 

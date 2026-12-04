@@ -46,10 +46,13 @@ async function loadOverview() {
   document.getElementById("adm-pending").textContent = s.pendingOrders;
 }
 
+let tenantsCache = [];
+
 async function loadTenants() {
   const { ok, data } = await apiFetch("/api/saas/admin/tenants");
   if (!ok || !data.success) return;
-  document.getElementById("tenants-tbody").innerHTML = (data.data || [])
+  tenantsCache = data.data || [];
+  document.getElementById("tenants-tbody").innerHTML = tenantsCache
     .map(t => {
       const isExpired = Boolean(t.expires_at && new Date(t.expires_at) <= new Date());
       const stLabel = t.status !== "ACTIVE" ? "SUSPENDED" : isExpired ? "EXPIRED" : "ACTIVE";
@@ -69,13 +72,111 @@ async function loadTenants() {
             <button class="btn btn-secondary btn-sm" onclick="addDays('${t.id}',1)">+1 Hari</button>
             <button class="btn btn-primary btn-sm" onclick="addDays('${t.id}',7)">+7 Hari</button>
             <button class="btn btn-success btn-sm" onclick="addDays('${t.id}',30)">+30 Hari</button>
+            <button class="btn btn-secondary btn-sm" onclick="openEditTenant('${t.id}')">Edit</button>
             <button class="btn btn-danger btn-sm" onclick="toggleSuspend('${t.id}','${t.status}')">${t.status === "ACTIVE" ? "Suspend" : "Aktifkan"}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteTenant('${t.id}')">Hapus</button>
           </td>
         </tr>
       `;
     })
     .join("");
 }
+
+const modalTenant = document.getElementById("modal-tenant");
+function openTenantModal() {
+  modalTenant.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => modalTenant.classList.add("is-open")));
+}
+function closeTenantModal() {
+  modalTenant.classList.remove("is-open");
+  setTimeout(() => { if (!modalTenant.classList.contains("is-open")) modalTenant.hidden = true; }, 240);
+}
+
+document.getElementById("btn-close-tenant-modal")?.addEventListener("click", closeTenantModal);
+modalTenant?.addEventListener("click", e => { if (e.target === modalTenant) closeTenantModal(); });
+
+document.getElementById("btn-add-tenant")?.addEventListener("click", () => {
+  document.getElementById("tenant-modal-title").textContent = "Tambah Puskesmas";
+  document.getElementById("t-id").value = "";
+  document.getElementById("tenant-form").reset();
+  document.getElementById("t-devices").value = "5";
+  document.getElementById("t-days").value = "30";
+  document.getElementById("t-status").value = "ACTIVE";
+  document.getElementById("t-pass").required = true;
+  document.getElementById("t-pass-label").textContent = "Password (min. 6 karakter)";
+  document.getElementById("t-days-wrap").hidden = false;
+  document.getElementById("t-exp-wrap").hidden = true;
+  openTenantModal();
+});
+
+window.openEditTenant = id => {
+  const t = tenantsCache.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById("tenant-modal-title").textContent = "Edit Puskesmas";
+  document.getElementById("t-id").value = t.id;
+  document.getElementById("t-name").value = t.name || "";
+  document.getElementById("t-faskes").value = t.faskes_code || "";
+  document.getElementById("t-devices").value = t.max_devices || 5;
+  document.getElementById("t-email").value = t.owner_email || "";
+  document.getElementById("t-pass").value = "";
+  document.getElementById("t-pass").required = false;
+  document.getElementById("t-pass-label").textContent = "Password Baru (opsional, kosongkan jika tetap)";
+  document.getElementById("t-status").value = t.status || "ACTIVE";
+  document.getElementById("t-days-wrap").hidden = true;
+  document.getElementById("t-exp-wrap").hidden = false;
+  document.getElementById("t-expires").value = t.expires_at ? t.expires_at.slice(0, 10) : "";
+  openTenantModal();
+};
+
+document.getElementById("tenant-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const id = document.getElementById("t-id").value;
+  const payload = {
+    name: document.getElementById("t-name").value.trim(),
+    faskes_code: document.getElementById("t-faskes").value.trim(),
+    max_devices: parseInt(document.getElementById("t-devices").value, 10) || 5,
+    email: document.getElementById("t-email").value.trim(),
+    password: document.getElementById("t-pass").value,
+    status: document.getElementById("t-status").value
+  };
+
+  if (id) {
+    const expVal = document.getElementById("t-expires").value;
+    payload.expires_at = expVal ? new Date(`${expVal}T23:59:59.000Z`).toISOString() : null;
+    const { ok, data } = await apiFetch(`/api/saas/admin/tenants/${id}/update`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (!ok || !data.success) return window.notifyError?.("Gagal Update", data.error || "Gagal memperbarui data.");
+    closeTenantModal();
+    window.notifySuccess?.("Tersimpan", "Data Puskesmas berhasil diperbarui.");
+  } else {
+    payload.duration_days = parseInt(document.getElementById("t-days").value, 10) || 0;
+    const { ok, data } = await apiFetch("/api/saas/admin/tenants", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (!ok || !data.success) return window.notifyError?.("Gagal Tambah", data.error || "Gagal menambah Puskesmas.");
+    closeTenantModal();
+    window.notifySuccess?.("Berhasil", "Puskesmas baru berhasil ditambahkan.");
+  }
+  loadOverview();
+  loadTenants();
+});
+
+window.deleteTenant = async id => {
+  const t = tenantsCache.find(x => x.id === id);
+  const res = await (window.notifyConfirm
+    ? window.notifyConfirm("Hapus Puskesmas?", `Yakin ingin menghapus "${t?.name || id}" beserta akun & datanya?`, "Ya, Hapus")
+    : Promise.resolve({ isConfirmed: confirm("Yakin ingin menghapus Puskesmas ini?") }));
+  if (!res?.isConfirmed) return;
+
+  const { ok, data } = await apiFetch(`/api/saas/admin/tenants/${id}`, { method: "DELETE" });
+  if (!ok || !data.success) return window.notifyError?.("Gagal Hapus", data.error || "Tidak dapat menghapus data.");
+  window.notifyToast?.("success", "Puskesmas berhasil dihapus.");
+  loadOverview();
+  loadTenants();
+};
 
 window.addDays = async (id, days) => {
   await apiFetch(`/api/saas/admin/tenants/${id}/update`, {
