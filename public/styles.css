@@ -719,42 +719,63 @@ tbody tr:hover td { background: rgba(53, 110, 255, 0.06); }
 
 /* ── Password Strength Meter ───────────────────────────────────────────── */
 .pw-meter {
-  margin: -4px 0 14px;
-  padding: 10px 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
   border-radius: var(--radius-ctrl);
-  background: #09090b;
+  background: #0b0d12;
   border: 1px solid var(--border);
 }
 .pw-meter-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11.5px;
-  color: var(--muted);
-  margin-bottom: 7px;
+  font-size: 12px;
+  margin-bottom: 9px;
 }
+.pw-meter-title { color: var(--text-soft); font-weight: 600; }
+.pw-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: #18181b;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition: all 0.2s ease;
+}
+.pw-badge.is-weak { background: rgba(255, 35, 87, 0.14); border-color: rgba(255, 35, 87, 0.4); color: #fda4af; }
+.pw-badge.is-fair { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+.pw-badge.is-good { background: rgba(53, 110, 255, 0.16); border-color: rgba(53, 110, 255, 0.45); color: #93c5fd; }
+.pw-badge.is-strong { background: rgba(5, 223, 114, 0.14); border-color: rgba(5, 223, 114, 0.45); color: var(--green); }
 .pw-bars {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 .pw-bar {
-  height: 4px;
+  display: block;
+  height: 7px;
   border-radius: var(--radius-pill);
   background: #27272a;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
-.pw-bar.is-weak { background: #ff2357; }
-.pw-bar.is-fair { background: #f59e0b; }
-.pw-bar.is-good { background: #356eff; }
-.pw-bar.is-strong { background: #05df72; }
+.pw-bar.is-weak { background: #ff2357; box-shadow: 0 0 8px rgba(255, 35, 87, 0.45); }
+.pw-bar.is-fair { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.4); }
+.pw-bar.is-good { background: #356eff; box-shadow: 0 0 8px rgba(53, 110, 255, 0.45); }
+.pw-bar.is-strong { background: #05df72; box-shadow: 0 0 8px rgba(5, 223, 114, 0.45); }
 .pw-rules {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 4px 10px;
-  font-size: 11px;
+  gap: 6px 10px;
+  font-size: 11.5px;
   color: var(--muted);
+}
+.pw-rule {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 0.18s ease;
 }
 .pw-rule.is-ok { color: var(--green); font-weight: 600; }
 

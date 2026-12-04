@@ -481,17 +481,17 @@ function updatePasswordMeter() {
   }
 
   const levels = [
-    { cls: "", text: "Belum diisi", color: "var(--muted)" },
-    { cls: "is-weak", text: "Lemah", color: "#ff2357" },
-    { cls: "is-fair", text: "Cukup", color: "#f59e0b" },
-    { cls: "is-good", text: "Kuat", color: "#93c5fd" },
-    { cls: "is-strong", text: "Sangat Kuat", color: "#05df72" }
+    { cls: "", text: "Belum diisi" },
+    { cls: "is-weak", text: "Lemah" },
+    { cls: "is-fair", text: "Cukup" },
+    { cls: "is-good", text: "Kuat" },
+    { cls: "is-strong", text: "Sangat Kuat" }
   ];
   const lvl = levels[score] || levels[0];
   const lblEl = document.getElementById("pw-strength-label");
   if (lblEl) {
     lblEl.textContent = lvl.text;
-    lblEl.style.color = lvl.color;
+    lblEl.className = "pw-badge" + (lvl.cls ? ` ${lvl.cls}` : "");
   }
   for (let i = 1; i <= 4; i++) {
     const bar = document.getElementById(`pw-bar-${i}`);
