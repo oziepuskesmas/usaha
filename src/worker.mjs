@@ -79,7 +79,7 @@ export default {
     }
 
     // Serve static assets from ./public with clean URL routes
-    const CLEAN_ROUTES = new Set(["/dashboard", "/admin", "/syarat-ketentuan", "/refund-policy", "/faq"]);
+    const CLEAN_ROUTES = new Set(["/dashboard", "/admin", "/syarat-ketentuan", "/refund-policy", "/faq", "/kontak"]);
     if (CLEAN_ROUTES.has(urlObj.pathname)) {
       const mapped = new URL(urlObj);
       mapped.pathname = `${urlObj.pathname}.html`;
