@@ -60,8 +60,9 @@ async function loadOverview() {
   badge.textContent = `PRO (${entitlement.status})`;
   badge.className = `badge ${entitlement.canOperate ? "badge-pro" : "badge-err"}`;
 
-  if (user.role === "SUPERADMIN") {
-    document.getElementById("btn-go-admin").hidden = false;
+  const adminBtn = document.getElementById("btn-go-admin");
+  if (adminBtn) {
+    adminBtn.hidden = user.role !== "SUPERADMIN";
   }
 
   if (announcement) {
