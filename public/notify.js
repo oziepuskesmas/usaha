@@ -13,6 +13,7 @@
       background: "#131317",
       color: "#f4f4f5",
       confirmButtonColor: "#05df72",
+      allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
   };
@@ -29,6 +30,7 @@
       background: "#131317",
       color: "#f4f4f5",
       confirmButtonColor: "#356eff",
+      allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
   };
@@ -64,6 +66,7 @@
       color: "#f4f4f5",
       confirmButtonColor: "#356eff",
       cancelButtonColor: "#27272a",
+      allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
   };

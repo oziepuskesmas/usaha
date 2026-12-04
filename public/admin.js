@@ -136,7 +136,6 @@ function closeTenantModal() {
 }
 
 document.getElementById("btn-close-tenant-modal")?.addEventListener("click", closeTenantModal);
-modalTenant?.addEventListener("click", e => { if (e.target === modalTenant) closeTenantModal(); });
 
 document.getElementById("btn-add-tenant")?.addEventListener("click", () => {
   document.getElementById("tenant-modal-title").textContent = "Tambah Puskesmas";

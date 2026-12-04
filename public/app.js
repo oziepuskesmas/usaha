@@ -324,12 +324,6 @@ document.querySelectorAll("[data-close-modal]").forEach(btn => {
   });
 });
 
-[modalLogin, modalRegister].forEach(backdrop => {
-  backdrop.addEventListener("click", e => {
-    if (e.target === backdrop) closeModal(backdrop);
-  });
-});
-
 async function loadPlansIntoModal() {
   const grid = document.getElementById("plans-grid");
   try {
