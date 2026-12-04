@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO — Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/styles.css?v=5" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -174,7 +174,7 @@
 
   <!-- Modal: Daftar & Pilih Paket Harga (2 Langkah) -->
   <div id="modal-register" class="modal-backdrop" hidden>
-    <div id="register-modal-box" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
+    <div id="register-modal-box" class="modal-box modal-box--landscape" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
       <!-- Step 1: Form Pendaftaran -->
       <div id="reg-step-form">
         <div class="modal-header">
@@ -187,70 +187,75 @@
         </div>
         <div id="reg-msg" class="alert alert-err" hidden></div>
         <form id="register-form">
-          <div class="field">
-            <label for="reg-email">Email</label>
-            <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" />
-          </div>
-          <div class="grid-2" style="gap: 10px;">
-            <div class="field">
-              <label for="reg-pass">Password</label>
-              <input id="reg-pass" class="input" type="password" required minlength="6" placeholder="Min. 6 karakter" />
+          <div class="reg-landscape-grid">
+            <div class="reg-col">
+              <div class="field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" />
+              </div>
+              <div class="field">
+                <label for="reg-pass">Password</label>
+                <input id="reg-pass" class="input" type="password" required minlength="6" placeholder="Min. 6 karakter" />
+              </div>
+              <div class="field">
+                <label for="reg-repass">Re-Password</label>
+                <input id="reg-repass" class="input" type="password" required minlength="6" placeholder="Ulangi password" />
+              </div>
+              <div id="reg-pw-meter" class="pw-meter" style="margin-bottom: 0;">
+                <div class="pw-meter-top">
+                  <span class="pw-meter-title">Kekuatan Password</span>
+                  <span id="pw-strength-label" class="pw-badge">Belum diisi</span>
+                </div>
+                <div class="pw-bars" aria-hidden="true">
+                  <span class="pw-bar" id="pw-bar-1"></span>
+                  <span class="pw-bar" id="pw-bar-2"></span>
+                  <span class="pw-bar" id="pw-bar-3"></span>
+                  <span class="pw-bar" id="pw-bar-4"></span>
+                </div>
+                <div class="pw-rules">
+                  <span class="pw-rule" id="pw-rule-len">○ Min. 6 karakter</span>
+                  <span class="pw-rule" id="pw-rule-upper">○ 1 Huruf besar</span>
+                  <span class="pw-rule" id="pw-rule-special">○ 1 Karakter spesial</span>
+                  <span class="pw-rule" id="pw-rule-match">○ Password cocok</span>
+                </div>
+              </div>
             </div>
-            <div class="field">
-              <label for="reg-repass">Re-Password</label>
-              <input id="reg-repass" class="input" type="password" required minlength="6" placeholder="Ulangi password" />
+
+            <div class="reg-col">
+              <div class="field">
+                <label for="reg-province">Provinsi</label>
+                <select id="reg-province" class="select" required>
+                  <option value="">Memuat daftar provinsi...</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-regency" hidden>
+                <label for="reg-regency">Kab / Kota</label>
+                <select id="reg-regency" class="select" required disabled>
+                  <option value="">-- Pilih Kab / Kota --</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-district" hidden>
+                <label for="reg-district">Kecamatan</label>
+                <select id="reg-district" class="select" required disabled>
+                  <option value="">-- Pilih Kecamatan --</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-puskesmas" hidden>
+                <label for="reg-pkm">Instansi / Puskesmas</label>
+                <select id="reg-pkm" class="select" required disabled>
+                  <option value="">-- Pilih Instansi / Puskesmas --</option>
+                </select>
+              </div>
             </div>
           </div>
-          <div id="reg-pw-meter" class="pw-meter">
-            <div class="pw-meter-top">
-              <span class="pw-meter-title">Kekuatan Password</span>
-              <span id="pw-strength-label" class="pw-badge">Belum diisi</span>
-            </div>
-            <div class="pw-bars" aria-hidden="true">
-              <span class="pw-bar" id="pw-bar-1"></span>
-              <span class="pw-bar" id="pw-bar-2"></span>
-              <span class="pw-bar" id="pw-bar-3"></span>
-              <span class="pw-bar" id="pw-bar-4"></span>
-            </div>
-            <div class="pw-rules">
-              <span class="pw-rule" id="pw-rule-len">○ Min. 6 karakter</span>
-              <span class="pw-rule" id="pw-rule-upper">○ 1 Huruf besar</span>
-              <span class="pw-rule" id="pw-rule-special">○ 1 Karakter spesial</span>
-              <span class="pw-rule" id="pw-rule-match">○ Password cocok</span>
-            </div>
+
+          <div class="reg-footer">
+            <div id="reg-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAGfx5qCKsN8r-nrb" data-theme="dark" data-action="signup"></div>
+            <button type="submit" class="btn btn-success btn-lg" style="flex: 1; min-width: 220px; color: #ffffff;">Daftar &amp; Lanjut Pilih Durasi</button>
           </div>
-
-          <div class="field">
-            <label for="reg-province">Provinsi</label>
-            <select id="reg-province" class="select" required>
-              <option value="">Memuat daftar provinsi...</option>
-            </select>
-          </div>
-
-          <div class="field" id="field-regency" hidden>
-            <label for="reg-regency">Kab / Kota</label>
-            <select id="reg-regency" class="select" required disabled>
-              <option value="">-- Pilih Kab / Kota --</option>
-            </select>
-          </div>
-
-          <div class="field" id="field-district" hidden>
-            <label for="reg-district">Kecamatan</label>
-            <select id="reg-district" class="select" required disabled>
-              <option value="">-- Pilih Kecamatan --</option>
-            </select>
-          </div>
-
-          <div class="field" id="field-puskesmas" hidden>
-            <label for="reg-pkm">Instansi / Puskesmas</label>
-            <select id="reg-pkm" class="select" required disabled>
-              <option value="">-- Pilih Instansi / Puskesmas --</option>
-            </select>
-          </div>
-
-          <div id="reg-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAGfx5qCKsN8r-nrb" data-theme="dark" data-action="signup" style="margin-bottom: 14px;"></div>
-
-          <button type="submit" class="btn btn-success" style="width: 100%; color: #ffffff;">Daftar &amp; Lanjut Pilih Durasi</button>
         </form>
       </div>
 
