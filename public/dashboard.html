@@ -43,10 +43,13 @@
     <div class="main-area">
       <header class="main-header">
         <div>
-          <div style="font-size: 11.5px; color: var(--muted); font-weight: 600;">PORTAL PUSKESMAS MITRA</div>
-          <div id="hdr-tenant-name" style="font-size: 17px; font-weight: 800;">Control Panel Puskesmas</div>
+          <div style="font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 0.06em;">PORTAL PUSKESMAS MITRA</div>
+          <div id="hdr-tenant-name" style="font-size: 18px; font-weight: 800;">Control Panel Puskesmas</div>
         </div>
-        <span id="hdr-plan-badge" class="badge badge-free">FREE</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="live-pill"><span class="hero-dot"></span><span>Tersinkronisasi</span></span>
+          <span id="hdr-plan-badge" class="badge badge-free">FREE</span>
+        </div>
       </header>
 
       <main class="main-content">
@@ -54,25 +57,45 @@
 
         <!-- KPI Stats -->
         <section class="grid-4" style="margin-bottom: 20px;">
-          <div class="stat-card">
-            <div class="stat-label">Paket Aktif &amp; Status</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Paket Aktif &amp; Status</div>
+              <span class="kpi-icon kpi-icon--green">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="st-plan">-</div>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-expiry">-</div>
+            <div class="kpi-sub" id="st-expiry">-</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Kuota Hari Ini</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Kuota Hari Ini</div>
+              <span class="kpi-icon kpi-icon--blue">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="st-quota">-</div>
             <div class="progress-track"><div class="progress-fill" id="st-quota-bar" style="width:0%"></div></div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Hasil Entry</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Total Hasil Entry</div>
+              <span class="kpi-icon kpi-icon--purple">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="st-total-entries">0</div>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-selesai-entries">0 selesai pelayanan</div>
+            <div class="kpi-sub" id="st-selesai-entries">0 selesai pelayanan</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Perangkat &amp; Paralel</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Perangkat &amp; Paralel</div>
+              <span class="kpi-icon kpi-icon--amber">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="st-devices">0 / 1</div>
-            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="st-parallel">Maks. paralel: 1</div>
+            <div class="kpi-sub" id="st-parallel">Maks. paralel: 1</div>
           </div>
         </section>
 

@@ -15,6 +15,7 @@
         <span>ENCO Admin</span>
       </div>
 
+      <div class="sidebar-section-label">Menu Utama</div>
       <nav class="sidebar-nav">
         <button class="tab-btn active" data-tab="tenants" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
@@ -39,36 +40,76 @@
     <div class="main-area">
       <header class="main-header">
         <div>
-          <div style="font-size: 11.5px; color: var(--muted); font-weight: 600;">PUSAT KENDALI UTAMA</div>
-          <div style="font-size: 17px; font-weight: 800;">Superadmin Control Panel</div>
+          <div style="font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 0.06em;">PUSAT KENDALI UTAMA</div>
+          <div style="font-size: 18px; font-weight: 800;">Superadmin Control Panel</div>
         </div>
-        <span class="badge badge-pro">SUPERADMIN</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="live-pill"><span class="hero-dot"></span><span>Cloudflare D1</span></span>
+          <button id="btn-refresh-admin" class="btn btn-secondary btn-sm" type="button" title="Muat ulang data">↻ Refresh</button>
+          <span class="badge badge-pro">SUPERADMIN</span>
+        </div>
       </header>
 
       <main class="main-content">
         <section class="grid-4" style="margin-bottom: 20px;">
-          <div class="stat-card">
-            <div class="stat-label">Total Puskesmas</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Total Puskesmas</div>
+              <span class="kpi-icon kpi-icon--blue">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="adm-tenants">0</div>
+            <div class="kpi-sub">Semua faskes terdaftar</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Pro Aktif / Expired</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Pro Aktif / Expired</div>
+              <span class="kpi-icon kpi-icon--green">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="adm-paid">0 / 0</div>
+            <div class="kpi-sub">Status lisensi saat ini</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Entry Hari Ini / Total</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Entry Hari Ini / Total</div>
+              <span class="kpi-icon kpi-icon--purple">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="adm-entries">0 / 0</div>
+            <div class="kpi-sub">Akumulasi rekam CKG</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">Order Menunggu</div>
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <div class="stat-label">Order Menunggu</div>
+              <span class="kpi-icon kpi-icon--amber">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </span>
+            </div>
             <div class="stat-value" id="adm-pending">0</div>
+            <div class="kpi-sub">Butuh persetujuan admin</div>
           </div>
         </section>
 
         <section id="tab-tenants" class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom: 14px;">
-            <h3 style="margin: 0;">Daftar Puskesmas / Pelanggan</h3>
-            <button type="button" id="btn-add-tenant" class="btn btn-success btn-sm" style="color:#ffffff;">+ Tambah Puskesmas</button>
+          <div class="cp-toolbar">
+            <div>
+              <h3 style="margin: 0;">Daftar Puskesmas / Pelanggan</h3>
+              <p style="margin: 3px 0 0; font-size: 12.5px; color: var(--muted);">Kelola akun faskes, perpanjang durasi Pro, atau ubah status akses.</p>
+            </div>
+            <div class="cp-toolbar-actions">
+              <input id="tenant-search" class="input" style="width: 220px; padding: 7px 11px; font-size: 13px;" placeholder="Cari nama / kode / email..." />
+              <div class="filter-pills" id="tenant-filter-pills">
+                <button type="button" class="filter-pill is-active" data-filter="ALL">Semua</button>
+                <button type="button" class="filter-pill" data-filter="ACTIVE">Aktif</button>
+                <button type="button" class="filter-pill" data-filter="EXPIRED">Expired</button>
+                <button type="button" class="filter-pill" data-filter="SUSPENDED">Suspend</button>
+              </div>
+              <button type="button" id="btn-add-tenant" class="btn btn-success btn-sm" style="color:#ffffff;">+ Tambah Puskesmas</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>

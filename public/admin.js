@@ -47,12 +47,29 @@ async function loadOverview() {
 }
 
 let tenantsCache = [];
+let tenantFilter = "ALL";
+let tenantSearchQuery = "";
 
-async function loadTenants() {
-  const { ok, data } = await apiFetch("/api/saas/admin/tenants");
-  if (!ok || !data.success) return;
-  tenantsCache = data.data || [];
-  document.getElementById("tenants-tbody").innerHTML = tenantsCache
+function renderTenantsTable() {
+  const q = tenantSearchQuery.trim().toLowerCase();
+  const filtered = tenantsCache.filter(t => {
+    const isExpired = Boolean(t.expires_at && new Date(t.expires_at) <= new Date());
+    const stLabel = t.status !== "ACTIVE" ? "SUSPENDED" : isExpired ? "EXPIRED" : "ACTIVE";
+    if (tenantFilter !== "ALL" && stLabel !== tenantFilter) return false;
+    if (q) {
+      const hay = `${t.name || ""} ${t.faskes_code || ""} ${t.owner_email || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("tenants-tbody");
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Tidak ada Puskesmas yang cocok dengan filter saat ini.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered
     .map(t => {
       const isExpired = Boolean(t.expires_at && new Date(t.expires_at) <= new Date());
       const stLabel = t.status !== "ACTIVE" ? "SUSPENDED" : isExpired ? "EXPIRED" : "ACTIVE";
@@ -68,19 +85,49 @@ async function loadTenants() {
           <td>${t.active_devices} / ${t.max_devices}</td>
           <td>${t.total_entries}</td>
           <td>${expStr}</td>
-          <td style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="addDays('${t.id}',1)">+1 Hari</button>
-            <button class="btn btn-primary btn-sm" onclick="addDays('${t.id}',7)">+7 Hari</button>
-            <button class="btn btn-success btn-sm" onclick="addDays('${t.id}',30)">+30 Hari</button>
-            <button class="btn btn-secondary btn-sm" onclick="openEditTenant('${t.id}')">Edit</button>
-            <button class="btn btn-danger btn-sm" onclick="toggleSuspend('${t.id}','${t.status}')">${t.status === "ACTIVE" ? "Suspend" : "Aktifkan"}</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteTenant('${t.id}')">Hapus</button>
+          <td>
+            <div class="action-row">
+              <div class="dur-group" title="Tambah masa aktif">
+                <button class="dur-btn" type="button" onclick="addDays('${t.id}',1)">+1H</button>
+                <button class="dur-btn" type="button" onclick="addDays('${t.id}',7)">+7H</button>
+                <button class="dur-btn dur-btn--green" type="button" onclick="addDays('${t.id}',30)">+30H</button>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="openEditTenant('${t.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" type="button" onclick="toggleSuspend('${t.id}','${t.status}')">${t.status === "ACTIVE" ? "Suspend" : "Aktifkan"}</button>
+              <button class="btn btn-danger btn-sm" type="button" onclick="deleteTenant('${t.id}')">Hapus</button>
+            </div>
           </td>
         </tr>
       `;
     })
     .join("");
 }
+
+async function loadTenants() {
+  const { ok, data } = await apiFetch("/api/saas/admin/tenants");
+  if (!ok || !data.success) return;
+  tenantsCache = data.data || [];
+  renderTenantsTable();
+}
+
+document.getElementById("tenant-search")?.addEventListener("input", e => {
+  tenantSearchQuery = e.target.value;
+  renderTenantsTable();
+});
+
+document.querySelectorAll("#tenant-filter-pills .filter-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#tenant-filter-pills .filter-pill").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    tenantFilter = btn.dataset.filter || "ALL";
+    renderTenantsTable();
+  });
+});
+
+document.getElementById("btn-refresh-admin")?.addEventListener("click", async () => {
+  await Promise.all([loadOverview(), loadTenants(), loadOrders()]);
+  window.notifyToast?.("success", "Data diperbarui.");
+});
 
 const modalTenant = document.getElementById("modal-tenant");
 function openTenantModal() {
