@@ -683,3 +683,15 @@ document.getElementById("register-form").addEventListener("submit", async e => {
     window.notifyError?.("Terjadi Kesalahan", err.message);
   }
 });
+
+(function showPendingForcedNotice() {
+  try {
+    const raw = sessionStorage.getItem("enco_forced_notice");
+    if (!raw) return;
+    sessionStorage.removeItem("enco_forced_notice");
+    const parsed = JSON.parse(raw);
+    if (parsed?.text) {
+      window.notifyError?.(parsed.title || "Sesi Berakhir", parsed.text);
+    }
+  } catch (_) {}
+})();

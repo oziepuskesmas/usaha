@@ -13,6 +13,8 @@ const MENU_LABELS = {
 
 let currentEntries = [];
 
+let forcedNoticeShown = false;
+
 async function apiFetch(url, opts = {}) {
   const res = await fetch(url, {
     ...opts,
@@ -24,9 +26,30 @@ async function apiFetch(url, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   const isBanned = res.status === 403 && /BANNED|SUSPENDED/i.test(data?.code || "");
+  const isRevoked = res.status === 401 && data?.code === "DEVICE_REVOKED";
   if (res.status === 401 || isBanned) {
     localStorage.removeItem("enco_saas_token");
-    if (isBanned && data?.error) alert(data.error);
+    localStorage.removeItem("enco_saas_user");
+    if ((isBanned || isRevoked) && data?.error && !forcedNoticeShown) {
+      forcedNoticeShown = true;
+      const title = isBanned ? "Akun Diblokir" : "Sesi Diputuskan";
+      try {
+        sessionStorage.setItem("enco_forced_notice", JSON.stringify({ title, text: data.error }));
+      } catch (_) {}
+      if (window.Swal?.fire) {
+        await window.Swal.fire({
+          icon: "error",
+          title,
+          text: data.error,
+          confirmButtonText: "OK",
+          background: "#11141c",
+          color: "#f8fafc",
+          confirmButtonColor: "#ef4444"
+        });
+      } else {
+        alert(data.error);
+      }
+    }
     location.href = "/";
     throw new Error(data?.error || "Sesi berakhir");
   }

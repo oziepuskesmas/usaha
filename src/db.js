@@ -16,6 +16,9 @@ const SCHEMA_SQL = `
     province TEXT DEFAULT '',
     regency TEXT DEFAULT '',
     district TEXT DEFAULT '',
+    last_active_at TEXT DEFAULT NULL,
+    last_kicked_by TEXT DEFAULT '',
+    last_kicked_at TEXT DEFAULT NULL,
     created_at TEXT NOT NULL
   );
 
@@ -43,6 +46,8 @@ const SCHEMA_SQL = `
     location TEXT,
     last_seen_at TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
+    kicked_by TEXT DEFAULT '',
+    kicked_at TEXT DEFAULT NULL,
     UNIQUE(tenant_id, device_id),
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -229,6 +234,11 @@ function createDatabase(dbPath) {
   ensureColumn(instance, "devices", "client_type", "TEXT DEFAULT 'EXTENSION'");
   ensureColumn(instance, "announcements", "target_tenant_id", "TEXT DEFAULT NULL");
   ensureColumn(instance, "announcements", "target_type", "TEXT NOT NULL DEFAULT 'GLOBAL'");
+  ensureColumn(instance, "devices", "kicked_by", "TEXT DEFAULT ''");
+  ensureColumn(instance, "devices", "kicked_at", "TEXT DEFAULT NULL");
+  ensureColumn(instance, "tenants", "last_active_at", "TEXT DEFAULT NULL");
+  ensureColumn(instance, "tenants", "last_kicked_by", "TEXT DEFAULT ''");
+  ensureColumn(instance, "tenants", "last_kicked_at", "TEXT DEFAULT NULL");
   instance.exec("UPDATE tenants SET plan = 'PRO', max_devices = 5 WHERE plan IN ('FREE', 'PLUS');");
   seedIfEmpty(instance);
   return instance;

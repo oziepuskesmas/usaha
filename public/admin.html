@@ -108,6 +108,7 @@
               <input id="tenant-search" class="input" style="width: 220px; padding: 7px 11px; font-size: 13px;" placeholder="Cari nama / kode / email..." />
               <div class="filter-pills" id="tenant-filter-pills">
                 <button type="button" class="filter-pill is-active" data-filter="ALL">Semua</button>
+                <button type="button" class="filter-pill" data-filter="ONLINE">Online</button>
                 <button type="button" class="filter-pill" data-filter="ACTIVE">Aktif</button>
                 <button type="button" class="filter-pill" data-filter="EXPIRED">Expired</button>
                 <button type="button" class="filter-pill" data-filter="SUSPENDED">Suspend</button>
@@ -174,7 +175,7 @@
               <option value="HWID">Ban HWID</option>
             </select>
             <input id="mb-value" class="input" required placeholder="Masukkan IP Address atau HWID..." style="flex:1; min-width:180px;" />
-            <input id="mb-reason" class="input" placeholder="Alasan blokir (opsional)" style="flex:1; min-width:160px;" />
+            <input id="mb-reason" class="input" required placeholder="Alasan ban (Reason)..." style="flex:1; min-width:160px;" />
             <button type="submit" class="btn btn-danger btn-sm">+ Tambah Ban</button>
           </form>
           <div class="table-wrap" style="margin-top: 14px;">

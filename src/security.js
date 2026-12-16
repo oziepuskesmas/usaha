@@ -59,12 +59,14 @@ function b64urlDecode(str) {
 }
 
 function signJwt(payload, expiresInSec = 7 * 86400) {
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
   const header = b64urlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const body = b64urlEncode(
     JSON.stringify({
       ...payload,
       iat: nowSec,
+      iatMs: nowMs,
       exp: nowSec + expiresInSec
     })
   );

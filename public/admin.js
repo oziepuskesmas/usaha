@@ -90,7 +90,11 @@ function renderTenantsTable() {
   const filtered = tenantsCache.filter(t => {
     const isExpired = Boolean(t.expires_at && new Date(t.expires_at) <= new Date());
     const stLabel = t.status !== "ACTIVE" || t.is_account_banned ? "SUSPENDED" : isExpired ? "EXPIRED" : "ACTIVE";
-    if (tenantFilter !== "ALL" && stLabel !== tenantFilter) return false;
+    if (tenantFilter === "ONLINE") {
+      if (!t.is_online) return false;
+    } else if (tenantFilter !== "ALL" && stLabel !== tenantFilter) {
+      return false;
+    }
     if (q) {
       const hay = `${t.name || ""} ${t.faskes_code || ""} ${t.owner_email || ""} ${t.last_ip || ""} ${t.last_device_name || ""} ${t.last_hwid || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -108,22 +112,24 @@ function renderTenantsTable() {
     .map(t => {
       const isExpired = Boolean(t.expires_at && new Date(t.expires_at) <= new Date());
       const isBanned = t.status !== "ACTIVE" || Boolean(t.is_account_banned);
+      const isOnline = Boolean(t.is_online);
       const stLabel = isBanned ? "BANNED" : isExpired ? "EXPIRED" : "ACTIVE";
       const stCls = stLabel === "ACTIVE" ? "badge-pro" : stLabel === "EXPIRED" ? "badge-warn" : "badge-banned";
       const expStr = t.expires_at ? new Date(t.expires_at).toLocaleDateString("id-ID") : "∞";
       const roleLabel = t.owner_role === "SUPERADMIN" ? "SUPERADMIN" : "CLIENT";
       const roleCls = roleLabel === "SUPERADMIN" ? "badge-pro" : "badge-plus";
+      const onlinePill = `<span class="online-badge ${isOnline ? "is-online" : "is-offline"}"><span class="online-dot"></span>${isOnline ? "ONLINE" : "Offline"}</span>`;
       const lastHint = t.last_device_name || t.last_ip
         ? `<br><span style="font-size:10.5px;color:var(--muted);" title="Login terakhir">${esc(t.last_device_name || "-")} · ${esc(t.last_ip || "-")}</span>`
         : "";
       return `
         <tr>
-          <td><strong>${esc(t.name)}</strong><br><span style="font-size:11px;color:var(--muted);">${esc(t.faskes_code || "-")}</span></td>
+          <td><strong>${esc(t.name)}</strong><br><span style="font-size:11px;color:var(--muted);">${esc(t.faskes_code || "-")}</span><br>${onlinePill}</td>
           <td>${esc(t.owner_email || "-")}<br><span class="badge ${roleCls}" style="margin-top:4px;font-size:10px;">${roleLabel}</span></td>
           <td><span class="badge badge-pro">PRO</span></td>
           <td><span class="badge ${stCls}">${stLabel}</span></td>
           <td>${t.used_today}</td>
-          <td>${t.active_devices} / ${t.max_devices}${lastHint}</td>
+          <td>${t.active_devices} / ${t.max_devices}${Number(t.online_devices || 0) > 0 ? ` <span style="font-size:10.5px;color:#34d399;font-weight:700;">(${t.online_devices} online)</span>` : ""}${lastHint}</td>
           <td>${t.total_entries}</td>
           <td>${expStr}</td>
           <td>
@@ -135,6 +141,7 @@ function renderTenantsTable() {
               </div>
               <button class="btn btn-primary btn-sm" type="button" onclick="openTenantDetail('${esc(t.id)}')">Detail</button>
               <button class="btn btn-secondary btn-sm" type="button" onclick="openEditTenant('${esc(t.id)}')">Edit</button>
+              ${t.owner_role !== "SUPERADMIN" ? `<button class="btn btn-warning btn-sm" type="button" onclick="kickTenantDevices('${esc(t.id)}')" title="Putuskan paksa sesi aktif akun ini">Putuskan</button>` : ""}
               <button class="btn ${isBanned ? "btn-success" : "btn-danger"} btn-sm" type="button" onclick="toggleBanAccount('${esc(t.id)}', ${isBanned ? "true" : "false"})">${isBanned ? "Unban" : "Ban Akun"}</button>
               <button class="btn btn-danger btn-sm" type="button" onclick="deleteTenant('${esc(t.id)}')">Hapus</button>
             </div>
@@ -197,11 +204,13 @@ function renderClientTypeBadge(type) {
   return `<span class="badge ${cls}" style="font-size:10px;">${esc(t)}</span>`;
 }
 
-async function refreshTenantDetail(tenantId) {
+async function refreshTenantDetail(tenantId, { silent = false } = {}) {
   const bodyEl = document.getElementById("td-modal-body");
   const subEl = document.getElementById("td-modal-sub");
   const titleEl = document.getElementById("td-modal-title");
-  bodyEl.innerHTML = `<div class="empty-state">Memuat riwayat perangkat &amp; login...</div>`;
+  if (!silent) {
+    bodyEl.innerHTML = `<div class="empty-state">Memuat riwayat perangkat &amp; login...</div>`;
+  }
 
   const { ok, data } = await apiFetch(`/api/saas/admin/tenants/${encodeURIComponent(tenantId)}/detail`);
   if (!ok || !data.success) {
@@ -209,7 +218,7 @@ async function refreshTenantDetail(tenantId) {
     return;
   }
 
-  const { tenant, owner, is_account_banned, devices = [], login_history = [], bans = [], announcements = [] } = data;
+  const { tenant, owner, is_account_banned, is_online, devices = [], login_history = [], bans = [], announcements = [] } = data;
   titleEl.textContent = `Detail Akun — ${tenant.name}`;
   subEl.textContent = `${owner?.email || "-"} · Kode Faskes: ${tenant.faskes_code || "-"} · Role: ${owner?.role || "CLIENT"}`;
 
@@ -217,9 +226,14 @@ async function refreshTenantDetail(tenantId) {
     ? devices.map(d => {
         const hasIp = d.ip_address && d.ip_address !== "-";
         const hasHw = Boolean(d.hwid);
+        const stateLabel = d.is_online
+          ? `<span style="font-size:10.5px;color:#34d399;font-weight:700;">● ONLINE</span>`
+          : d.is_active
+            ? `<span style="font-size:10.5px;color:var(--green);">● Aktif (Idle)</span>`
+            : `<span style="font-size:10.5px;color:var(--muted);">○ Keluar${d.kicked_by ? ` (${esc(d.kicked_by)})` : ""}</span>`;
         return `
           <tr>
-            <td><strong>${esc(d.device_name)}</strong> ${renderClientTypeBadge(d.client_type)}<br><span style="font-size:10.5px;color:${d.is_active ? "var(--green)" : "var(--muted)"};">${d.is_active ? "● Aktif" : "○ Keluar"}</span></td>
+            <td><strong>${esc(d.device_name)}</strong> ${renderClientTypeBadge(d.client_type)}<br>${stateLabel}</td>
             <td><code>${esc(d.device_id)}</code>${hasHw ? `<br><span style="font-size:11px;color:var(--muted);">HWID: <code>${esc(d.hwid)}</code></span>` : ""}</td>
             <td><code>${esc(d.ip_address || "-")}</code>${d.ip_banned ? ` <span class="badge badge-banned" style="font-size:10px;">IP BANNED</span>` : ""}<br><span style="font-size:11px;color:var(--muted);">${esc(d.location || "-")}</span></td>
             <td>${fmtDateTime(d.last_seen_at)}</td>
@@ -227,7 +241,7 @@ async function refreshTenantDetail(tenantId) {
               <div class="action-row">
                 ${hasIp ? `<button type="button" class="btn ${d.ip_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${d.ip_banned ? "unban" : "ban"}','IP','${esc(d.ip_address)}','${esc(tenant.id)}')">${d.ip_banned ? "Unban IP" : "Ban IP"}</button>` : ""}
                 ${hasHw ? `<button type="button" class="btn ${d.hwid_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${d.hwid_banned ? "unban" : "ban"}','HWID','${esc(d.hwid)}','${esc(tenant.id)}')">${d.hwid_banned ? "Unban HWID" : "Ban HWID"}</button>` : ""}
-                ${d.is_active ? `<button type="button" class="btn btn-secondary btn-sm" onclick="adminKickDevice('${esc(d.id)}')">Keluarkan</button>` : ""}
+                ${d.is_active ? `<button type="button" class="btn btn-warning btn-sm" onclick="adminKickDevice('${esc(d.id)}')">Keluarkan</button>` : ""}
               </div>
             </td>
           </tr>
@@ -284,9 +298,11 @@ async function refreshTenantDetail(tenantId) {
     <div class="td-summary-bar">
       <div>
         <span class="badge ${is_account_banned ? "badge-banned" : "badge-pro"}">${is_account_banned ? "AKUN BANNED" : "AKUN AKTIF"}</span>
+        <span class="online-badge ${is_online ? "is-online" : "is-offline"}" style="margin-left:6px;"><span class="online-dot"></span>${is_online ? "ONLINE" : "Offline"}</span>
         <span style="margin-left:8px;font-size:12.5px;color:var(--muted);">Maks. Device: <strong>${tenant.max_devices}</strong> · Masa Aktif: <strong>${tenant.expires_at ? new Date(tenant.expires_at).toLocaleDateString("id-ID") : "∞"}</strong></span>
       </div>
       <div class="action-row">
+        ${owner?.role !== "SUPERADMIN" ? `<button type="button" class="btn btn-warning btn-sm" onclick="kickTenantDevices('${esc(tenant.id)}')">Putuskan Sesi</button>` : ""}
         <button type="button" class="btn btn-secondary btn-sm" onclick="jumpToPersonalAnnouncement('${esc(tenant.id)}')">+ Kirim Pengumuman Personal</button>
         <button type="button" class="btn ${is_account_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="toggleBanAccount('${esc(tenant.id)}', ${is_account_banned ? "true" : "false"})">${is_account_banned ? "Unban Akun" : "Ban Akun"}</button>
       </div>
@@ -348,14 +364,60 @@ window.jumpToPersonalAnnouncement = tenantId => {
   loadAnnouncements();
 };
 
+async function promptBanReason(titleLabel, targetLabel) {
+  if (window.Swal?.fire) {
+    const res = await window.Swal.fire({
+      title: titleLabel,
+      text: `Masukkan alasan (Reason) untuk ban ${targetLabel}:`,
+      input: "text",
+      inputPlaceholder: "Contoh: Penyalahgunaan akun / batas pemakaian",
+      inputAttributes: { maxlength: "200" },
+      showCancelButton: true,
+      confirmButtonText: "Ban Sekarang",
+      cancelButtonText: "Batal",
+      background: "#11141c",
+      color: "#f8fafc",
+      confirmButtonColor: "#ef4444",
+      cancelButtonColor: "#334155",
+      inputValidator: value => {
+        if (!String(value || "").trim()) return "Reason / alasan ban wajib diisi!";
+      }
+    });
+    if (!res.isConfirmed) return null;
+    return String(res.value || "").trim();
+  }
+  const raw = window.prompt(`Masukkan Reason ban ${targetLabel}:`);
+  if (raw === null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  return trimmed;
+}
+
+window.kickTenantDevices = async tenantId => {
+  const t = tenantsCache.find(x => x.id === tenantId);
+  const res = await (window.notifyConfirm
+    ? window.notifyConfirm("Putuskan Paksa Sesi?", `Akun "${t?.name || tenantId}" akan langsung logout di semua perangkat APK, Extension, dan Web.`, "Ya, Putuskan")
+    : Promise.resolve({ isConfirmed: confirm("Putuskan paksa semua sesi aktif akun ini?") }));
+  if (!res?.isConfirmed) return;
+
+  const { ok, data } = await apiFetch(`/api/saas/admin/tenants/${encodeURIComponent(tenantId)}/kick`, {
+    method: "POST",
+    body: "{}"
+  });
+  if (!ok || !data.success) return window.notifyError?.("Gagal", data.error || "Gagal memutus sesi akun.");
+  window.notifyToast?.("success", `Sesi akun diputus oleh ${data.kicked_by || "Super Admin"}.`);
+  await loadTenants();
+  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId, { silent: true });
+};
+
 window.adminKickDevice = async deviceRowId => {
   const { ok, data } = await apiFetch("/api/saas/admin/devices/kick", {
     method: "POST",
     body: JSON.stringify({ id: deviceRowId })
   });
   if (!ok || !data.success) return window.notifyError?.("Gagal", data.error || "Gagal mengeluarkan device.");
-  window.notifyToast?.("success", "Perangkat dikeluarkan.");
-  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId);
+  window.notifyToast?.("success", "Perangkat dikeluarkan paksa.");
+  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId, { silent: true });
   loadTenants();
 };
 
@@ -368,15 +430,18 @@ window.toggleBanAccount = async (tenantId, currentlyBanned) => {
     if (!ok || !data.success) return window.notifyError?.("Gagal Unban", data.error || "Tidak bisa unban akun.");
     window.notifyToast?.("success", "Akun berhasil di-unban (Aktif kembali).");
   } else {
+    const t = tenantsCache.find(x => x.id === tenantId);
+    const reason = await promptBanReason("Ban Akun", t?.name || tenantId);
+    if (reason === null) return;
     const { ok, data } = await apiFetch("/api/saas/admin/bans", {
       method: "POST",
-      body: JSON.stringify({ ban_type: "ACCOUNT", ban_value: tenantId, tenant_id: tenantId, reason: "Dibanned oleh Superadmin" })
+      body: JSON.stringify({ ban_type: "ACCOUNT", ban_value: tenantId, tenant_id: tenantId, reason })
     });
     if (!ok || !data.success) return window.notifyError?.("Gagal Ban", data.error || "Tidak bisa ban akun.");
     window.notifyToast?.("success", "Akun berhasil dibanned.");
   }
   await Promise.all([loadOverview(), loadTenants(), loadBans()]);
-  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId);
+  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId, { silent: true });
 };
 
 window.banOrUnbanTarget = async (action, banType, banValue, tenantId = "") => {
@@ -389,20 +454,22 @@ window.banOrUnbanTarget = async (action, banType, banValue, tenantId = "") => {
     if (!ok || !data.success) return window.notifyError?.("Gagal Unban", data.error || "Gagal membuka blokir.");
     window.notifyToast?.("success", `${banType} ${banValue} berhasil di-unban.`);
   } else {
+    const reason = await promptBanReason(`Ban ${banType}`, banValue);
+    if (reason === null) return;
     const { ok, data } = await apiFetch("/api/saas/admin/bans", {
       method: "POST",
       body: JSON.stringify({
         ban_type: banType,
         ban_value: banValue,
         tenant_id: tenantId || null,
-        reason: `Ban ${banType} oleh Superadmin`
+        reason
       })
     });
     if (!ok || !data.success) return window.notifyError?.("Gagal Ban", data.error || "Gagal memblokir target.");
     window.notifyToast?.("success", `${banType} ${banValue} berhasil dibanned.`);
   }
   await Promise.all([loadTenants(), loadBans()]);
-  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId);
+  if (activeDetailTenantId) await refreshTenantDetail(activeDetailTenantId, { silent: true });
 };
 
 window.unbanById = async banId => {
@@ -701,3 +768,16 @@ loadTenants();
 loadOrders();
 loadBans();
 loadAnnouncements();
+
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  if (window.Swal?.isVisible?.()) return;
+  const tenantsTab = document.getElementById("tab-tenants");
+  if (tenantsTab && !tenantsTab.hidden) {
+    loadOverview();
+    loadTenants();
+  }
+  if (activeDetailTenantId && modalDetail && !modalDetail.hidden) {
+    refreshTenantDetail(activeDetailTenantId, { silent: true });
+  }
+}, 6000);

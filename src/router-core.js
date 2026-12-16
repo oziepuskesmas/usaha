@@ -95,6 +95,21 @@ function detectClientType({ deviceId = "", deviceName = "", clientType = "", hwi
   return "EXTENSION";
 }
 
+function formatActorLabel(user) {
+  const role = String(user?.role || "").toUpperCase();
+  const labelName = String(user?.full_name || user?.email || "").trim();
+  if (role === "SUPERADMIN") {
+    return labelName ? `Super Admin (${labelName})` : "Super Admin";
+  }
+  return labelName ? `Pemilik Akun (${labelName})` : "Pemilik Akun";
+}
+
+function formatBanMessage({ bannedBy = "Super Admin", reason = "" } = {}) {
+  const actor = String(bannedBy || "Super Admin").trim() || "Super Admin";
+  const cleanReason = String(reason || "").trim() || "Tidak ada keterangan";
+  return `Akun Anda di Banned Oleh ${actor}\nReason: ${cleanReason}`;
+}
+
 async function checkAccessBans({ tenantId = "", ip = "", hwid = "", role = "" } = {}) {
   if (String(role || "").toUpperCase() === "SUPERADMIN") return null;
 
@@ -105,42 +120,54 @@ async function checkAccessBans({ tenantId = "", ip = "", hwid = "", role = "" } 
 
   if (cleanTenant) {
     const accBan = await db
-      .prepare("SELECT reason FROM bans WHERE ban_type = 'ACCOUNT' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .prepare("SELECT reason, created_by FROM bans WHERE ban_type = 'ACCOUNT' AND ban_value = ? AND is_active = 1 LIMIT 1")
       .get(cleanTenant);
     if (accBan) {
+      const bannedBy = String(accBan.created_by || "Super Admin").trim() || "Super Admin";
+      const reason = String(accBan.reason || "").trim();
       return {
         ban_type: "ACCOUNT",
         ban_value: cleanTenant,
         code: "ACCOUNT_BANNED",
-        error: `Akun Anda telah dibanned oleh admin${accBan.reason ? `: ${accBan.reason}` : "."}`
+        banned_by: bannedBy,
+        reason,
+        error: formatBanMessage({ bannedBy, reason })
       };
     }
   }
 
   if (validIp) {
     const ipBan = await db
-      .prepare("SELECT reason FROM bans WHERE ban_type = 'IP' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .prepare("SELECT reason, created_by FROM bans WHERE ban_type = 'IP' AND ban_value = ? AND is_active = 1 LIMIT 1")
       .get(validIp);
     if (ipBan) {
+      const bannedBy = String(ipBan.created_by || "Super Admin").trim() || "Super Admin";
+      const reason = String(ipBan.reason || "").trim();
       return {
         ban_type: "IP",
         ban_value: validIp,
         code: "IP_BANNED",
-        error: `Akses ditolak: IP Anda (${validIp}) dibanned oleh admin${ipBan.reason ? `: ${ipBan.reason}` : "."}`
+        banned_by: bannedBy,
+        reason,
+        error: formatBanMessage({ bannedBy, reason })
       };
     }
   }
 
   if (cleanHwid) {
     const hwBan = await db
-      .prepare("SELECT reason FROM bans WHERE ban_type = 'HWID' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .prepare("SELECT reason, created_by FROM bans WHERE ban_type = 'HWID' AND ban_value = ? AND is_active = 1 LIMIT 1")
       .get(cleanHwid);
     if (hwBan) {
+      const bannedBy = String(hwBan.created_by || "Super Admin").trim() || "Super Admin";
+      const reason = String(hwBan.reason || "").trim();
       return {
         ban_type: "HWID",
         ban_value: cleanHwid,
         code: "HWID_BANNED",
-        error: `Akses ditolak: Perangkat (HWID) ini dibanned oleh admin${hwBan.reason ? `: ${hwBan.reason}` : "."}`
+        banned_by: bannedBy,
+        reason,
+        error: formatBanMessage({ bannedBy, reason })
       };
     }
   }
@@ -237,6 +264,13 @@ async function getAuthContext(req) {
   const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
   if (!tenant) return null;
 
+  const nowIso = new Date().toISOString();
+  const tokenIssuedMs = Number(decoded.iatMs || (decoded.iat ? Number(decoded.iat) * 1000 : 0));
+  const tenantKickMs = tenant.last_kicked_at ? Date.parse(tenant.last_kicked_at) : NaN;
+  if (Number.isFinite(tenantKickMs) && tokenIssuedMs > 0 && tokenIssuedMs < tenantKickMs) {
+    return { revokedDevice: true, kickedBy: tenant.last_kicked_by || "Super Admin" };
+  }
+
   const { ip, location } = getClientMeta(req);
   const hdrHwid = String(req.headers["x-device-hwid"] || "").trim();
   const hdrDevName = String(req.headers["x-device-name"] || "").trim();
@@ -245,10 +279,10 @@ async function getAuthContext(req) {
 
   if (decoded.deviceId && !isWebDevice(decoded.deviceId, "")) {
     const dev = await db
-      .prepare("SELECT id, is_active, device_name, hwid, client_type FROM devices WHERE tenant_id = ? AND device_id = ?")
+      .prepare("SELECT id, is_active, device_name, hwid, client_type, kicked_by FROM devices WHERE tenant_id = ? AND device_id = ?")
       .get(tenant.id, decoded.deviceId);
     if (dev && !dev.is_active) {
-      return { revokedDevice: true };
+      return { revokedDevice: true, kickedBy: dev.kicked_by || tenant.last_kicked_by || "Super Admin" };
     }
     if (dev) {
       if (!effectiveHwid && dev.hwid) effectiveHwid = dev.hwid;
@@ -256,7 +290,7 @@ async function getAuthContext(req) {
       const nextHwid = hdrHwid || dev.hwid || "";
       const nextClientType = hdrClientType || dev.client_type || detectClientType({ deviceId: decoded.deviceId, deviceName: nextDevName, hwid: nextHwid });
       await db.prepare("UPDATE devices SET last_seen_at = ?, ip_address = ?, location = ?, device_name = ?, hwid = ?, client_type = ? WHERE id = ?")
-        .run(new Date().toISOString(), ip, location, nextDevName, nextHwid, nextClientType, dev.id);
+        .run(nowIso, ip, location, nextDevName, nextHwid, nextClientType, dev.id);
     }
   }
 
@@ -264,6 +298,8 @@ async function getAuthContext(req) {
   if (banHit) {
     return { banned: banHit };
   }
+
+  await db.prepare("UPDATE tenants SET last_active_at = ? WHERE id = ?").run(nowIso, tenant.id);
 
   const usedToday = await getTodayUsageCount(tenant.id);
   const entitlement = computeEntitlement(tenant, usedToday, user.role);
@@ -277,11 +313,23 @@ async function requireAuth(req, res) {
     return null;
   }
   if (ctx.banned) {
-    sendJson(res, 403, { success: false, code: ctx.banned.code, error: ctx.banned.error });
+    sendJson(res, 403, {
+      success: false,
+      code: ctx.banned.code,
+      banned_by: ctx.banned.banned_by,
+      reason: ctx.banned.reason,
+      error: ctx.banned.error
+    });
     return null;
   }
   if (ctx.revokedDevice) {
-    sendJson(res, 401, { success: false, code: "DEVICE_REVOKED", error: "Perangkat ini telah dikeluarkan dari Control Panel." });
+    const actor = ctx.kickedBy || "Super Admin";
+    sendJson(res, 401, {
+      success: false,
+      code: "DEVICE_REVOKED",
+      kicked_by: actor,
+      error: `Akun Anda di Keluarkan Paksa Oleh ${actor}`
+    });
     return null;
   }
   return ctx;
@@ -570,6 +618,8 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 403, {
         success: false,
         code: loginBan.code,
+        banned_by: loginBan.banned_by,
+        reason: loginBan.reason,
         error: loginBan.error
       });
     }
@@ -578,7 +628,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 403, {
         success: false,
         code: "ACCOUNT_SUSPENDED",
-        error: "Akun Puskesmas Anda sedang dinonaktifkan / dibanned oleh admin."
+        banned_by: "Super Admin",
+        reason: "Akun dinonaktifkan",
+        error: formatBanMessage({ bannedBy: "Super Admin", reason: "Akun dinonaktifkan" })
       });
     }
 
@@ -589,7 +641,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         .get(tenant.id, deviceId);
 
       if (existingDev) {
-        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, hwid = ?, client_type = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
+        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, hwid = ?, client_type = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1, kicked_by = '', kicked_at = NULL WHERE id = ?")
           .run(user.id, deviceName, hwid || existingDev.hwid || "", clientType, ip, location, now, existingDev.id);
       } else {
         const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
@@ -627,6 +679,8 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       clientType,
       userAgent: body.user_agent || req.headers["user-agent"] || ""
     });
+
+    await db.prepare("UPDATE tenants SET last_active_at = ? WHERE id = ?").run(now, tenant.id);
 
     const ttlSec = body.remember_me ? 30 * 86400 : 7 * 86400;
     const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: (!webLogin && deviceId) ? deviceId : null }, ttlSec);
@@ -695,9 +749,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
     if (ctx.deviceId) {
-      await db.prepare("UPDATE devices SET is_active = 0 WHERE tenant_id = ? AND device_id = ?")
+      await db.prepare("UPDATE devices SET is_active = 0, kicked_by = '', kicked_at = NULL WHERE tenant_id = ? AND device_id = ?")
         .run(ctx.tenant.id, ctx.deviceId);
     }
+    await db.prepare("UPDATE tenants SET last_active_at = NULL WHERE id = ?").run(ctx.tenant.id);
     return sendJson(res, 200, { success: true });
   }
 
@@ -905,8 +960,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
     const targetId = String(body.id || "");
-    await db.prepare("UPDATE devices SET is_active = 0 WHERE id = ? AND tenant_id = ?").run(targetId, ctx.tenant.id);
-    return sendJson(res, 200, { success: true });
+    const actorLabel = formatActorLabel(ctx.user);
+    const nowIso = new Date().toISOString();
+    await db.prepare("UPDATE devices SET is_active = 0, kicked_by = ?, kicked_at = ? WHERE id = ? AND tenant_id = ?")
+      .run(actorLabel, nowIso, targetId, ctx.tenant.id);
+    return sendJson(res, 200, { success: true, kicked_by: actorLabel });
   }
 
   // ── 10. Auth: Tenant Users (Operator sub-accounts) ───────────────────────
@@ -1053,10 +1111,12 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const today = getLocalTodayIso();
+    const onlineCutoffIso = new Date(Date.now() - 45000).toISOString();
     const tenants = await db.prepare(`
       SELECT t.*,
         COALESCE((SELECT count FROM daily_usage d WHERE d.tenant_id = t.id AND d.usage_date = ?), 0) AS used_today,
         (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1 AND dv.device_id NOT LIKE 'web-%' AND dv.device_name != 'Web Control Panel') AS active_devices,
+        (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1 AND dv.device_id NOT LIKE 'web-%' AND dv.device_name != 'Web Control Panel' AND dv.last_seen_at >= ?) AS online_devices,
         (SELECT COUNT(*) FROM entry_logs el WHERE el.tenant_id = t.id) AS total_entries,
         (SELECT email FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_email,
         (SELECT role FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_role,
@@ -1064,11 +1124,22 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         (SELECT lh.ip_address FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_ip,
         (SELECT lh.device_name FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_device_name,
         (SELECT lh.hwid FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_hwid,
+        (SELECT lh.client_type FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_client_type,
         EXISTS(SELECT 1 FROM bans b WHERE b.ban_type = 'ACCOUNT' AND b.ban_value = t.id AND b.is_active = 1) AS is_account_banned
       FROM tenants t
       ORDER BY t.created_at DESC
-    `).all(today);
-    return sendJson(res, 200, { success: true, data: tenants });
+    `).all(today, onlineCutoffIso);
+    const enrichedTenants = tenants.map(t => {
+      const onlineDevs = Number(t.online_devices || 0);
+      const lastActiveOnline = Boolean(t.last_active_at && String(t.last_active_at) >= onlineCutoffIso);
+      const isOnline = (onlineDevs > 0 || lastActiveOnline) && String(t.status || "").toUpperCase() === "ACTIVE" && !t.is_account_banned;
+      return {
+        ...t,
+        online_devices: onlineDevs,
+        is_online: isOnline
+      };
+    });
+    return sendJson(res, 200, { success: true, data: enrichedTenants });
   }
 
   if (method === "GET" && /^\/api\/saas\/admin\/tenants\/[^/]+\/detail$/.test(pathname)) {
@@ -1077,11 +1148,12 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const tenantId = decodeURIComponent(pathname.split("/")[5]);
     const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     if (!tenant) return sendJson(res, 404, { success: false, error: "Tenant tidak ditemukan." });
+    const onlineCutoffIso = new Date(Date.now() - 45000).toISOString();
 
     const users = await db.prepare("SELECT id, email, full_name, role, is_active, created_at FROM users WHERE tenant_id = ? ORDER BY created_at ASC")
       .all(tenantId);
     const devices = await db.prepare(
-      `SELECT id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active
+      `SELECT id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active, kicked_by, kicked_at
        FROM devices
        WHERE tenant_id = ?
        ORDER BY is_active DESC, last_seen_at DESC`
@@ -1106,6 +1178,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
     const devicesWithBan = devices.map(d => ({
       ...d,
+      is_online: Boolean(d.is_active && d.last_seen_at && String(d.last_seen_at) >= onlineCutoffIso),
       ip_banned: Boolean(d.ip_address && bannedIps.has(d.ip_address)),
       hwid_banned: Boolean(d.hwid && bannedHwids.has(d.hwid))
     }));
@@ -1131,12 +1204,19 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
        LIMIT 20`
     ).all(tenantId);
 
+    const isAccountBanned = bannedAccounts.has(tenantId) || String(tenant.status || "").toUpperCase() !== "ACTIVE";
+    const tenantIsOnline = !isAccountBanned && (
+      devicesWithBan.some(d => d.is_online) ||
+      Boolean(tenant.last_active_at && String(tenant.last_active_at) >= onlineCutoffIso)
+    );
+
     return sendJson(res, 200, {
       success: true,
       tenant,
       owner: users[0] || null,
       users,
-      is_account_banned: bannedAccounts.has(tenantId) || String(tenant.status || "").toUpperCase() !== "ACTIVE",
+      is_account_banned: isAccountBanned,
+      is_online: tenantIsOnline,
       devices: devicesWithBan,
       login_history: historyWithBan,
       bans: tenantBans,
@@ -1212,12 +1292,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
     if (body.status !== undefined) {
       const nowBan = new Date().toISOString();
+      const actorLabel = formatActorLabel(ctx.user);
       if (nextStatus !== "ACTIVE") {
         await db.prepare(`
           INSERT INTO bans (id, ban_type, ban_value, tenant_id, reason, is_active, created_by, created_at, updated_at)
           VALUES (?, 'ACCOUNT', ?, ?, 'Akun dinonaktifkan oleh admin', 1, ?, ?, ?)
-          ON CONFLICT(ban_type, ban_value) DO UPDATE SET is_active = 1, updated_at = excluded.updated_at
-        `).run(crypto.randomUUID(), tenantId, tenantId, ctx.user.email, nowBan, nowBan);
+          ON CONFLICT(ban_type, ban_value) DO UPDATE SET is_active = 1, created_by = excluded.created_by, updated_at = excluded.updated_at
+        `).run(crypto.randomUUID(), tenantId, tenantId, actorLabel, nowBan, nowBan);
+        await db.prepare("UPDATE tenants SET last_active_at = NULL WHERE id = ?").run(tenantId);
       } else {
         await db.prepare("UPDATE bans SET is_active = 0, updated_at = ? WHERE ban_type = 'ACCOUNT' AND ban_value = ?")
           .run(nowBan, tenantId);
@@ -1290,13 +1372,34 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, { success: true, order: updated });
   }
 
+  if (method === "POST" && /^\/api\/saas\/admin\/tenants\/[^/]+\/kick$/.test(pathname)) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const tenantId = decodeURIComponent(pathname.split("/")[5]);
+    if (tenantId === ctx.tenant.id) {
+      return sendJson(res, 400, { success: false, error: "Tidak dapat memutus paksa akun Superadmin yang sedang aktif." });
+    }
+    const tenant = await db.prepare("SELECT id FROM tenants WHERE id = ?").get(tenantId);
+    if (!tenant) return sendJson(res, 404, { success: false, error: "Tenant tidak ditemukan." });
+    const actorLabel = formatActorLabel(ctx.user);
+    const nowIso = new Date().toISOString();
+    await db.prepare("UPDATE devices SET is_active = 0, kicked_by = ?, kicked_at = ? WHERE tenant_id = ?")
+      .run(actorLabel, nowIso, tenantId);
+    await db.prepare("UPDATE tenants SET last_active_at = NULL, last_kicked_by = ?, last_kicked_at = ? WHERE id = ?")
+      .run(actorLabel, nowIso, tenantId);
+    return sendJson(res, 200, { success: true, kicked_by: actorLabel, kicked_at: nowIso });
+  }
+
   if (method === "POST" && pathname === "/api/saas/admin/devices/kick") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
     const id = String(body.id || "").trim();
     if (!id) return sendJson(res, 400, { success: false, error: "ID device wajib diisi." });
-    await db.prepare("UPDATE devices SET is_active = 0 WHERE id = ?").run(id);
-    return sendJson(res, 200, { success: true });
+    const actorLabel = formatActorLabel(ctx.user);
+    const nowIso = new Date().toISOString();
+    await db.prepare("UPDATE devices SET is_active = 0, kicked_by = ?, kicked_at = ? WHERE id = ?")
+      .run(actorLabel, nowIso, id);
+    return sendJson(res, 200, { success: true, kicked_by: actorLabel });
   }
 
   if (method === "GET" && pathname === "/api/saas/admin/bans") {
@@ -1333,6 +1436,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     }
 
     const now = new Date().toISOString();
+    const actorLabel = formatActorLabel(ctx.user);
     await db.prepare(`
       INSERT INTO bans (id, ban_type, ban_value, tenant_id, reason, is_active, created_by, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
@@ -1342,13 +1446,13 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         is_active = 1,
         created_by = excluded.created_by,
         updated_at = excluded.updated_at
-    `).run(crypto.randomUUID(), banType, banValue, tenantId, reason, ctx.user.email, now, now);
+    `).run(crypto.randomUUID(), banType, banValue, tenantId, reason, actorLabel, now, now);
 
     if (banType === "ACCOUNT") {
-      await db.prepare("UPDATE tenants SET status = 'SUSPENDED' WHERE id = ?").run(banValue);
+      await db.prepare("UPDATE tenants SET status = 'SUSPENDED', last_active_at = NULL WHERE id = ?").run(banValue);
     }
 
-    return sendJson(res, 200, { success: true });
+    return sendJson(res, 200, { success: true, banned_by: actorLabel, reason });
   }
 
   if (method === "POST" && pathname === "/api/saas/admin/bans/unban") {

@@ -147,6 +147,8 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   rawSqlite.exec(mig004);
   const mig005 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0005_device_history_bans_and_announcements.sql"), "utf8");
   rawSqlite.exec(mig005);
+  const mig006 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0006_online_status_kick_metadata.sql"), "utf8");
+  rawSqlite.exec(mig006);
   rawSqlite.prepare(
     "INSERT INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES (?, ?, ?, ?, ?, ?)"
   ).run("1000065000", "PUSKESMAS BANJARAN KOTA", "Jl. Pajagalan No. 18", "BANJARAN", "BANDUNG", "JAWA BARAT");
@@ -467,4 +469,93 @@ test("device detection, login history, ban/unban (account, IP, HWID), and global
   assert.ok(entA.body.announcements.some(a => a.title === "Info Global" && a.target_type === "GLOBAL"));
   assert.equal(entB.body.announcements.some(a => a.title === "Info Khusus A"), false);
   assert.ok(entB.body.announcements.some(a => a.title === "Info Global"));
+});
+
+test("live online status, force kick with actor notification, and ban reason formatting", async () => {
+  const { registerAndOrder, call, db, transactions } = createIpaymuHarness();
+  const client = await registerAndOrder("livecheck@mail.com", "7_HARI");
+  transactions.set("TRX-LIVE", { state: "PAID", referenceId: client.order.id, amount: client.order.amount });
+  await call("POST", `/api/saas/orders/${client.order.id}/verify`, { trx_id: "TRX-LIVE" }, client.auth);
+
+  const apkLogin = await call(
+    "POST",
+    "/api/saas/auth/login",
+    {
+      email: "livecheck@mail.com",
+      password: "Password!1",
+      device_id: "apk-live-1",
+      device_name: "Samsung SM-A546E (Android 14)",
+      hwid: "AND-LIVE-998877",
+      client_type: "APK"
+    },
+    { "x-client-ipv4": "103.22.10.5" }
+  );
+  assert.equal(apkLogin.status, 200);
+  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
+
+  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "admin123" });
+  const adminAuth = { authorization: `Bearer ${adminLogin.body.token}` };
+
+  // Cek online via heartbeat
+  await call("GET", "/api/saas/entitlement", {}, apkAuth);
+  const tenantsRes1 = await call("GET", "/api/saas/admin/tenants", {}, adminAuth);
+  const target1 = tenantsRes1.body.data.find(t => t.id === client.tenantId);
+  assert.equal(target1.is_online, true);
+  assert.equal(target1.online_devices, 1);
+
+  // Force kick per-tenant -> klien langsung dapat 401 DEVICE_REVOKED + nama Super Admin
+  const kickRes = await call("POST", `/api/saas/admin/tenants/${client.tenantId}/kick`, {}, adminAuth);
+  assert.equal(kickRes.status, 200);
+  assert.match(kickRes.body.kicked_by, /^Super Admin/);
+
+  const afterKick = await call("GET", "/api/saas/entitlement", {}, apkAuth);
+  assert.equal(afterKick.status, 401);
+  assert.equal(afterKick.body.code, "DEVICE_REVOKED");
+  assert.equal(afterKick.body.kicked_by, kickRes.body.kicked_by);
+  assert.match(afterKick.body.error, /^Akun Anda di Keluarkan Paksa Oleh Super Admin/);
+
+  // Status tenant kembali offline
+  const tenantsRes2 = await call("GET", "/api/saas/admin/tenants", {}, adminAuth);
+  const target2 = tenantsRes2.body.data.find(t => t.id === client.tenantId);
+  assert.equal(target2.is_online, false);
+
+  // Login ulang langsung setelah kick di detik yang sama tetap berhasil
+  const relogin = await call(
+    "POST",
+    "/api/saas/auth/login",
+    {
+      email: "livecheck@mail.com",
+      password: "Password!1",
+      device_id: "apk-live-1",
+      device_name: "Samsung SM-A546E (Android 14)",
+      hwid: "AND-LIVE-998877",
+      client_type: "APK"
+    },
+    { "x-client-ipv4": "103.22.10.5" }
+  );
+  assert.equal(relogin.status, 200);
+  const reloginAuth = { authorization: `Bearer ${relogin.body.token}`, "x-client-ipv4": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, reloginAuth)).status, 200);
+
+  // Ban dengan Reason custom -> klien dapat format "Akun Anda di Banned Oleh ...\nReason: ..."
+  const banRes = await call("POST", "/api/saas/admin/bans", {
+    ban_type: "IP",
+    ban_value: "103.22.10.5",
+    tenant_id: client.tenantId,
+    reason: "Login mencurigakan dari IP asing"
+  }, adminAuth);
+  assert.equal(banRes.status, 200);
+  const afterBan = await call("GET", "/api/saas/entitlement", {}, reloginAuth);
+  assert.equal(afterBan.status, 403);
+  assert.equal(afterBan.body.code, "IP_BANNED");
+  assert.equal(afterBan.body.reason, "Login mencurigakan dari IP asing");
+  assert.match(afterBan.body.error, /Akun Anda di Banned Oleh Super Admin.*\nReason: Login mencurigakan dari IP asing/);
+
+  // Unban lalu uji status expired
+  await call("POST", "/api/saas/admin/bans/unban", { ban_type: "IP", ban_value: "103.22.10.5" }, adminAuth);
+  db.prepare("UPDATE tenants SET expires_at = ? WHERE id = ?").run(new Date(Date.now() - 60000).toISOString(), client.tenantId);
+  const afterExp = await call("GET", "/api/saas/entitlement", {}, reloginAuth);
+  assert.equal(afterExp.status, 200);
+  assert.equal(afterExp.body.entitlement.isExpired, true);
+  assert.equal(afterExp.body.entitlement.canOperate, false);
 });
