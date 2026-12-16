@@ -939,7 +939,7 @@ tbody tr:hover td { background: var(--p-table-hover); }
 /* ── Device Cards (Client Dashboard) ───────────────────────────────────── */
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 14px;
   margin-top: 12px;
 }
@@ -951,12 +951,16 @@ tbody tr:hover td { background: var(--p-table-hover); }
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow: hidden;
 }
 .device-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+}
+.device-card-head .btn {
+  flex-shrink: 0;
 }
 .device-card-ident {
   display: flex;
@@ -987,6 +991,7 @@ tbody tr:hover td { background: var(--p-table-hover); }
   font-weight: 600;
   margin-top: 2px;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* ── Pricing Cards (Client Upgrade Tab) ────────────────────────────────── */
@@ -1173,10 +1178,59 @@ tbody tr:hover td { background: var(--p-table-hover); }
   font-size: 13px;
 }
 
-.enco-swal-popup {
-  border: 1px solid var(--p-border) !important;
-  border-radius: var(--p-radius-card) !important;
+.swal2-container.swal2-backdrop-show:not(:has(.swal2-toast)) {
+  background: rgba(2, 6, 23, 0.66) !important;
+  backdrop-filter: blur(6px) !important;
+}
+
+.enco-swal-popup.swal2-popup {
+  border: 1px solid var(--p-border-strong) !important;
+  border-radius: 18px !important;
+  padding: 24px 22px 20px !important;
   box-shadow: var(--p-shadow-overlay) !important;
+  max-width: 400px !important;
+  font-family: var(--p-font, 'Inter', system-ui, sans-serif) !important;
+}
+
+.enco-swal-popup .swal2-title {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.015em !important;
+  color: var(--p-text) !important;
+  padding-top: 6px !important;
+}
+
+.enco-swal-popup .swal2-html-container {
+  font-size: 13.5px !important;
+  line-height: 1.55 !important;
+  color: var(--p-text-soft) !important;
+  margin-top: 8px !important;
+}
+
+.enco-swal-popup .swal2-actions {
+  margin-top: 20px !important;
+  gap: 10px !important;
+}
+
+.enco-swal-popup .swal2-styled {
+  height: 38px !important;
+  padding: 0 18px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  transition: filter 0.14s ease, transform 0.12s ease !important;
+}
+
+.enco-swal-popup .swal2-styled.swal2-cancel {
+  background: var(--p-subtle) !important;
+  border: 1px solid var(--p-border-strong) !important;
+  color: var(--p-text) !important;
+}
+
+.enco-swal-popup .swal2-styled:hover {
+  filter: brightness(1.08) !important;
 }
 
 /* ── Responsive Breakpoints (Tablet & Mobile) ──────────────────────────── */

@@ -66,6 +66,7 @@
       return Promise.resolve({ isConfirmed: confirm(text ? `${title}\n${text}` : title) });
     }
     const tc = themeColors();
+    const isDanger = /keluar|hapus|ban|suspend|tolak|cabut/i.test(`${title} ${confirmButtonText}`);
     return window.Swal.fire({
       icon: "warning",
       title,
@@ -73,9 +74,10 @@
       showCancelButton: true,
       confirmButtonText,
       cancelButtonText: "Batal",
+      reverseButtons: true,
       background: tc.background,
       color: tc.color,
-      confirmButtonColor: "#2563eb",
+      confirmButtonColor: isDanger ? "#dc2626" : "#2563eb",
       cancelButtonColor: tc.cancelButtonColor,
       allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
