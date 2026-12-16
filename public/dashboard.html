@@ -5,36 +5,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control Panel Puskesmas — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
+  <link rel="stylesheet" href="/panel.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <img src="/iconenco.png" alt="ENCO" style="width: 30px; height: 30px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);" />
-        <span>ENCO Control Panel</span>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <aside class="sidebar" aria-label="Navigasi Control Panel">
+      <div class="sidebar-top">
+        <div class="brand">
+          <img src="/iconenco.png" alt="ENCO" class="brand-logo" />
+          <div class="brand-text">
+            <span class="brand-title">ENCO Panel</span>
+            <span class="brand-sub">Portal Puskesmas</span>
+          </div>
+        </div>
+        <button id="btn-close-sidebar" class="sidebar-close-btn" type="button" aria-label="Tutup menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
+      <div class="sidebar-section-label">Workspace</div>
       <nav class="sidebar-nav">
         <button class="tab-btn active" data-tab="entries" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-          <span>Rekam Hasil Entry</span>
-        </button>
-        <button class="tab-btn" data-tab="account" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <span>Info Akun &amp; Menu</span>
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            <span>Rekam Hasil Entry</span>
+          </span>
         </button>
         <button class="tab-btn" data-tab="devices" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span>Perangkat Aktif</span>
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>Perangkat Aktif</span>
+          </span>
+          <span class="nav-count" id="nav-devices-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="account" type="button">
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Akun &amp; Modul</span>
+          </span>
         </button>
         <button class="tab-btn" data-tab="upgrade" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>Perpanjang Paket</span>
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Perpanjang Paket</span>
+          </span>
+          <span class="nav-count" id="nav-orders-count" hidden>0</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
+        <div class="sidebar-profile">
+          <div class="sidebar-profile-name" id="sb-profile-name">Memuat...</div>
+          <div class="sidebar-profile-meta" id="sb-profile-meta">-</div>
+        </div>
         <a id="btn-go-admin" href="/admin" class="btn btn-secondary btn-sm" hidden>Superadmin Panel</a>
         <button id="btn-logout" class="btn btn-danger btn-sm" type="button">Keluar Akun</button>
       </div>
@@ -42,42 +68,51 @@
 
     <div class="main-area">
       <header class="main-header">
-        <div>
-          <div style="font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 0.06em;">PORTAL PUSKESMAS MITRA</div>
-          <div id="hdr-tenant-name" style="font-size: 18px; font-weight: 800;">Control Panel Puskesmas</div>
+        <div class="header-left">
+          <button id="btn-mobile-menu" class="mobile-menu-btn" type="button" aria-label="Buka menu navigasi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div style="min-width:0;">
+            <div class="header-eyebrow" id="hdr-page-eyebrow">CONTROL PANEL PUSKESMAS</div>
+            <div class="header-title" id="hdr-tenant-name">Control Panel Puskesmas</div>
+          </div>
         </div>
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span class="live-pill"><span class="hero-dot"></span><span>Tersinkronisasi</span></span>
+        <div class="header-right">
+          <span class="live-pill"><span class="live-dot"></span><span>Tersinkronisasi</span></span>
+          <button id="btn-theme-toggle" class="theme-btn" type="button" aria-label="Ganti tema">
+            <svg data-icon-sun width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg data-icon-moon hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span data-theme-label>Mode Terang</span>
+          </button>
           <span id="hdr-role-badge" class="badge badge-plus">CLIENT</span>
-          <span id="hdr-plan-badge" class="badge badge-free">FREE</span>
+          <span id="hdr-plan-badge" class="badge badge-free">PRO</span>
         </div>
       </header>
 
       <main class="main-content">
-        <div id="ann-banner" class="alert" hidden></div>
+        <div id="ann-banner" class="ann-stack" hidden></div>
 
-        <!-- KPI Stats -->
-        <section class="grid-4" style="margin-bottom: 20px;">
-          <div class="kpi-card">
-            <div class="kpi-head">
-              <div class="stat-label">Paket Aktif &amp; Status</div>
-              <span class="kpi-icon kpi-icon--green">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              </span>
+        <!-- License Hero Strip -->
+        <section id="license-hero" class="license-hero">
+          <div class="license-hero-main">
+            <div class="license-hero-title">
+              <span id="lh-title">Memeriksa status lisensi...</span>
+              <span id="lh-badge" class="badge badge-pro">PRO</span>
             </div>
-            <div class="stat-value" id="st-plan">-</div>
-            <div class="kpi-sub" id="st-expiry">-</div>
+            <div class="license-hero-sub" id="lh-sub">Menghubungkan ke server ENCO...</div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-head">
-              <div class="stat-label">Sisa Masa Aktif</div>
-              <span class="kpi-icon kpi-icon--blue">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </span>
+          <div class="license-hero-progress">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+              <span style="color:var(--p-muted);">Sisa Masa Aktif</span>
+              <span id="st-quota">-</span>
             </div>
-            <div class="stat-value" id="st-quota">-</div>
             <div class="progress-track"><div class="progress-fill" id="st-quota-bar" style="width:0%"></div></div>
           </div>
+          <button type="button" id="lh-cta" class="btn btn-primary btn-sm">Perpanjang Paket</button>
+        </section>
+
+        <!-- KPI Stats -->
+        <section class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-head">
               <div class="stat-label">Total Hasil Entry</div>
@@ -90,25 +125,50 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-head">
+              <div class="stat-label">Paket &amp; Status</div>
+              <span class="kpi-icon kpi-icon--green">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+            </div>
+            <div class="stat-value" id="st-plan">-</div>
+            <div class="kpi-sub" id="st-expiry">-</div>
+          </div>
+          <div class="kpi-card is-clickable" id="kpi-card-devices">
+            <div class="kpi-head">
               <div class="stat-label">Perangkat &amp; Paralel</div>
-              <span class="kpi-icon kpi-icon--amber">
+              <span class="kpi-icon kpi-icon--blue">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
               </span>
             </div>
             <div class="stat-value" id="st-devices">0 / 1</div>
             <div class="kpi-sub" id="st-parallel">Maks. paralel: 1</div>
           </div>
+          <div class="kpi-card is-clickable" id="kpi-card-upgrade">
+            <div class="kpi-head">
+              <div class="stat-label">Tagihan Menunggu</div>
+              <span class="kpi-icon kpi-icon--amber">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              </span>
+            </div>
+            <div class="stat-value" id="st-pending-orders">0</div>
+            <div class="kpi-sub" id="st-pending-sub">Semua tagihan lunas</div>
+          </div>
         </section>
 
         <!-- Tab 1: Entries -->
-        <section id="tab-entries" class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+        <section id="tab-entries" class="panel-card">
+          <div class="cp-toolbar">
             <div>
-              <h3 style="margin: 0;">Rekam Hasil Entry Pasien</h3>
-              <p style="margin: 2px 0 0; font-size: 12.5px; color: var(--muted);">Seluruh riwayat entry yang disinkronkan dari ekstensi ENCO.</p>
+              <h3>Rekam Hasil Entry Pasien</h3>
+              <p class="cp-toolbar-sub">Riwayat entry yang disinkronkan secara otomatis dari ENCO APK &amp; Extension.</p>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <input id="entry-search" class="input" style="width: 240px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+            <div class="cp-toolbar-actions">
+              <div class="filter-pills" id="entry-status-pills">
+                <button type="button" class="filter-pill is-active" data-status="ALL">Semua</button>
+                <button type="button" class="filter-pill" data-status="DONE">Selesai</button>
+                <button type="button" class="filter-pill" data-status="OTHER">Belum Selesai</button>
+              </div>
+              <input id="entry-search" class="input" style="width: 220px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
               <button id="btn-export-csv" class="btn btn-secondary btn-sm" type="button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Export CSV</span>
@@ -120,7 +180,7 @@
               <thead>
                 <tr>
                   <th>Waktu</th>
-                  <th>Nama</th>
+                  <th>Nama Pasien</th>
                   <th>NIK</th>
                   <th>Kategori</th>
                   <th>No. Tiket</th>
@@ -130,76 +190,122 @@
                 </tr>
               </thead>
               <tbody id="entries-tbody">
-                <tr><td colspan="8" style="text-align:center; color: var(--muted);">Memuat data...</td></tr>
+                <tr><td colspan="8" class="empty-state">Memuat data...</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- Tab 2: Account & Allowed Menus -->
-        <section id="tab-account" class="card" hidden>
-          <h3 style="margin-top: 0;">Informasi Akun &amp; Hak Akses Menu Ekstensi</h3>
-          <div class="grid-2">
-            <div class="stat-card">
-              <p style="margin: 0 0 8px;"><strong>Puskesmas:</strong> <span id="acc-pkm">-</span></p>
-              <p style="margin: 0 0 8px;"><strong>Kode Faskes:</strong> <span id="acc-faskes" class="mono">-</span></p>
-              <p style="margin: 0 0 8px;"><strong>Pengguna:</strong> <span id="acc-user">-</span></p>
-              <p style="margin: 0;"><strong>Email:</strong> <span id="acc-email">-</span></p>
-            </div>
-            <div class="stat-card">
-              <p style="margin: 0 0 10px;"><strong>Menu yang Terbuka di Ekstensi:</strong></p>
-              <div id="acc-menus" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+        <!-- Tab 2: Devices (Modern Device Cards) -->
+        <section id="tab-devices" class="panel-card" hidden>
+          <div class="cp-toolbar">
+            <div>
+              <h3>Perangkat Terhubung</h3>
+              <p class="cp-toolbar-sub">Menampilkan perangkat Android APK &amp; Chrome Extension yang terhubung. Keluarkan perangkat lama jika slot perangkat penuh.</p>
             </div>
           </div>
-
-          <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;" />
-          <h4 style="margin-top: 0;">Ganti Password</h4>
-          <form id="change-password-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px;">
-            <input id="cp-old" class="input" type="password" placeholder="Password lama" required />
-            <input id="cp-new" class="input" type="password" minlength="6" placeholder="Password baru (min. 6)" required />
-            <input id="cp-confirm" class="input" type="password" minlength="6" placeholder="Konfirmasi password baru" required />
-            <button class="btn btn-primary" type="submit">Simpan Password</button>
-          </form>
-          <div id="cp-msg" class="alert" hidden></div>
-
-          <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;" />
-          <h4 style="margin-top: 0;">Daftar Akun Puskesmas</h4>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-              <tbody id="users-tbody"></tbody>
-            </table>
-          </div>
+          <div id="devices-grid" class="device-grid"></div>
         </section>
 
-        <!-- Tab 3: Devices -->
-        <section id="tab-devices" class="card" hidden>
-          <h3 style="margin-top: 0;">Perangkat Terhubung</h3>
-          <p style="font-size: 13px; color: var(--muted);">Menampilkan perangkat Android APK / Extension beserta HWID &amp; IP. Jika batas perangkat penuh, keluarkan perangkat lama dari daftar di bawah ini agar perangkat baru bisa login.</p>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Nama Perangkat</th><th>ID / HWID</th><th>IP Address</th><th>Lokasi</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
-              <tbody id="devices-tbody"></tbody>
-            </table>
+        <!-- Tab 3: Account & Allowed Menus -->
+        <section id="tab-account" class="panel-card" hidden>
+          <div class="grid-2" style="margin-bottom: 20px;">
+            <div class="section-subcard">
+              <h3 style="margin: 0 0 12px; font-size: 15.5px;">Identitas Faskes &amp; Akun</h3>
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px;">
+                <div><span style="color:var(--p-muted);">Puskesmas:</span> <strong id="acc-pkm">-</strong></div>
+                <div><span style="color:var(--p-muted);">Kode Faskes:</span> <code id="acc-faskes">-</code></div>
+                <div><span style="color:var(--p-muted);">Pengguna:</span> <span id="acc-user">-</span></div>
+                <div><span style="color:var(--p-muted);">Email Login:</span> <span id="acc-email">-</span></div>
+              </div>
+              <div style="border-top:1px solid var(--p-border);margin:16px 0 14px;padding-top:14px;">
+                <h4 style="margin: 0 0 10px; font-size: 14px;">Ganti Password</h4>
+                <form id="change-password-form" style="display:flex;flex-direction:column;gap:9px;">
+                  <input id="cp-old" class="input" type="password" placeholder="Password lama" required />
+                  <input id="cp-new" class="input" type="password" minlength="6" placeholder="Password baru (min. 6 karakter)" required />
+                  <input id="cp-confirm" class="input" type="password" minlength="6" placeholder="Konfirmasi password baru" required />
+                  <button class="btn btn-primary" type="submit" style="align-self:flex-start;">Simpan Password Baru</button>
+                </form>
+                <div id="cp-msg" class="alert" style="margin-top:10px;margin-bottom:0;" hidden></div>
+              </div>
+            </div>
+
+            <div class="section-subcard">
+              <h3 style="margin: 0 0 10px; font-size: 15.5px;">Hak Akses Menu Otomasi</h3>
+              <p style="margin:0 0 12px;font-size:12.5px;color:var(--p-muted);">Daftar fitur yang aktif pada akun Anda di ENCO APK &amp; Extension.</p>
+              <div id="acc-menus" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;"></div>
+
+              <div style="border-top:1px solid var(--p-border);padding-top:14px;">
+                <h4 style="margin: 0 0 8px; font-size: 14px;">Daftar Akun Operator</h4>
+                <div class="table-wrap" style="margin-top:6px;">
+                  <table>
+                    <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+                    <tbody id="users-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
         <!-- Tab 4: Upgrade -->
-        <section id="tab-upgrade" class="card" hidden>
-          <h3 style="margin-top: 0;">Perpanjang / Aktifkan Paket ENCO Pro</h3>
-          <div id="order-msg" class="alert" hidden></div>
-          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 20px;">
-            <div class="field" style="margin:0; min-width: 260px;">
-              <label for="up-pkg">Pilih Durasi Paket Pro</label>
-              <select id="up-pkg" class="select">
-                <option value="1_HARI">Pro 1 Hari — Rp 5.000</option>
-                <option value="7_HARI">Pro 7 Hari — Rp 30.000</option>
-                <option value="30_HARI" selected>Pro 30 Hari — Rp 135.000</option>
-              </select>
+        <section id="tab-upgrade" class="panel-card" hidden>
+          <div class="cp-toolbar">
+            <div>
+              <h3>Perpanjang / Aktifkan Paket ENCO Pro</h3>
+              <p class="cp-toolbar-sub">Pilih durasi paket untuk membuat invoice pembayaran otomatis via iPaymu (QRIS, VA Bank, E-Wallet).</p>
             </div>
-            <button id="btn-create-order" class="btn btn-success" type="button">Buat Invoice Aktivasi</button>
           </div>
-          <h4>Riwayat Tagihan / Order</h4>
+          <div id="order-msg" class="alert" hidden></div>
+
+          <div class="grid-3" id="upgrade-plans-grid" style="margin-bottom: 22px;">
+            <div class="price-card">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="badge badge-plus">HARIAN</span>
+                  <span style="font-size:11.5px;color:var(--p-muted);font-weight:700;">1 HARI</span>
+                </div>
+                <div class="price-amount">Rp 5.000</div>
+                <ul class="price-list">
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Semua fitur ENCO Pro terbuka</span></li>
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Cocok untuk uji coba / harian</span></li>
+                </ul>
+              </div>
+              <button class="btn btn-secondary btn-order-pkg" data-pkg="1_HARI" type="button">Pilih Paket 1 Hari</button>
+            </div>
+
+            <div class="price-card">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="badge badge-plus">MINGGUAN</span>
+                  <span style="font-size:11.5px;color:var(--p-muted);font-weight:700;">7 HARI</span>
+                </div>
+                <div class="price-amount">Rp 30.000</div>
+                <ul class="price-list">
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Semua fitur ENCO Pro terbuka</span></li>
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Hemat dibanding harian</span></li>
+                </ul>
+              </div>
+              <button class="btn btn-primary btn-order-pkg" data-pkg="7_HARI" type="button">Pilih Paket 7 Hari</button>
+            </div>
+
+            <div class="price-card price-card--featured">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="badge badge-pro">BULANAN</span>
+                  <span class="badge badge-pro">REKOMENDASI</span>
+                </div>
+                <div class="price-amount">Rp 135.000</div>
+                <ul class="price-list">
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Semua fitur ENCO Pro 30 hari penuh</span></li>
+                  <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Prioritas sinkronisasi &amp; otomasi</span></li>
+                </ul>
+              </div>
+              <button class="btn btn-success btn-order-pkg" data-pkg="30_HARI" type="button">Pilih Paket 30 Hari</button>
+            </div>
+          </div>
+
+          <h4 style="margin: 0 0 8px;">Riwayat Tagihan / Order</h4>
           <div class="table-wrap">
             <table>
               <thead><tr><th>No. Invoice</th><th>Paket</th><th>Durasi</th><th>Total</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
@@ -212,7 +318,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="/notify.js?v=8"></script>
-  <script src="/dashboard.js?v=8"></script>
+  <script src="/panel-ui.js?v=1"></script>
+  <script src="/notify.js?v=9"></script>
+  <script src="/dashboard.js?v=9"></script>
 </body>
 </html>

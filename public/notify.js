@@ -1,18 +1,26 @@
 (function () {
   const hasSwal = () => typeof window.Swal !== "undefined";
+  const themeColors = () => {
+    if (typeof window.getEncoSwalColors === "function") return window.getEncoSwalColors();
+    const isLight = document.documentElement.dataset.theme === "light";
+    return isLight
+      ? { background: "#ffffff", color: "#0f172a", cancelButtonColor: "#64748b" }
+      : { background: "#131822", color: "#f1f5f9", cancelButtonColor: "#334155" };
+  };
 
   window.notifySuccess = function (title, text) {
     if (!hasSwal()) {
       alert(text ? `${title}\n${text}` : title);
       return Promise.resolve({ isConfirmed: true });
     }
+    const tc = themeColors();
     return window.Swal.fire({
       icon: "success",
       title,
       text: text || "",
-      background: "#131317",
-      color: "#f4f4f5",
-      confirmButtonColor: "#05df72",
+      background: tc.background,
+      color: tc.color,
+      confirmButtonColor: "#047857",
       allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
@@ -23,13 +31,14 @@
       alert(text ? `${title}\n${text}` : title);
       return Promise.resolve({ isConfirmed: true });
     }
+    const tc = themeColors();
     return window.Swal.fire({
       icon: "error",
       title,
       text: text || "",
-      background: "#131317",
-      color: "#f4f4f5",
-      confirmButtonColor: "#356eff",
+      background: tc.background,
+      color: tc.color,
+      confirmButtonColor: "#2563eb",
       allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
@@ -37,6 +46,7 @@
 
   window.notifyToast = function (icon, title) {
     if (!hasSwal()) return Promise.resolve();
+    const tc = themeColors();
     return window.Swal.fire({
       toast: true,
       position: "top-end",
@@ -45,8 +55,8 @@
       showConfirmButton: false,
       timer: 2600,
       timerProgressBar: true,
-      background: "#131317",
-      color: "#f4f4f5",
+      background: tc.background,
+      color: tc.color,
       customClass: { popup: "enco-swal-popup" }
     });
   };
@@ -55,6 +65,7 @@
     if (!hasSwal()) {
       return Promise.resolve({ isConfirmed: confirm(text ? `${title}\n${text}` : title) });
     }
+    const tc = themeColors();
     return window.Swal.fire({
       icon: "warning",
       title,
@@ -62,10 +73,10 @@
       showCancelButton: true,
       confirmButtonText,
       cancelButtonText: "Batal",
-      background: "#131317",
-      color: "#f4f4f5",
-      confirmButtonColor: "#356eff",
-      cancelButtonColor: "#27272a",
+      background: tc.background,
+      color: tc.color,
+      confirmButtonColor: "#2563eb",
+      cancelButtonColor: tc.cancelButtonColor,
       allowOutsideClick: false,
       customClass: { popup: "enco-swal-popup" }
     });
@@ -86,14 +97,15 @@
       loggedOut = true;
       clearSession();
       if (hasSwal()) {
+        const tc = themeColors();
         await window.Swal.fire({
           icon: "info",
           title: "Sesi Berakhir",
           text: "Anda otomatis keluar karena tidak ada aktivitas selama 1 jam.",
           confirmButtonText: "Masuk Ulang",
-          background: "#131317",
-          color: "#f4f4f5",
-          confirmButtonColor: "#356eff",
+          background: tc.background,
+          color: tc.color,
+          confirmButtonColor: "#2563eb",
           allowOutsideClick: false,
           customClass: { popup: "enco-swal-popup" }
         });
@@ -154,19 +166,23 @@
     if (!payment?.url) return false;
     const amountStr = "Rp " + Number(order.amount || 0).toLocaleString("id-ID");
     if (hasSwal()) {
+      const tc = themeColors();
+      const subColor = document.documentElement.dataset.theme === "light" ? "#475569" : "#94a3b8";
+      const bodyColor = document.documentElement.dataset.theme === "light" ? "#334155" : "#cbd5e1";
+      const amtColor = document.documentElement.dataset.theme === "light" ? "#047857" : "#34d399";
       await window.Swal.fire({
         title: "Lanjut ke Pembayaran",
         html: `
           <div style="text-align:center;">
-            <div style="font-size:13px;color:#a1a1aa;margin-bottom:8px;">Invoice <code>${order.id}</code></div>
-            <div style="font-size:22px;font-weight:800;color:#05df72;margin-bottom:12px;">${amountStr}</div>
-            <div style="font-size:12.5px;color:#d4d4d8;line-height:1.5;">Anda akan diarahkan ke halaman iPaymu. Pilih QRIS, Virtual Account bank, e-wallet, atau gerai retail. Masa aktif bertambah otomatis setelah pembayaran terverifikasi.</div>
+            <div style="font-size:13px;color:${subColor};margin-bottom:8px;">Invoice <code>${order.id}</code></div>
+            <div style="font-size:22px;font-weight:800;color:${amtColor};margin-bottom:12px;">${amountStr}</div>
+            <div style="font-size:12.5px;color:${bodyColor};line-height:1.5;">Anda akan diarahkan ke halaman iPaymu. Pilih QRIS, Virtual Account bank, e-wallet, atau gerai retail. Masa aktif bertambah otomatis setelah pembayaran terverifikasi.</div>
           </div>
         `,
         confirmButtonText: "Bayar Sekarang",
-        background: "#131317",
-        color: "#f4f4f5",
-        confirmButtonColor: "#356eff",
+        background: tc.background,
+        color: tc.color,
+        confirmButtonColor: "#2563eb",
         allowOutsideClick: false,
         customClass: { popup: "enco-swal-popup" }
       });

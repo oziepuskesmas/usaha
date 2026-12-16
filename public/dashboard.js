@@ -11,9 +11,32 @@ const MENU_LABELS = {
   "vpn-proxy": "VPN & Anti-429"
 };
 
-let currentEntries = [];
+const TAB_EYEBROWS = {
+  entries: "REKAM HASIL ENTRY PASIEN",
+  devices: "MANAJEMEN PERANGKAT TERHUBUNG",
+  account: "IDENTITAS FASKES & HAK AKSES",
+  upgrade: "AKTIVASI & PERPANJANGAN PAKET"
+};
 
+let currentEntries = [];
+let entryStatusFilter = "ALL";
 let forcedNoticeShown = false;
+
+function escHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatDateTime24(isoStr) {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "-";
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
 
 async function apiFetch(url, opts = {}) {
   const res = await fetch(url, {
@@ -36,15 +59,16 @@ async function apiFetch(url, opts = {}) {
       try {
         sessionStorage.setItem("enco_forced_notice", JSON.stringify({ title, text: data.error }));
       } catch (_) {}
+      const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
       if (window.Swal?.fire) {
         await window.Swal.fire({
           icon: "error",
           title,
           text: data.error,
           confirmButtonText: "OK",
-          background: "#11141c",
-          color: "#f8fafc",
-          confirmButtonColor: "#ef4444"
+          background: tc.background,
+          color: tc.color,
+          confirmButtonColor: "#dc2626"
         });
       } else {
         alert(data.error);
@@ -56,16 +80,25 @@ async function apiFetch(url, opts = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-document.querySelectorAll(".tab-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    const target = btn.dataset.tab;
-    ["entries", "account", "devices", "upgrade"].forEach(t => {
-      document.getElementById(`tab-${t}`).hidden = t !== target;
-    });
+function switchTab(target) {
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === target);
   });
+  ["entries", "devices", "account", "upgrade"].forEach(t => {
+    const el = document.getElementById(`tab-${t}`);
+    if (el) el.hidden = t !== target;
+  });
+  const eyebrow = document.getElementById("hdr-page-eyebrow");
+  if (eyebrow) eyebrow.textContent = TAB_EYEBROWS[target] || "CONTROL PANEL PUSKESMAS";
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
+
+document.getElementById("lh-cta")?.addEventListener("click", () => switchTab("upgrade"));
+document.getElementById("kpi-card-devices")?.addEventListener("click", () => switchTab("devices"));
+document.getElementById("kpi-card-upgrade")?.addEventListener("click", () => switchTab("upgrade"));
 
 window.setupSessionGuard?.({ logoutBtnId: "btn-logout", idleTimeoutMs: 60 * 60 * 1000 });
 
@@ -73,8 +106,13 @@ async function loadOverview() {
   const { ok, data } = await apiFetch("/api/saas/entitlement");
   if (!ok || !data.success) return;
 
-  const { user, tenant, entitlement, devices, announcement, announcements } = data;
+  const { user, tenant, entitlement, devices = [], announcement, announcements } = data;
   document.getElementById("hdr-tenant-name").textContent = tenant.name;
+  const sbName = document.getElementById("sb-profile-name");
+  const sbMeta = document.getElementById("sb-profile-meta");
+  if (sbName) sbName.textContent = tenant.name;
+  if (sbMeta) sbMeta.textContent = `${user.email} · ${user.role}`;
+
   const roleBadge = document.getElementById("hdr-role-badge");
   if (roleBadge) {
     const isSuper = user.role === "SUPERADMIN";
@@ -82,13 +120,11 @@ async function loadOverview() {
     roleBadge.className = `badge ${isSuper ? "badge-pro" : "badge-plus"}`;
   }
   const badge = document.getElementById("hdr-plan-badge");
-  badge.textContent = `PRO (${entitlement.status})`;
+  badge.textContent = `PRO · ${entitlement.status}`;
   badge.className = `badge ${entitlement.canOperate ? "badge-pro" : "badge-err"}`;
 
   const adminBtn = document.getElementById("btn-go-admin");
-  if (adminBtn) {
-    adminBtn.hidden = user.role !== "SUPERADMIN";
-  }
+  if (adminBtn) adminBtn.hidden = user.role !== "SUPERADMIN";
 
   const annList = Array.isArray(announcements) && announcements.length
     ? announcements
@@ -96,13 +132,13 @@ async function loadOverview() {
   const annEl = document.getElementById("ann-banner");
   if (annEl) {
     if (annList.length) {
-      const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      annEl.innerHTML = `<div class="ann-stack">${annList.map(a => {
-        const tag = a.target_type === "PERSONAL"
-          ? `<span class="badge badge-warn" style="flex-shrink:0;">PERSONAL</span>`
-          : `<span class="badge badge-plus" style="flex-shrink:0;">GLOBAL</span>`;
-        return `<div class="ann-item-row">${tag}<div><strong>${esc(a.title)}:</strong> ${esc(a.message)}</div></div>`;
-      }).join("")}</div>`;
+      annEl.innerHTML = annList.map(a => {
+        const isPersonal = a.target_type === "PERSONAL";
+        const tag = isPersonal
+          ? `<span class="badge badge-warn">PERSONAL</span>`
+          : `<span class="badge badge-plus">GLOBAL</span>`;
+        return `<div class="ann-card ${isPersonal ? "is-personal" : ""}">${tag}<div><strong>${escHtml(a.title)}:</strong> ${escHtml(a.message)}</div></div>`;
+      }).join("");
       annEl.hidden = false;
     } else {
       annEl.hidden = true;
@@ -114,12 +150,23 @@ async function loadOverview() {
     ? `Berlaku s/d ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")}`
     : "Berlaku selamanya";
 
+  const heroEl = document.getElementById("license-hero");
+  const lhTitle = document.getElementById("lh-title");
+  const lhSub = document.getElementById("lh-sub");
+  const lhBadge = document.getElementById("lh-badge");
+  const lhCta = document.getElementById("lh-cta");
   const quotaEl = document.getElementById("st-quota");
   const quotaBarEl = document.getElementById("st-quota-bar");
+
   if (!entitlement.expiresAt) {
     quotaEl.textContent = "Selamanya (∞)";
     quotaBarEl.style.width = "100%";
     quotaBarEl.style.background = "";
+    heroEl?.classList.remove("is-warn", "is-expired");
+    if (lhTitle) lhTitle.textContent = "Lisensi ENCO Pro Aktif Permanen";
+    if (lhSub) lhSub.textContent = `Akses penuh seluruh modul dan hingga ${entitlement.maxDevices} perangkat aktif bersamaan.`;
+    if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = "badge badge-pro"; }
+    if (lhCta) { lhCta.textContent = "Kelola Paket"; lhCta.className = "btn btn-secondary btn-sm"; }
   } else {
     const diffMs = new Date(entitlement.expiresAt).getTime() - Date.now();
     const daysLeft = Math.max(0, Math.ceil(diffMs / 86400000));
@@ -127,18 +174,32 @@ async function loadOverview() {
       quotaEl.textContent = "0 Hari (Expired)";
       quotaBarEl.style.width = "100%";
       quotaBarEl.style.background = "#ef4444";
+      heroEl?.classList.remove("is-warn");
+      heroEl?.classList.add("is-expired");
+      if (lhTitle) lhTitle.textContent = "Masa Aktif Paket Sudah Habis";
+      if (lhSub) lhSub.textContent = "Perpanjang paket 1, 7, atau 30 hari agar aplikasi APK & Extension bisa berjalan kembali.";
+      if (lhBadge) { lhBadge.textContent = "EXPIRED"; lhBadge.className = "badge badge-err"; }
+      if (lhCta) { lhCta.textContent = "Perpanjang Sekarang"; lhCta.className = "btn btn-danger btn-sm"; }
     } else {
+      const warn = daysLeft <= 3;
       quotaEl.textContent = `${daysLeft} Hari Lagi`;
       const pct = Math.min(100, Math.max(8, Math.round((daysLeft / 30) * 100)));
       quotaBarEl.style.width = `${pct}%`;
-      quotaBarEl.style.background = daysLeft <= 2 ? "#f59e0b" : "";
+      quotaBarEl.style.background = warn ? "#f59e0b" : "";
+      heroEl?.classList.toggle("is-warn", warn);
+      heroEl?.classList.remove("is-expired");
+      if (lhTitle) lhTitle.textContent = warn ? `Masa Aktif Tersisa ${daysLeft} Hari` : "Lisensi ENCO Pro Aktif";
+      if (lhSub) lhSub.textContent = `Berlaku hingga ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")} · Maks. ${entitlement.maxDevices} perangkat`;
+      if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = warn ? "badge badge-warn" : "badge-pro"; }
+      if (lhCta) { lhCta.textContent = warn ? "Perpanjang Sekarang" : "Lihat Paket"; lhCta.className = `btn ${warn ? "btn-warning" : "btn-primary"} btn-sm`; }
     }
   }
 
   document.getElementById("st-devices").textContent = `${devices.length} / ${entitlement.maxDevices}`;
   document.getElementById("st-parallel").textContent = `Maks. paralel: ${entitlement.maxParallel} proses`;
+  const devNavCount = document.getElementById("nav-devices-count");
+  if (devNavCount) devNavCount.textContent = devices.length;
 
-  // Account info
   document.getElementById("acc-pkm").textContent = tenant.name;
   document.getElementById("acc-faskes").textContent = tenant.faskes_code || "-";
   document.getElementById("acc-user").textContent = `${user.full_name} (${user.role})`;
@@ -147,43 +208,87 @@ async function loadOverview() {
   document.getElementById("acc-menus").innerHTML = Object.entries(MENU_LABELS)
     .map(([key, label]) => {
       const unlocked = entitlement.allowedMenus.includes(key);
-      return `<span class="badge ${unlocked ? "badge-pro" : "badge-free"}">${unlocked ? "Aktif" : "Terkunci"} · ${label}</span>`;
+      return `<span class="badge ${unlocked ? "badge-pro" : "badge-free"}">${unlocked ? "✓" : "🔒"} ${label}</span>`;
     })
     .join("");
 
-function formatDateTime24(isoStr) {
-  if (!isoStr) return "-";
-  const d = new Date(isoStr);
-  if (Number.isNaN(d.getTime())) return "-";
-  const pad = n => String(n).padStart(2, "0");
-  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const nowMs = Date.now();
+  const gridEl = document.getElementById("devices-grid");
+  if (gridEl) {
+    gridEl.innerHTML = devices.length
+      ? devices.map(d => {
+          const isApk = String(d.client_type || "").toUpperCase() === "APK";
+          const seenMs = d.last_seen_at ? Date.parse(d.last_seen_at) : 0;
+          const isLive = Number.isFinite(seenMs) && (nowMs - seenMs) <= 45000;
+          const iconSvg = isApk
+            ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`
+            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+          return `
+            <article class="device-card">
+              <div class="device-card-head">
+                <div class="device-card-ident">
+                  <span class="device-icon">${iconSvg}</span>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:14px;color:var(--p-text);word-break:break-word;">${escHtml(d.device_name)}</div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                      <span class="badge ${isApk ? "badge-apk" : "badge-ext"}">${escHtml(d.client_type || "EXTENSION")}</span>
+                      <span class="online-badge ${isLive ? "is-online" : "is-offline"}"><span class="online-dot"></span>${isLive ? "ONLINE" : "Idle"}</span>
+                    </div>
+                  </div>
+                </div>
+                <button class="btn btn-danger btn-sm" type="button" onclick="kickDevice('${escHtml(d.id)}')">Keluarkan</button>
+              </div>
+              <div class="device-meta-grid">
+                <div><div>IP Address</div><div class="device-meta-val mono">${escHtml(d.ip_address || "-")}</div></div>
+                <div><div>Lokasi</div><div class="device-meta-val">${escHtml(d.location || "-")}</div></div>
+                <div><div>Terakhir Aktif</div><div class="device-meta-val">${formatDateTime24(d.last_seen_at)}</div></div>
+                <div><div>Device / HWID</div><div class="device-meta-val mono" title="${escHtml(d.hwid || d.device_id)}">${escHtml((d.hwid || d.device_id || "-").slice(0, 18))}</div></div>
+              </div>
+            </article>
+          `;
+        }).join("")
+      : `<div class="empty-state" style="grid-column:1/-1;">Belum ada perangkat APK atau Extension yang terhubung. Silakan login dari aplikasi ENCO untuk menghubungkan perangkat.</div>`;
+  }
 }
 
-  // Devices table
-  const escHtml = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const devBody = document.getElementById("devices-tbody");
-  devBody.innerHTML = devices.length
-    ? devices
+window.kickDevice = async id => {
+  const res = await (window.notifyConfirm
+    ? window.notifyConfirm("Keluarkan Perangkat?", "Perangkat ini akan langsung logout dan tidak bisa mengakses akun sampai login ulang.", "Ya, Keluarkan")
+    : Promise.resolve({ isConfirmed: confirm("Keluarkan perangkat ini?") }));
+  if (!res?.isConfirmed) return;
+  await apiFetch("/api/saas/devices/kick", { method: "POST", body: JSON.stringify({ id }) });
+  window.notifyToast?.("success", "Perangkat dikeluarkan.");
+  loadOverview();
+};
+
+function renderEntriesTable() {
+  const rows = currentEntries.filter(r => {
+    const isDone = String(r.status_pelayanan || "").includes("Selesai");
+    if (entryStatusFilter === "DONE") return isDone;
+    if (entryStatusFilter === "OTHER") return !isDone;
+    return true;
+  });
+
+  const tbody = document.getElementById("entries-tbody");
+  tbody.innerHTML = rows.length
+    ? rows
         .map(
-          d => `
+          r => `
           <tr>
-            <td><strong>${escHtml(d.device_name)}</strong>${d.client_type ? `<br><span class="badge ${d.client_type === "APK" ? "badge-apk" : "badge-ext"}" style="margin-top:4px;font-size:10px;">${escHtml(d.client_type)}</span>` : ""}</td>
-            <td><code>${escHtml(d.device_id)}</code>${d.hwid ? `<br><span style="font-size:11px;color:var(--muted);">HWID: <code>${escHtml(d.hwid)}</code></span>` : ""}</td>
-            <td><code>${escHtml(d.ip_address || "-")}</code></td>
-            <td>${escHtml(d.location || "-")}</td>
-            <td>${formatDateTime24(d.last_seen_at)}</td>
-            <td><button class="btn btn-danger btn-sm" onclick="kickDevice('${d.id}')">Keluarkan</button></td>
+            <td>${formatDateTime24(r.created_at)}</td>
+            <td><strong>${escHtml(r.nama || "-")}</strong></td>
+            <td class="mono">${escHtml(r.nik || "-")}</td>
+            <td>${escHtml(r.kategori || "UMUM")}</td>
+            <td>${escHtml(r.no_tiket || "-")}</td>
+            <td>${escHtml(r.status_pendaftaran || "-")}</td>
+            <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${escHtml(r.status_pelayanan || "-")}</span></td>
+            <td>${escHtml(r.petugas_name || "-")}</td>
           </tr>
         `
         )
         .join("")
-    : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada perangkat aktif.</td></tr>`;
+    : `<tr><td colspan="8" class="empty-state">Tidak ada hasil entry yang sesuai filter.</td></tr>`;
 }
-
-window.kickDevice = async id => {
-  await apiFetch("/api/saas/devices/kick", { method: "POST", body: JSON.stringify({ id }) });
-  loadOverview();
-};
 
 async function loadEntries(q = "") {
   const { ok, data } = await apiFetch(`/api/saas/entries?limit=100&q=${encodeURIComponent(q)}`);
@@ -191,27 +296,17 @@ async function loadEntries(q = "") {
   currentEntries = data.data || [];
   document.getElementById("st-total-entries").textContent = data.stats?.total ?? 0;
   document.getElementById("st-selesai-entries").textContent = `${data.stats?.selesai ?? 0} selesai pelayanan`;
-
-  const tbody = document.getElementById("entries-tbody");
-  tbody.innerHTML = currentEntries.length
-    ? currentEntries
-        .map(
-          r => `
-          <tr>
-            <td>${new Date(r.created_at).toLocaleString("id-ID")}</td>
-            <td><strong>${r.nama || "-"}</strong></td>
-            <td>${r.nik || "-"}</td>
-            <td>${r.kategori || "UMUM"}</td>
-            <td>${r.no_tiket || "-"}</td>
-            <td>${r.status_pendaftaran || "-"}</td>
-            <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${r.status_pelayanan || "-"}</span></td>
-            <td>${r.petugas_name || "-"}</td>
-          </tr>
-        `
-        )
-        .join("")
-    : `<tr><td colspan="8" style="text-align:center;color:var(--muted);">Belum ada hasil entry terekam.</td></tr>`;
+  renderEntriesTable();
 }
+
+document.querySelectorAll("#entry-status-pills .filter-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#entry-status-pills .filter-pill").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    entryStatusFilter = btn.dataset.status || "ALL";
+    renderEntriesTable();
+  });
+});
 
 async function loadUsers() {
   const { ok, data } = await apiFetch("/api/saas/users");
@@ -220,9 +315,9 @@ async function loadUsers() {
     .map(
       u => `
       <tr>
-        <td>${u.full_name}</td>
-        <td>${u.email}</td>
-        <td><span class="badge badge-plus">${u.role}</span></td>
+        <td>${escHtml(u.full_name)}</td>
+        <td>${escHtml(u.email)}</td>
+        <td><span class="badge badge-plus">${escHtml(u.role)}</span></td>
         <td>${u.is_active ? "Aktif" : "Nonaktif"}</td>
       </tr>
     `
@@ -233,28 +328,41 @@ async function loadUsers() {
 async function loadOrders() {
   const { ok, data } = await apiFetch("/api/saas/orders");
   if (!ok || !data.success) return;
+  const rows = data.data || [];
+  const pendingCount = rows.filter(o => o.status === "PENDING").length;
+  const pendingEl = document.getElementById("st-pending-orders");
+  const pendingSub = document.getElementById("st-pending-sub");
+  const navOrders = document.getElementById("nav-orders-count");
+  if (pendingEl) pendingEl.textContent = pendingCount;
+  if (pendingSub) pendingSub.textContent = pendingCount > 0 ? "Klik untuk bayar / cek status" : "Semua tagihan lunas";
+  if (navOrders) {
+    navOrders.textContent = pendingCount;
+    navOrders.hidden = pendingCount === 0;
+    navOrders.classList.toggle("is-alert", pendingCount > 0);
+  }
+
   const STATUS_LABEL = { PAID: "LUNAS", PENDING: "MENUNGGU", EXPIRED: "KEDALUWARSA", FAILED: "GAGAL" };
   const STATUS_CLS = { PAID: "badge-pro", PENDING: "badge-warn", EXPIRED: "badge-err", FAILED: "badge-err" };
-  document.getElementById("orders-tbody").innerHTML = (data.data || []).length
-    ? data.data
+  document.getElementById("orders-tbody").innerHTML = rows.length
+    ? rows
         .map(o => {
           const actions = o.status === "PENDING"
-            ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${o.payment_url}">Bayar</a> ` : ""}<button class="btn btn-sm" type="button" onclick="checkOrderStatus('${o.id}')">Cek Status</button>`
+            ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${escHtml(o.payment_url)}">Bayar</a> ` : ""}<button class="btn btn-secondary btn-sm" type="button" onclick="checkOrderStatus('${escHtml(o.id)}')">Cek Status</button>`
             : "-";
           return `
           <tr>
-            <td><code>${o.id}</code></td>
+            <td><code>${escHtml(o.id)}</code></td>
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
             <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
-            <td><span class="badge ${STATUS_CLS[o.status] || "badge-warn"}">${STATUS_LABEL[o.status] || o.status}</span></td>
-            <td>${new Date(o.created_at).toLocaleString("id-ID")}</td>
+            <td><span class="badge ${STATUS_CLS[o.status] || "badge-warn"}">${STATUS_LABEL[o.status] || escHtml(o.status)}</span></td>
+            <td>${formatDateTime24(o.created_at)}</td>
             <td>${actions}</td>
           </tr>
         `;
         })
         .join("")
-    : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada invoice.</td></tr>`;
+    : `<tr><td colspan="7" class="empty-state">Belum ada riwayat invoice.</td></tr>`;
 }
 
 window.checkOrderStatus = async (orderId, trxId = "") => {
@@ -271,7 +379,6 @@ window.checkOrderStatus = async (orderId, trxId = "") => {
   return result;
 };
 
-// Kembali dari halaman iPaymu: verifikasi ke server (yang cek langsung ke iPaymu).
 async function handlePaymentReturn() {
   const params = new URLSearchParams(location.search);
   const orderId = params.get("order");
@@ -288,11 +395,12 @@ async function handlePaymentReturn() {
     return;
   }
 
+  const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
   window.Swal?.fire({
     title: "Memverifikasi Pembayaran...",
     html: "Mengecek dana masuk ke iPaymu. Mohon tunggu.",
-    background: "#131317",
-    color: "#f4f4f5",
+    background: tc.background,
+    color: tc.color,
     allowOutsideClick: false,
     didOpen: () => window.Swal.showLoading()
   });
@@ -316,11 +424,11 @@ async function handlePaymentReturn() {
   loadOrders();
 }
 
-document.getElementById("entry-search").addEventListener("input", e => {
+document.getElementById("entry-search")?.addEventListener("input", e => {
   loadEntries(e.target.value);
 });
 
-document.getElementById("btn-export-csv").addEventListener("click", () => {
+document.getElementById("btn-export-csv")?.addEventListener("click", () => {
   if (!currentEntries.length) {
     window.notifyError?.("Data Kosong", "Belum ada data untuk diexport.");
     return;
@@ -347,7 +455,7 @@ document.getElementById("btn-export-csv").addEventListener("click", () => {
   window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
 });
 
-document.getElementById("change-password-form").addEventListener("submit", async e => {
+document.getElementById("change-password-form")?.addEventListener("submit", async e => {
   e.preventDefault();
   const msgEl = document.getElementById("cp-msg");
   const oldPassword = document.getElementById("cp-old").value;
@@ -381,32 +489,42 @@ document.getElementById("change-password-form").addEventListener("submit", async
   }
 });
 
-document.getElementById("btn-create-order").addEventListener("click", async () => {
-  const msgEl = document.getElementById("order-msg");
-  const { ok, data } = await apiFetch("/api/saas/orders", {
-    method: "POST",
-    body: JSON.stringify({
-      package_code: document.getElementById("up-pkg").value
-    })
-  });
-  msgEl.className = ok ? "alert" : "alert alert-err";
-  const text = ok
-    ? (data.payment?.url
-        ? `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) dibuat. Mengarahkan ke halaman pembayaran iPaymu...`
-        : `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Silakan konfirmasi pembayaran ke Admin.`)
-    : (data.error || "Gagal membuat order.");
-  msgEl.textContent = text;
-  msgEl.hidden = false;
-  if (ok) {
-    if (data.payment?.url && window.startIpaymuPayment) {
-      await window.startIpaymuPayment({ order: data.order, payment: data.payment });
-      return;
+document.querySelectorAll(".btn-order-pkg").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const pkgCode = btn.dataset.pkg;
+    if (!pkgCode) return;
+    const msgEl = document.getElementById("order-msg");
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Membuat invoice...";
+    try {
+      const { ok, data } = await apiFetch("/api/saas/orders", {
+        method: "POST",
+        body: JSON.stringify({ package_code: pkgCode })
+      });
+      msgEl.className = ok ? "alert" : "alert alert-err";
+      const text = ok
+        ? (data.payment?.url
+            ? `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) dibuat. Mengarahkan ke halaman pembayaran iPaymu...`
+            : `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Silakan konfirmasi pembayaran ke Admin.`)
+        : (data.error || "Gagal membuat order.");
+      msgEl.textContent = text;
+      msgEl.hidden = false;
+      if (ok) {
+        if (data.payment?.url && window.startIpaymuPayment) {
+          await window.startIpaymuPayment({ order: data.order, payment: data.payment });
+          return;
+        }
+        window.notifySuccess?.("Invoice Dibuat", text);
+      } else {
+        window.notifyError?.("Gagal Membuat Order", text);
+      }
+      loadOrders();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevText;
     }
-    window.notifySuccess?.("Invoice Dibuat", text);
-  } else {
-    window.notifyError?.("Gagal Membuat Order", text);
-  }
-  loadOrders();
+  });
 });
 
 loadOverview();
