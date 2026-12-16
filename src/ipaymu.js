@@ -12,8 +12,38 @@ function formatTimestamp(date = new Date()) {
   );
 }
 
+// Kode status transaksi iPaymu:
+// -2 expired, 0 pending, 1 berhasil, 2 batal, 3 refund, 4 error, 5 gagal,
+// 6 berhasil (belum settlement), 7 escrow
+const PAID_CODES = new Set([1, 6]);
+const FAILED_CODES = new Set([-2, 2, 3, 4, 5]);
+
+function normalizeTransactionStatus(data = {}) {
+  const rawCode = data.StatusCode ?? data.status_code ?? data.Status ?? data.status;
+  const numeric = Number(rawCode);
+  const code = Number.isFinite(numeric) && String(rawCode).trim() !== "" ? numeric : null;
+  const desc = String(data.StatusDesc || data.status_desc || (code === null ? rawCode : "") || "").trim().toLowerCase();
+
+  let state = "PENDING";
+  if ((code !== null && PAID_CODES.has(code)) || desc === "berhasil" || desc === "success") state = "PAID";
+  else if ((code !== null && FAILED_CODES.has(code)) || ["expired", "batal", "gagal", "failed", "refund", "error"].includes(desc)) {
+    state = code === -2 || desc === "expired" ? "EXPIRED" : "FAILED";
+  }
+
+  return {
+    state,
+    code,
+    desc,
+    transactionId: String(data.TransactionId ?? data.transactionId ?? data.trx_id ?? ""),
+    referenceId: String(data.ReferenceId ?? data.referenceId ?? data.reference_id ?? ""),
+    amount: Number(data.Amount ?? data.amount ?? 0)
+  };
+}
+
 /**
- * Create an iPaymu v2 Direct Payment (QRIS) gateway adapter.
+ * iPaymu v2 adapter.
+ * - createRedirectPayment: halaman bayar iPaymu (QRIS, VA bank, e-wallet, retail).
+ * - checkTransaction: tanya langsung ke iPaymu status transaksi (sumber kebenaran).
  * When `va` or `apiKey` is omitted, `isConfigured` is false and orders remain manual.
  */
 function createIpaymuGateway(options = {}) {
@@ -25,58 +55,69 @@ function createIpaymuGateway(options = {}) {
 
   const isConfigured = Boolean(va && apiKey);
 
-  function signBody(bodyObj) {
-    const jsonBody = JSON.stringify(bodyObj);
+  function signBody(jsonBody) {
     const bodyHash = crypto.createHash("sha256").update(jsonBody).digest("hex").toLowerCase();
     const stringToSign = `POST:${va}:${bodyHash}:${apiKey}`;
     return crypto.createHmac("sha256", apiKey).update(stringToSign).digest("hex").toLowerCase();
   }
 
+  async function post(path, payload) {
+    const jsonBody = JSON.stringify(payload);
+    const res = await fetchImpl(`${baseUrl}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        va,
+        signature: signBody(jsonBody),
+        timestamp: formatTimestamp()
+      },
+      body: jsonBody
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || Number(data.Status) !== 200 || !data.Data) {
+      throw new Error(data.Message || `Request iPaymu gagal (${res.status})`);
+    }
+    return data.Data;
+  }
+
   return {
     isConfigured,
 
-    async createQrisPayment({ orderId, amount, productName, buyerName, buyerEmail, buyerPhone, notifyUrl }) {
+    async createRedirectPayment({ orderId, amount, productName, buyerName, buyerEmail, buyerPhone, notifyUrl, returnUrl, cancelUrl }) {
       if (!isConfigured) return null;
-
       const payload = {
-        name: buyerName || "Pelanggan ENCO",
-        phone: buyerPhone || "081234567890",
-        email: buyerEmail || "email@mail.com",
-        amount: Number(amount),
-        notifyUrl,
+        product: [productName || "Paket ENCO Pro"],
+        qty: ["1"],
+        price: [String(Number(amount))],
+        description: [productName || "Paket ENCO Pro"],
         referenceId: orderId,
-        paymentMethod: "qris",
-        paymentChannel: "qris",
-        comments: productName || "Paket ENCO Pro"
+        notifyUrl,
+        returnUrl,
+        cancelUrl,
+        buyerName: String(buyerName || "").trim() || "Pelanggan ENCO"
       };
+      // iPaymu mengonversi string kosong "" menjadi null sebelum cek signature -> unauthorized signature.
+      // Jadi field opsional hanya dikirim jika terisi.
+      const cleanEmail = String(buyerEmail || "").trim();
+      const cleanPhone = String(buyerPhone || "").trim();
+      if (cleanEmail) payload.buyerEmail = cleanEmail;
+      if (cleanPhone) payload.buyerPhone = cleanPhone;
 
-      const res = await fetchImpl(`${baseUrl}/payment/direct`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          va,
-          signature: signBody(payload),
-          timestamp: formatTimestamp()
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.Status !== 200 || !data.Data) {
-        throw new Error(data.Message || `Gagal membuat QRIS iPaymu (${res.status})`);
-      }
-
+      const data = await post("/payment", payload);
       return {
-        trxId: String(data.Data.TransactionId || ""),
-        sessionId: String(data.Data.SessionId || ""),
-        qrString: String(data.Data.QrString || data.Data.PaymentNo || ""),
-        qrImage: String(data.Data.QrImage || ""),
-        qrTemplate: String(data.Data.QrTemplate || ""),
-        expired: String(data.Data.Expired || ""),
-        total: Number(data.Data.Total || amount)
+        sessionId: String(data.SessionID || data.SessionId || ""),
+        url: String(data.Url || data.url || "")
       };
+    },
+
+    async checkTransaction(transactionId) {
+      if (!isConfigured) throw new Error("Gateway iPaymu belum dikonfigurasi.");
+      const id = String(transactionId || "").trim();
+      if (!id) throw new Error("transactionId wajib diisi.");
+      const data = await post("/transaction", { transactionId: /^\d+$/.test(id) ? Number(id) : id });
+      return normalizeTransactionStatus(data);
     }
   };
 }
 
-module.exports = { createIpaymuGateway };
+module.exports = { createIpaymuGateway, normalizeTransactionStatus };

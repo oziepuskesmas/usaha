@@ -23,10 +23,12 @@ async function apiFetch(url, opts = {}) {
     }
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) {
+  const isBanned = res.status === 403 && /BANNED|SUSPENDED/i.test(data?.code || "");
+  if (res.status === 401 || isBanned) {
     localStorage.removeItem("enco_saas_token");
+    if (isBanned && data?.error) alert(data.error);
     location.href = "/";
-    throw new Error("Sesi berakhir");
+    throw new Error(data?.error || "Sesi berakhir");
   }
   return { ok: res.ok, status: res.status, data };
 }
@@ -48,7 +50,7 @@ async function loadOverview() {
   const { ok, data } = await apiFetch("/api/saas/entitlement");
   if (!ok || !data.success) return;
 
-  const { user, tenant, entitlement, devices, announcement } = data;
+  const { user, tenant, entitlement, devices, announcement, announcements } = data;
   document.getElementById("hdr-tenant-name").textContent = tenant.name;
   const roleBadge = document.getElementById("hdr-role-badge");
   if (roleBadge) {
@@ -65,10 +67,23 @@ async function loadOverview() {
     adminBtn.hidden = user.role !== "SUPERADMIN";
   }
 
-  if (announcement) {
-    const ann = document.getElementById("ann-banner");
-    ann.innerHTML = `<strong>${announcement.title}:</strong> ${announcement.message}`;
-    ann.hidden = false;
+  const annList = Array.isArray(announcements) && announcements.length
+    ? announcements
+    : (announcement ? [announcement] : []);
+  const annEl = document.getElementById("ann-banner");
+  if (annEl) {
+    if (annList.length) {
+      const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      annEl.innerHTML = `<div class="ann-stack">${annList.map(a => {
+        const tag = a.target_type === "PERSONAL"
+          ? `<span class="badge badge-warn" style="flex-shrink:0;">PERSONAL</span>`
+          : `<span class="badge badge-plus" style="flex-shrink:0;">GLOBAL</span>`;
+        return `<div class="ann-item-row">${tag}<div><strong>${esc(a.title)}:</strong> ${esc(a.message)}</div></div>`;
+      }).join("")}</div>`;
+      annEl.hidden = false;
+    } else {
+      annEl.hidden = true;
+    }
   }
 
   document.getElementById("st-plan").textContent = `${entitlement.planName} · ${entitlement.status}`;
@@ -122,16 +137,17 @@ function formatDateTime24(isoStr) {
 }
 
   // Devices table
+  const escHtml = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const devBody = document.getElementById("devices-tbody");
   devBody.innerHTML = devices.length
     ? devices
         .map(
           d => `
           <tr>
-            <td>${d.device_name}</td>
-            <td><code>${d.device_id}</code></td>
-            <td><code>${d.ip_address || "-"}</code></td>
-            <td>${d.location || "-"}</td>
+            <td><strong>${escHtml(d.device_name)}</strong>${d.client_type ? `<br><span class="badge ${d.client_type === "APK" ? "badge-apk" : "badge-ext"}" style="margin-top:4px;font-size:10px;">${escHtml(d.client_type)}</span>` : ""}</td>
+            <td><code>${escHtml(d.device_id)}</code>${d.hwid ? `<br><span style="font-size:11px;color:var(--muted);">HWID: <code>${escHtml(d.hwid)}</code></span>` : ""}</td>
+            <td><code>${escHtml(d.ip_address || "-")}</code></td>
+            <td>${escHtml(d.location || "-")}</td>
             <td>${formatDateTime24(d.last_seen_at)}</td>
             <td><button class="btn btn-danger btn-sm" onclick="kickDevice('${d.id}')">Keluarkan</button></td>
           </tr>
@@ -194,22 +210,87 @@ async function loadUsers() {
 async function loadOrders() {
   const { ok, data } = await apiFetch("/api/saas/orders");
   if (!ok || !data.success) return;
+  const STATUS_LABEL = { PAID: "LUNAS", PENDING: "MENUNGGU", EXPIRED: "KEDALUWARSA", FAILED: "GAGAL" };
+  const STATUS_CLS = { PAID: "badge-pro", PENDING: "badge-warn", EXPIRED: "badge-err", FAILED: "badge-err" };
   document.getElementById("orders-tbody").innerHTML = (data.data || []).length
     ? data.data
-        .map(
-          o => `
+        .map(o => {
+          const actions = o.status === "PENDING"
+            ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${o.payment_url}">Bayar</a> ` : ""}<button class="btn btn-sm" type="button" onclick="checkOrderStatus('${o.id}')">Cek Status</button>`
+            : "-";
+          return `
           <tr>
             <td><code>${o.id}</code></td>
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
             <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
-            <td><span class="badge ${o.status === "PAID" ? "badge-pro" : "badge-warn"}">${o.status}</span></td>
+            <td><span class="badge ${STATUS_CLS[o.status] || "badge-warn"}">${STATUS_LABEL[o.status] || o.status}</span></td>
             <td>${new Date(o.created_at).toLocaleString("id-ID")}</td>
+            <td>${actions}</td>
           </tr>
-        `
-        )
+        `;
+        })
         .join("")
-    : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Belum ada invoice.</td></tr>`;
+    : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">Belum ada invoice.</td></tr>`;
+}
+
+window.checkOrderStatus = async (orderId, trxId = "") => {
+  const result = await window.verifyOrderPayment(orderId, token, trxId);
+  if (result.ok && result.verified) {
+    await window.notifySuccess?.("Pembayaran Terverifikasi", "Dana sudah diterima. Masa aktif paket Pro Anda telah ditambahkan.");
+  } else if (result.order?.status === "EXPIRED" || result.order?.status === "FAILED") {
+    window.notifyError?.("Pembayaran Tidak Berhasil", "Tagihan kedaluwarsa atau dibatalkan. Silakan buat invoice baru.");
+  } else {
+    window.notifyToast?.("info", result.message || result.error || "Pembayaran belum terverifikasi.");
+  }
+  loadOverview();
+  loadOrders();
+  return result;
+};
+
+// Kembali dari halaman iPaymu: verifikasi ke server (yang cek langsung ke iPaymu).
+async function handlePaymentReturn() {
+  const params = new URLSearchParams(location.search);
+  const orderId = params.get("order");
+  if (!orderId) return;
+  const isCancel = params.has("payment_cancel");
+  const isReturn = params.has("payment_return");
+  if (!isCancel && !isReturn) return;
+  const trxMatch = location.href.match(/[?&]trx_id=([^&#]+)/);
+  const trxId = trxMatch ? decodeURIComponent(trxMatch[1]) : "";
+  history.replaceState(null, "", "/dashboard");
+
+  if (isCancel) {
+    window.notifyToast?.("info", "Pembayaran dibatalkan. Anda bisa membayar lagi dari Riwayat Tagihan.");
+    return;
+  }
+
+  window.Swal?.fire({
+    title: "Memverifikasi Pembayaran...",
+    html: "Mengecek dana masuk ke iPaymu. Mohon tunggu.",
+    background: "#131317",
+    color: "#f4f4f5",
+    allowOutsideClick: false,
+    didOpen: () => window.Swal.showLoading()
+  });
+
+  let result = null;
+  for (let i = 0; i < 6; i++) {
+    result = await window.verifyOrderPayment(orderId, token, trxId);
+    if (result.verified || ["EXPIRED", "FAILED"].includes(result.order?.status)) break;
+    await new Promise(r => setTimeout(r, 4000));
+  }
+  window.Swal?.close();
+
+  if (result?.verified) {
+    await window.notifySuccess?.("Pembayaran Terverifikasi", "Dana sudah diterima. Masa aktif paket Pro Anda telah ditambahkan.");
+  } else if (["EXPIRED", "FAILED"].includes(result?.order?.status)) {
+    window.notifyError?.("Pembayaran Tidak Berhasil", "Tagihan kedaluwarsa atau dibatalkan. Silakan buat invoice baru.");
+  } else {
+    window.notifyToast?.("info", "Pembayaran belum terkonfirmasi. Masa aktif akan bertambah otomatis begitu dana masuk, atau klik Cek Status di Riwayat Tagihan.");
+  }
+  loadOverview();
+  loadOrders();
 }
 
 document.getElementById("entry-search").addEventListener("input", e => {
@@ -287,21 +368,18 @@ document.getElementById("btn-create-order").addEventListener("click", async () =
   });
   msgEl.className = ok ? "alert" : "alert alert-err";
   const text = ok
-    ? `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Silakan konfirmasi pembayaran ke Admin.`
+    ? (data.payment?.url
+        ? `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) dibuat. Mengarahkan ke halaman pembayaran iPaymu...`
+        : `Invoice ${data.order.id} (Rp ${Number(data.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Silakan konfirmasi pembayaran ke Admin.`)
     : (data.error || "Gagal membuat order.");
   msgEl.textContent = text;
   msgEl.hidden = false;
   if (ok) {
-    if (data.qris && window.showQrisPaymentModal) {
-      await window.showQrisPaymentModal({
-        order: data.order,
-        qris: data.qris,
-        token,
-        onPaid: () => { loadOverview(); loadOrders(); }
-      });
-    } else {
-      window.notifySuccess?.("Invoice Dibuat", text);
+    if (data.payment?.url && window.startIpaymuPayment) {
+      await window.startIpaymuPayment({ order: data.order, payment: data.payment });
+      return;
     }
+    window.notifySuccess?.("Invoice Dibuat", text);
   } else {
     window.notifyError?.("Gagal Membuat Order", text);
   }
@@ -312,6 +390,7 @@ loadOverview();
 loadEntries();
 loadUsers();
 loadOrders();
+handlePaymentReturn();
 
 let livePollInFlight = false;
 async function refreshDashboardLive() {

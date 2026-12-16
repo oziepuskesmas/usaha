@@ -9,7 +9,7 @@ const { createIpaymuGateway } = ipaymuPkg;
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-IPv4"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-IPv4, X-Device-Id, X-Device-Name, X-Device-HWID, X-Client-Type"
 };
 
 export default {

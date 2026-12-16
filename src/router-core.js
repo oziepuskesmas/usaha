@@ -51,12 +51,140 @@ function createRouter(deps = {}) {
   return row ? Number(row.count) : 0;
 }
 
-async function getActiveAnnouncement() {
-  return (
-    (await db
-      .prepare("SELECT id, title, message, level, created_at FROM announcements WHERE is_active = 1 ORDER BY created_at DESC LIMIT 1")
-      .get()) || null
-  );
+async function getAnnouncementsForTenant(tenantId = null) {
+  const rows = tenantId
+    ? await db
+        .prepare(
+          `SELECT id, title, message, level, target_type, target_tenant_id, created_at
+           FROM announcements
+           WHERE is_active = 1
+             AND (target_type = 'GLOBAL' OR (target_type = 'PERSONAL' AND target_tenant_id = ?))
+           ORDER BY CASE WHEN target_type = 'PERSONAL' THEN 0 ELSE 1 END, created_at DESC
+           LIMIT 10`
+        )
+        .all(tenantId)
+    : await db
+        .prepare(
+          `SELECT id, title, message, level, target_type, target_tenant_id, created_at
+           FROM announcements
+           WHERE is_active = 1 AND target_type = 'GLOBAL'
+           ORDER BY created_at DESC
+           LIMIT 5`
+        )
+        .all();
+  return {
+    announcement: rows[0] || null,
+    announcements: rows
+  };
+}
+
+function detectClientType({ deviceId = "", deviceName = "", clientType = "", hwid = "", userAgent = "" } = {}) {
+  const explicit = String(clientType || "").trim().toUpperCase();
+  if (explicit === "APK" || explicit === "ANDROID" || explicit === "EXTENSION" || explicit === "WEB") {
+    return explicit === "ANDROID" ? "APK" : explicit;
+  }
+  if (isWebDevice(deviceId, deviceName)) return "WEB";
+  if (
+    String(hwid || "").startsWith("AND-") ||
+    /android/i.test(deviceName) ||
+    String(deviceId || "").startsWith("apk-")
+  ) {
+    return "APK";
+  }
+  if (/electron|desktop/i.test(userAgent)) return "DESKTOP";
+  return "EXTENSION";
+}
+
+async function checkAccessBans({ tenantId = "", ip = "", hwid = "", role = "" } = {}) {
+  if (String(role || "").toUpperCase() === "SUPERADMIN") return null;
+
+  const cleanIp = String(ip || "").trim();
+  const validIp = cleanIp && cleanIp !== "-" && cleanIp.toLowerCase() !== "unknown" ? cleanIp : "";
+  const cleanHwid = String(hwid || "").trim();
+  const cleanTenant = String(tenantId || "").trim();
+
+  if (cleanTenant) {
+    const accBan = await db
+      .prepare("SELECT reason FROM bans WHERE ban_type = 'ACCOUNT' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .get(cleanTenant);
+    if (accBan) {
+      return {
+        ban_type: "ACCOUNT",
+        ban_value: cleanTenant,
+        code: "ACCOUNT_BANNED",
+        error: `Akun Anda telah dibanned oleh admin${accBan.reason ? `: ${accBan.reason}` : "."}`
+      };
+    }
+  }
+
+  if (validIp) {
+    const ipBan = await db
+      .prepare("SELECT reason FROM bans WHERE ban_type = 'IP' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .get(validIp);
+    if (ipBan) {
+      return {
+        ban_type: "IP",
+        ban_value: validIp,
+        code: "IP_BANNED",
+        error: `Akses ditolak: IP Anda (${validIp}) dibanned oleh admin${ipBan.reason ? `: ${ipBan.reason}` : "."}`
+      };
+    }
+  }
+
+  if (cleanHwid) {
+    const hwBan = await db
+      .prepare("SELECT reason FROM bans WHERE ban_type = 'HWID' AND ban_value = ? AND is_active = 1 LIMIT 1")
+      .get(cleanHwid);
+    if (hwBan) {
+      return {
+        ban_type: "HWID",
+        ban_value: cleanHwid,
+        code: "HWID_BANNED",
+        error: `Akses ditolak: Perangkat (HWID) ini dibanned oleh admin${hwBan.reason ? `: ${hwBan.reason}` : "."}`
+      };
+    }
+  }
+
+  return null;
+}
+
+async function recordLoginHistory({
+  tenantId,
+  userId,
+  email = "",
+  deviceId = "",
+  deviceName = "",
+  hwid = "",
+  ip = "-",
+  location = "-",
+  clientType = "EXTENSION",
+  userAgent = ""
+}) {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO login_history (
+          id, tenant_id, user_id, email, device_id, device_name, hwid,
+          ip_address, location, client_type, user_agent, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        crypto.randomUUID(),
+        tenantId,
+        userId,
+        String(email || ""),
+        String(deviceId || ""),
+        String(deviceName || "Unknown Device").slice(0, 120),
+        String(hwid || "").slice(0, 120),
+        String(ip || "-").slice(0, 80),
+        String(location || "-").slice(0, 140),
+        String(clientType || "EXTENSION").slice(0, 24),
+        String(userAgent || "").slice(0, 240),
+        new Date().toISOString()
+      );
+  } catch (err) {
+    console.warn("[recordLoginHistory] skipped:", err?.message || err);
+  }
 }
 
 function getClientMeta(req, body) {
@@ -109,18 +237,32 @@ async function getAuthContext(req) {
   const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);
   if (!tenant) return null;
 
+  const { ip, location } = getClientMeta(req);
+  const hdrHwid = String(req.headers["x-device-hwid"] || "").trim();
+  const hdrDevName = String(req.headers["x-device-name"] || "").trim();
+  const hdrClientType = String(req.headers["x-client-type"] || "").trim();
+  let effectiveHwid = hdrHwid;
+
   if (decoded.deviceId && !isWebDevice(decoded.deviceId, "")) {
     const dev = await db
-      .prepare("SELECT id, is_active FROM devices WHERE tenant_id = ? AND device_id = ?")
+      .prepare("SELECT id, is_active, device_name, hwid, client_type FROM devices WHERE tenant_id = ? AND device_id = ?")
       .get(tenant.id, decoded.deviceId);
     if (dev && !dev.is_active) {
       return { revokedDevice: true };
     }
     if (dev) {
-      const { ip, location } = getClientMeta(req);
-      await db.prepare("UPDATE devices SET last_seen_at = ?, ip_address = ?, location = ? WHERE id = ?")
-        .run(new Date().toISOString(), ip, location, dev.id);
+      if (!effectiveHwid && dev.hwid) effectiveHwid = dev.hwid;
+      const nextDevName = hdrDevName || dev.device_name || "Browser Extension";
+      const nextHwid = hdrHwid || dev.hwid || "";
+      const nextClientType = hdrClientType || dev.client_type || detectClientType({ deviceId: decoded.deviceId, deviceName: nextDevName, hwid: nextHwid });
+      await db.prepare("UPDATE devices SET last_seen_at = ?, ip_address = ?, location = ?, device_name = ?, hwid = ?, client_type = ? WHERE id = ?")
+        .run(new Date().toISOString(), ip, location, nextDevName, nextHwid, nextClientType, dev.id);
     }
+  }
+
+  const banHit = await checkAccessBans({ tenantId: tenant.id, ip, hwid: effectiveHwid, role: user.role });
+  if (banHit) {
+    return { banned: banHit };
   }
 
   const usedToday = await getTodayUsageCount(tenant.id);
@@ -132,6 +274,10 @@ async function requireAuth(req, res) {
   const ctx = await getAuthContext(req);
   if (!ctx) {
     sendJson(res, 401, { success: false, error: "Sesi tidak valid atau sudah berakhir. Silakan login ulang." });
+    return null;
+  }
+  if (ctx.banned) {
+    sendJson(res, 403, { success: false, code: ctx.banned.code, error: ctx.banned.error });
     return null;
   }
   if (ctx.revokedDevice) {
@@ -163,6 +309,56 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     SET plan = 'PRO', status = 'ACTIVE', expires_at = ?, max_devices = 1
     WHERE id = ?
   `).run(expiresAt, tenantId);
+}
+
+function affectedRows(result) {
+  return Number(result?.changes ?? result?.meta?.changes ?? 0);
+}
+
+/**
+ * Verifikasi pembayaran langsung ke iPaymu (bukan percaya isi webhook/klien).
+ * Masa aktif hanya ditambah jika: status berhasil, ReferenceId = invoice,
+ * nominal >= harga paket, dan invoice belum pernah dibayar (atomic update).
+ */
+async function verifyAndSettleOrder(order, trxIdHint = "") {
+  if (!order || order.status === "PAID") return { order, verified: order?.status === "PAID" };
+  if (!paymentGateway || !paymentGateway.isConfigured || typeof paymentGateway.checkTransaction !== "function") {
+    return { order, verified: false, reason: "Gateway pembayaran belum dikonfigurasi." };
+  }
+  const trxId = String(trxIdHint || order.external_ref || "").trim();
+  if (!trxId) return { order, verified: false, reason: "Pembayaran belum dilakukan." };
+
+  let trx;
+  try {
+    trx = await paymentGateway.checkTransaction(trxId);
+  } catch (err) {
+    return { order, verified: false, reason: err.message };
+  }
+
+  if (trx.referenceId !== order.id) {
+    return { order, verified: false, reason: "Transaksi tidak cocok dengan invoice ini." };
+  }
+
+  if (trx.state === "PAID") {
+    if (!(Number(trx.amount) + 0.5 >= Number(order.amount))) {
+      return { order, verified: false, reason: "Nominal pembayaran tidak sesuai." };
+    }
+    const upd = await db.prepare(
+      "UPDATE orders SET status = 'PAID', paid_at = ?, external_ref = ? WHERE id = ? AND status <> 'PAID'"
+    ).run(new Date().toISOString(), trx.transactionId || trxId, order.id);
+    if (affectedRows(upd) > 0) {
+      await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
+    }
+  } else if (trx.state === "EXPIRED" || trx.state === "FAILED") {
+    await db.prepare("UPDATE orders SET status = ?, external_ref = ? WHERE id = ? AND status = 'PENDING'")
+      .run(trx.state, trx.transactionId || trxId, order.id);
+  } else if (!order.external_ref) {
+    await db.prepare("UPDATE orders SET external_ref = ? WHERE id = ? AND status = 'PENDING'")
+      .run(trx.transactionId || trxId, order.id);
+  }
+
+  const fresh = await db.prepare("SELECT * FROM orders WHERE id = ?").get(order.id);
+  return { order: fresh, verified: fresh?.status === "PAID", state: trx.state };
 }
 
   return async function handleApi(req, res, urlObj, body) {
@@ -224,6 +420,15 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     const repassword = String(body.repassword ?? password);
     const deviceId = String(body.device_id || "").trim();
     const deviceName = String(body.device_name || "Web Browser").trim();
+    const hwid = String(body.hwid || req.headers["x-device-hwid"] || "").trim();
+    const clientLabel = String(body.client_label || deviceName || "Web Browser").trim();
+    const clientType = detectClientType({
+      deviceId,
+      deviceName,
+      clientType: body.client_type || req.headers["x-client-type"],
+      hwid,
+      userAgent: body.user_agent || req.headers["user-agent"]
+    });
 
     if (!email || !password || !repassword || !province || !regency || !district || !puskesmasName) {
       return sendJson(res, 400, {
@@ -256,6 +461,12 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       });
     }
 
+    const { ip: regIp, location: regLocation } = getClientMeta(req, body);
+    const regBan = await checkAccessBans({ ip: regIp, hwid, role: "CLIENT" });
+    if (regBan) {
+      return sendJson(res, 403, { success: false, code: regBan.code, error: regBan.error });
+    }
+
     const exists = await db.prepare("SELECT id FROM users WHERE email = ?").get(email);
     if (exists) {
       return sendJson(res, 409, { success: false, error: "Email sudah terdaftar." });
@@ -278,16 +489,28 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
     const webRegister = isWebDevice(deviceId, deviceName);
     if (deviceId && !webRegister) {
-      const { ip, location } = getClientMeta(req);
       await db.prepare(`
-        INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, ip_address, location, last_seen_at, is_active)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-      `).run(crypto.randomUUID(), tenantId, userId, deviceId, deviceName, ip, location, nowIso);
+        INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(crypto.randomUUID(), tenantId, userId, deviceId, deviceName, hwid, clientType, regIp, regLocation, nowIso);
     }
+    await recordLoginHistory({
+      tenantId,
+      userId,
+      email,
+      deviceId,
+      deviceName: webRegister ? clientLabel : deviceName,
+      hwid,
+      ip: regIp,
+      location: regLocation,
+      clientType,
+      userAgent: body.user_agent || req.headers["user-agent"] || ""
+    });
 
     const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
     const entitlement = computeEntitlement(tenant, 0, "CLIENT");
     const token = signJwt({ userId, tenantId, role: "CLIENT", deviceId: (!webRegister && deviceId) ? deviceId : null });
+    const annBundle = await getAnnouncementsForTenant(tenantId);
 
     return sendJson(res, 201, {
       success: true,
@@ -295,7 +518,8 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       user: { id: userId, email, full_name: fullName, role: "CLIENT" },
       tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
       entitlement,
-      announcement: await getActiveAnnouncement()
+      announcement: annBundle.announcement,
+      announcements: annBundle.announcements
     });
   }
 
@@ -303,8 +527,17 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
   if (method === "POST" && pathname === "/api/saas/auth/login") {
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    const deviceId = String(body.device_id || "").trim();
-    const deviceName = String(body.device_name || "Browser Extension").trim();
+    const deviceId = String(body.device_id || req.headers["x-device-id"] || "").trim();
+    const deviceName = String(body.device_name || req.headers["x-device-name"] || "Browser Extension").trim();
+    const hwid = String(body.hwid || req.headers["x-device-hwid"] || "").trim();
+    const clientLabel = String(body.client_label || deviceName || "Web Control Panel").trim();
+    const clientType = detectClientType({
+      deviceId,
+      deviceName,
+      clientType: body.client_type || req.headers["x-client-type"],
+      hwid,
+      userAgent: body.user_agent || req.headers["user-agent"]
+    });
 
     if (deviceName === "Web Control Panel" || body.turnstile_token !== undefined) {
       const turnstileToken = String(body.turnstile_token || body["cf-turnstile-response"] || "").trim();
@@ -330,25 +563,34 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
 
     const usedToday = await getTodayUsageCount(tenant.id);
     const entitlement = computeEntitlement(tenant, usedToday, user.role);
+    const { ip, location } = getClientMeta(req, body);
+
+    const loginBan = await checkAccessBans({ tenantId: tenant.id, ip, hwid, role: user.role });
+    if (loginBan) {
+      return sendJson(res, 403, {
+        success: false,
+        code: loginBan.code,
+        error: loginBan.error
+      });
+    }
 
     if (entitlement.isSuspended) {
       return sendJson(res, 403, {
         success: false,
         code: "ACCOUNT_SUSPENDED",
-        error: "Akun Puskesmas Anda sedang dinonaktifkan oleh admin."
+        error: "Akun Puskesmas Anda sedang dinonaktifkan / dibanned oleh admin."
       });
     }
 
     const now = new Date().toISOString();
     const webLogin = isWebDevice(deviceId, deviceName);
     if (deviceId && !webLogin) {
-      const { ip, location } = getClientMeta(req, body);
       const existingDev = await db.prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?")
         .get(tenant.id, deviceId);
 
       if (existingDev) {
-        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
-          .run(user.id, deviceName, ip, location, now, existingDev.id);
+        await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, hwid = ?, client_type = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1 WHERE id = ?")
+          .run(user.id, deviceName, hwid || existingDev.hwid || "", clientType, ip, location, now, existingDev.id);
       } else {
         const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
         const activeCountRow = isSuper
@@ -356,32 +598,47 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
           : await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").get(user.id);
         if (activeCountRow.cnt >= entitlement.maxDevices) {
           const activeDevices = isSuper
-            ? await db.prepare("SELECT id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(tenant.id)
-            : await db.prepare("SELECT id, device_name, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(user.id);
+            ? await db.prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(tenant.id)
+            : await db.prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(user.id);
           return sendJson(res, 403, {
             success: false,
             code: "DEVICE_LIMIT_REACHED",
-            error: `Batas perangkat akun (${entitlement.maxDevices} perangkat Chrome Extension) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
+            error: `Batas perangkat akun (${entitlement.maxDevices} perangkat) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
             maxDevices: entitlement.maxDevices,
             activeDevices
           });
         }
         await db.prepare(`
-          INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, ip_address, location, last_seen_at, is_active)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-        `).run(crypto.randomUUID(), tenant.id, user.id, deviceId, deviceName, ip, location, now);
+          INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        `).run(crypto.randomUUID(), tenant.id, user.id, deviceId, deviceName, hwid, clientType, ip, location, now);
       }
     }
 
+    await recordLoginHistory({
+      tenantId: tenant.id,
+      userId: user.id,
+      email: user.email,
+      deviceId,
+      deviceName: webLogin ? clientLabel : deviceName,
+      hwid,
+      ip,
+      location,
+      clientType,
+      userAgent: body.user_agent || req.headers["user-agent"] || ""
+    });
+
     const ttlSec = body.remember_me ? 30 * 86400 : 7 * 86400;
     const token = signJwt({ userId: user.id, tenantId: tenant.id, role: user.role, deviceId: (!webLogin && deviceId) ? deviceId : null }, ttlSec);
+    const annBundle = await getAnnouncementsForTenant(tenant.id);
     return sendJson(res, 200, {
       success: true,
       token,
       user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
       tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
       entitlement,
-      announcement: await getActiveAnnouncement()
+      announcement: annBundle.announcement,
+      announcements: annBundle.announcements
     });
   }
 
@@ -391,10 +648,11 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     if (!ctx) return;
     const isSuper = String(ctx.user.role || "").toUpperCase() === "SUPERADMIN";
     const devices = isSuper
-      ? await db.prepare("SELECT id, device_id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
+      ? await db.prepare("SELECT id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
           .all(ctx.tenant.id)
-      : await db.prepare("SELECT id, device_id, device_name, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
+      : await db.prepare("SELECT id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel' ORDER BY last_seen_at DESC")
           .all(ctx.tenant.id, ctx.user.id);
+    const annBundle = await getAnnouncementsForTenant(ctx.tenant.id);
 
     return sendJson(res, 200, {
       success: true,
@@ -402,7 +660,8 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       tenant: { id: ctx.tenant.id, name: ctx.tenant.name, faskes_code: ctx.tenant.faskes_code },
       entitlement: ctx.entitlement,
       devices,
-      announcement: await getActiveAnnouncement()
+      announcement: annBundle.announcement,
+      announcements: annBundle.announcements
     });
   }
 
@@ -702,56 +961,72 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       VALUES (?, ?, ?, ?, 'PRO', ?, 1, ?, 'PENDING', ?, ?)
     `).run(orderId, ctx.tenant.id, ctx.user.id, pkg.code, pkg.days, pkg.price, String(body.payment_method || "QRIS"), new Date().toISOString());
 
-    let qris = null;
+    let payment = null;
     if (paymentGateway && paymentGateway.isConfigured) {
       try {
         const host = String(req.headers.host || "enco.web.id");
         const proto = host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https";
-        qris = await paymentGateway.createQrisPayment({
+        const origin = `${proto}://${host}`;
+        payment = await paymentGateway.createRedirectPayment({
           orderId,
           amount: pkg.price,
           productName: `ENCO ${pkg.name}`,
           buyerName: ctx.tenant.name,
           buyerEmail: ctx.user.email,
-          notifyUrl: `${proto}://${host}/api/saas/webhooks/ipaymu`
+          notifyUrl: `${origin}/api/saas/webhooks/ipaymu`,
+          returnUrl: `${origin}/dashboard?payment_return=1&order=${encodeURIComponent(orderId)}`,
+          cancelUrl: `${origin}/dashboard?payment_cancel=1&order=${encodeURIComponent(orderId)}`
         });
-        if (qris?.trxId) {
-          await db.prepare("UPDATE orders SET external_ref = ? WHERE id = ?").run(qris.trxId, orderId);
-        }
+        if (!payment?.url) throw new Error("iPaymu tidak mengembalikan URL pembayaran.");
+        await db.prepare("UPDATE orders SET payment_url = ?, session_id = ? WHERE id = ?")
+          .run(payment.url, payment.sessionId || "", orderId);
       } catch (err) {
+        await db.prepare("UPDATE orders SET status = 'FAILED' WHERE id = ?").run(orderId);
         return sendJson(res, 502, { success: false, error: err.message });
       }
     }
 
     const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
-    return sendJson(res, 201, { success: true, order, qris });
+    return sendJson(res, 201, { success: true, order, payment });
+  }
+
+  // Cek status pembayaran (dipanggil halaman bayar / setelah kembali dari iPaymu)
+  if (method === "POST" && /^\/api\/saas\/orders\/[^/]+\/verify$/.test(pathname)) {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const orderId = decodeURIComponent(pathname.split("/")[4]);
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ? AND tenant_id = ?").get(orderId, ctx.tenant.id);
+    if (!order) return sendJson(res, 404, { success: false, error: "Invoice tidak ditemukan." });
+    const result = await verifyAndSettleOrder(order, String(body.trx_id || body.trxId || "").trim());
+    return sendJson(res, 200, {
+      success: true,
+      order: result.order,
+      verified: result.verified,
+      message: result.verified ? "Pembayaran terverifikasi." : (result.reason || "Pembayaran belum terverifikasi.")
+    });
   }
 
   if (method === "GET" && pathname.startsWith("/api/saas/orders/")) {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const orderId = pathname.split("/")[4];
+    const orderId = decodeURIComponent(pathname.split("/")[4]);
     const order = await db.prepare("SELECT * FROM orders WHERE id = ? AND tenant_id = ?").get(orderId, ctx.tenant.id);
     if (!order) return sendJson(res, 404, { success: false, error: "Invoice tidak ditemukan." });
     return sendJson(res, 200, { success: true, order });
   }
 
   // ── 11b. Public Webhook: iPaymu Payment Notification ────────────────────
+  // Isi webhook TIDAK dipercaya: status selalu dicek ulang ke API iPaymu.
   if (method === "POST" && pathname === "/api/saas/webhooks/ipaymu") {
     const refId = String(body.reference_id || body.referenceId || "").trim();
     const trxId = String(body.trx_id || body.trxId || "").trim();
-    const statusText = String(body.status || "").trim().toLowerCase();
-    const statusCode = String(body.status_code ?? "").trim();
+    if (!refId || !trxId) return sendJson(res, 200, { success: false, error: "Data notifikasi tidak lengkap." });
 
-    if (refId && (statusText === "berhasil" || statusCode === "1")) {
-      const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(refId);
-      if (order && order.status !== "PAID") {
-        await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ?, external_ref = ? WHERE id = ?")
-          .run(new Date().toISOString(), trxId || order.external_ref || "", refId);
-        await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
-      }
-    }
-    return sendJson(res, 200, { success: true });
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(refId);
+    if (!order) return sendJson(res, 200, { success: false, error: "Invoice tidak ditemukan." });
+
+    const result = await verifyAndSettleOrder(order, trxId);
+    return sendJson(res, 200, { success: true, verified: result.verified });
   }
 
   // ── 12. Superadmin Endpoints ─────────────────────────────────────────────
@@ -784,11 +1059,89 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
         (SELECT COUNT(*) FROM devices dv WHERE dv.tenant_id = t.id AND dv.is_active = 1 AND dv.device_id NOT LIKE 'web-%' AND dv.device_name != 'Web Control Panel') AS active_devices,
         (SELECT COUNT(*) FROM entry_logs el WHERE el.tenant_id = t.id) AS total_entries,
         (SELECT email FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_email,
-        (SELECT role FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_role
+        (SELECT role FROM users u WHERE u.tenant_id = t.id ORDER BY created_at ASC LIMIT 1) AS owner_role,
+        (SELECT COUNT(*) FROM login_history lh WHERE lh.tenant_id = t.id) AS login_count,
+        (SELECT lh.ip_address FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_ip,
+        (SELECT lh.device_name FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_device_name,
+        (SELECT lh.hwid FROM login_history lh WHERE lh.tenant_id = t.id ORDER BY lh.created_at DESC LIMIT 1) AS last_hwid,
+        EXISTS(SELECT 1 FROM bans b WHERE b.ban_type = 'ACCOUNT' AND b.ban_value = t.id AND b.is_active = 1) AS is_account_banned
       FROM tenants t
       ORDER BY t.created_at DESC
     `).all(today);
     return sendJson(res, 200, { success: true, data: tenants });
+  }
+
+  if (method === "GET" && /^\/api\/saas\/admin\/tenants\/[^/]+\/detail$/.test(pathname)) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const tenantId = decodeURIComponent(pathname.split("/")[5]);
+    const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
+    if (!tenant) return sendJson(res, 404, { success: false, error: "Tenant tidak ditemukan." });
+
+    const users = await db.prepare("SELECT id, email, full_name, role, is_active, created_at FROM users WHERE tenant_id = ? ORDER BY created_at ASC")
+      .all(tenantId);
+    const devices = await db.prepare(
+      `SELECT id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active
+       FROM devices
+       WHERE tenant_id = ?
+       ORDER BY is_active DESC, last_seen_at DESC`
+    ).all(tenantId);
+    const history = await db.prepare(
+      `SELECT id, user_id, email, device_id, device_name, hwid, ip_address, location, client_type, user_agent, created_at
+       FROM login_history
+       WHERE tenant_id = ?
+       ORDER BY created_at DESC
+       LIMIT 100`
+    ).all(tenantId);
+
+    const activeBans = await db.prepare("SELECT * FROM bans WHERE is_active = 1").all();
+    const bannedAccounts = new Set();
+    const bannedIps = new Set();
+    const bannedHwids = new Set();
+    for (const b of activeBans) {
+      if (b.ban_type === "ACCOUNT") bannedAccounts.add(b.ban_value);
+      else if (b.ban_type === "IP") bannedIps.add(b.ban_value);
+      else if (b.ban_type === "HWID") bannedHwids.add(b.ban_value);
+    }
+
+    const devicesWithBan = devices.map(d => ({
+      ...d,
+      ip_banned: Boolean(d.ip_address && bannedIps.has(d.ip_address)),
+      hwid_banned: Boolean(d.hwid && bannedHwids.has(d.hwid))
+    }));
+    const historyWithBan = history.map(h => ({
+      ...h,
+      ip_banned: Boolean(h.ip_address && bannedIps.has(h.ip_address)),
+      hwid_banned: Boolean(h.hwid && bannedHwids.has(h.hwid))
+    }));
+
+    const relatedIps = new Set([...devices.map(d => d.ip_address), ...history.map(h => h.ip_address)].filter(v => v && v !== "-"));
+    const relatedHwids = new Set([...devices.map(d => d.hwid), ...history.map(h => h.hwid)].filter(Boolean));
+    const tenantBans = activeBans.filter(b =>
+      (b.ban_type === "ACCOUNT" && b.ban_value === tenantId) ||
+      (b.ban_type === "IP" && (b.tenant_id === tenantId || relatedIps.has(b.ban_value))) ||
+      (b.ban_type === "HWID" && (b.tenant_id === tenantId || relatedHwids.has(b.ban_value)))
+    );
+
+    const personalAnnouncements = await db.prepare(
+      `SELECT id, title, message, level, target_type, target_tenant_id, is_active, created_at
+       FROM announcements
+       WHERE target_type = 'PERSONAL' AND target_tenant_id = ?
+       ORDER BY created_at DESC
+       LIMIT 20`
+    ).all(tenantId);
+
+    return sendJson(res, 200, {
+      success: true,
+      tenant,
+      owner: users[0] || null,
+      users,
+      is_account_banned: bannedAccounts.has(tenantId) || String(tenant.status || "").toUpperCase() !== "ACTIVE",
+      devices: devicesWithBan,
+      login_history: historyWithBan,
+      bans: tenantBans,
+      announcements: personalAnnouncements
+    });
   }
 
   if (method === "POST" && pathname === "/api/saas/admin/tenants") {
@@ -857,6 +1210,20 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
       UPDATE tenants SET name = ?, faskes_code = ?, plan = ?, status = ?, expires_at = ?, max_devices = ? WHERE id = ?
     `).run(nextName, nextFaskes, nextPlan, nextStatus, nextExpiresAt, nextMaxDev, tenantId);
 
+    if (body.status !== undefined) {
+      const nowBan = new Date().toISOString();
+      if (nextStatus !== "ACTIVE") {
+        await db.prepare(`
+          INSERT INTO bans (id, ban_type, ban_value, tenant_id, reason, is_active, created_by, created_at, updated_at)
+          VALUES (?, 'ACCOUNT', ?, ?, 'Akun dinonaktifkan oleh admin', 1, ?, ?, ?)
+          ON CONFLICT(ban_type, ban_value) DO UPDATE SET is_active = 1, updated_at = excluded.updated_at
+        `).run(crypto.randomUUID(), tenantId, tenantId, ctx.user.email, nowBan, nowBan);
+      } else {
+        await db.prepare("UPDATE bans SET is_active = 0, updated_at = ? WHERE ban_type = 'ACCOUNT' AND ban_value = ?")
+          .run(nowBan, tenantId);
+      }
+    }
+
     const owner = await db.prepare("SELECT id, email, role FROM users WHERE tenant_id = ? ORDER BY created_at ASC LIMIT 1").get(tenantId);
     if (owner) {
       const nextEmail = body.email !== undefined ? String(body.email).trim().toLowerCase() : owner.email;
@@ -913,11 +1280,121 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     if (!order) return sendJson(res, 404, { success: false, error: "Order tidak ditemukan." });
     if (order.status === "PAID") return sendJson(res, 200, { success: true, order });
 
-    await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ? WHERE id = ?").run(new Date().toISOString(), orderId);
-    await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
+    const upd = await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ? WHERE id = ? AND status <> 'PAID'")
+      .run(new Date().toISOString(), orderId);
+    if (affectedRows(upd) > 0) {
+      await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
+    }
 
     const updated = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
     return sendJson(res, 200, { success: true, order: updated });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/devices/kick") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = String(body.id || "").trim();
+    if (!id) return sendJson(res, 400, { success: false, error: "ID device wajib diisi." });
+    await db.prepare("UPDATE devices SET is_active = 0 WHERE id = ?").run(id);
+    return sendJson(res, 200, { success: true });
+  }
+
+  if (method === "GET" && pathname === "/api/saas/admin/bans") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const showAll = urlObj.searchParams.get("all") === "1";
+    const rows = await db.prepare(
+      `SELECT b.*, t.name AS tenant_name
+       FROM bans b
+       LEFT JOIN tenants t ON t.id = COALESCE(b.tenant_id, CASE WHEN b.ban_type = 'ACCOUNT' THEN b.ban_value ELSE NULL END)
+       ${showAll ? "" : "WHERE b.is_active = 1"}
+       ORDER BY b.is_active DESC, b.updated_at DESC
+       LIMIT 200`
+    ).all();
+    return sendJson(res, 200, { success: true, data: rows });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/bans") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const banType = String(body.ban_type || "").trim().toUpperCase();
+    const banValue = String(body.ban_value || "").trim();
+    const tenantId = body.tenant_id ? String(body.tenant_id).trim() : (banType === "ACCOUNT" ? banValue : null);
+    const reason = String(body.reason || "").trim();
+
+    if (!["ACCOUNT", "IP", "HWID"].includes(banType)) {
+      return sendJson(res, 400, { success: false, error: "Tipe ban harus ACCOUNT, IP, atau HWID." });
+    }
+    if (!banValue || banValue === "-" || banValue.toLowerCase() === "unknown") {
+      return sendJson(res, 400, { success: false, error: "Nilai target ban tidak valid atau kosong." });
+    }
+    if (banType === "ACCOUNT" && banValue === ctx.tenant.id) {
+      return sendJson(res, 400, { success: false, error: "Tidak dapat mem-banned akun Superadmin yang sedang aktif." });
+    }
+
+    const now = new Date().toISOString();
+    await db.prepare(`
+      INSERT INTO bans (id, ban_type, ban_value, tenant_id, reason, is_active, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+      ON CONFLICT(ban_type, ban_value) DO UPDATE SET
+        tenant_id = COALESCE(excluded.tenant_id, bans.tenant_id),
+        reason = CASE WHEN excluded.reason != '' THEN excluded.reason ELSE bans.reason END,
+        is_active = 1,
+        created_by = excluded.created_by,
+        updated_at = excluded.updated_at
+    `).run(crypto.randomUUID(), banType, banValue, tenantId, reason, ctx.user.email, now, now);
+
+    if (banType === "ACCOUNT") {
+      await db.prepare("UPDATE tenants SET status = 'SUSPENDED' WHERE id = ?").run(banValue);
+    }
+
+    return sendJson(res, 200, { success: true });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/bans/unban") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = String(body.id || "").trim();
+    const banType = String(body.ban_type || "").trim().toUpperCase();
+    const banValue = String(body.ban_value || "").trim();
+    const now = new Date().toISOString();
+
+    let targetRow = null;
+    if (id) {
+      targetRow = await db.prepare("SELECT * FROM bans WHERE id = ?").get(id);
+      if (targetRow) {
+        await db.prepare("UPDATE bans SET is_active = 0, updated_at = ? WHERE id = ?").run(now, id);
+      }
+    } else if (banType && banValue) {
+      targetRow = await db.prepare("SELECT * FROM bans WHERE ban_type = ? AND ban_value = ?").get(banType, banValue);
+      await db.prepare("UPDATE bans SET is_active = 0, updated_at = ? WHERE ban_type = ? AND ban_value = ?")
+        .run(now, banType, banValue);
+    } else {
+      return sendJson(res, 400, { success: false, error: "Parameter id atau (ban_type & ban_value) wajib diisi." });
+    }
+
+    const resolvedType = targetRow?.ban_type || banType;
+    const resolvedValue = targetRow?.ban_value || banValue;
+    if (resolvedType === "ACCOUNT" && resolvedValue) {
+      await db.prepare("UPDATE tenants SET status = 'ACTIVE' WHERE id = ?").run(resolvedValue);
+    }
+
+    return sendJson(res, 200, { success: true });
+  }
+
+  if (method === "GET" && pathname === "/api/saas/admin/announcements") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const rows = await db.prepare(
+      `SELECT a.*,
+        t.name AS target_tenant_name,
+        (SELECT u.email FROM users u WHERE u.tenant_id = a.target_tenant_id ORDER BY u.created_at ASC LIMIT 1) AS target_email
+       FROM announcements a
+       LEFT JOIN tenants t ON t.id = a.target_tenant_id
+       ORDER BY a.created_at DESC
+       LIMIT 60`
+    ).all();
+    return sendJson(res, 200, { success: true, data: rows });
   }
 
   if (method === "POST" && pathname === "/api/saas/admin/announcements") {
@@ -925,17 +1402,52 @@ async function activatePlanForTenant(tenantId, durationDays = 30) {
     if (!ctx) return;
     const title = String(body.title || "").trim();
     const message = String(body.message || "").trim();
-    const level = String(body.level || "info");
+    const level = ["info", "warning", "urgent"].includes(String(body.level || "info").toLowerCase())
+      ? String(body.level || "info").toLowerCase()
+      : "info";
+    const targetType = String(body.target_type || "GLOBAL").trim().toUpperCase() === "PERSONAL" ? "PERSONAL" : "GLOBAL";
+    const targetTenantId = targetType === "PERSONAL" ? String(body.target_tenant_id || "").trim() : null;
+
     if (!title || !message) {
       return sendJson(res, 400, { success: false, error: "Judul dan isi pengumuman wajib diisi." });
     }
-    await db.prepare("UPDATE announcements SET is_active = 0").run();
+    if (targetType === "PERSONAL") {
+      if (!targetTenantId) {
+        return sendJson(res, 400, { success: false, error: "Pilih akun / Puskesmas tujuan untuk pengumuman personal." });
+      }
+      const targetTenant = await db.prepare("SELECT id FROM tenants WHERE id = ?").get(targetTenantId);
+      if (!targetTenant) {
+        return sendJson(res, 404, { success: false, error: "Akun tujuan tidak ditemukan." });
+      }
+    } else if (body.replace_global !== false) {
+      await db.prepare("UPDATE announcements SET is_active = 0 WHERE target_type = 'GLOBAL'").run();
+    }
+
     const id = crypto.randomUUID();
     await db.prepare(`
-      INSERT INTO announcements (id, title, message, level, is_active, created_at)
-      VALUES (?, ?, ?, ?, 1, ?)
-    `).run(id, title, message, level, new Date().toISOString());
+      INSERT INTO announcements (id, title, message, level, is_active, target_type, target_tenant_id, created_at)
+      VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+    `).run(id, title, message, level, targetType, targetTenantId, new Date().toISOString());
     return sendJson(res, 201, { success: true, id });
+  }
+
+  if (method === "POST" && /^\/api\/saas\/admin\/announcements\/[^/]+\/toggle$/.test(pathname)) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = decodeURIComponent(pathname.split("/")[5]);
+    const row = await db.prepare("SELECT id, is_active FROM announcements WHERE id = ?").get(id);
+    if (!row) return sendJson(res, 404, { success: false, error: "Pengumuman tidak ditemukan." });
+    const nextActive = row.is_active ? 0 : 1;
+    await db.prepare("UPDATE announcements SET is_active = ? WHERE id = ?").run(nextActive, id);
+    return sendJson(res, 200, { success: true, is_active: nextActive });
+  }
+
+  if (method === "DELETE" && pathname.startsWith("/api/saas/admin/announcements/")) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = decodeURIComponent(pathname.split("/")[5]);
+    await db.prepare("DELETE FROM announcements WHERE id = ?").run(id);
+    return sendJson(res, 200, { success: true });
   }
 
   return sendJson(res, 404, { success: false, error: `Endpoint ${method} ${pathname} tidak ditemukan.` });

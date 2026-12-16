@@ -35,6 +35,10 @@ function readJsonBody(req) {
     req.on("end", () => {
       const raw = Buffer.concat(chunks).toString("utf8").trim();
       if (!raw) return resolve({});
+      const ct = String(req.headers["content-type"] || "").toLowerCase();
+      if (ct.includes("application/x-www-form-urlencoded")) {
+        return resolve(Object.fromEntries(new URLSearchParams(raw)));
+      }
       try {
         resolve(JSON.parse(raw));
       } catch {

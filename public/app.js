@@ -12,6 +12,66 @@ function getDeviceId() {
   return id;
 }
 
+async function detectWebClientLabel() {
+  const ua = navigator.userAgent || "";
+  let browser = "Browser";
+  if (/Edg\//.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/.test(ua)) browser = "Opera";
+  else if (/Chrome\//.test(ua)) browser = "Chrome";
+  else if (/Firefox\//.test(ua)) browser = "Firefox";
+  else if (/Safari\//.test(ua)) browser = "Safari";
+
+  try {
+    if (navigator.userAgentData?.getHighEntropyValues) {
+      const hints = await navigator.userAgentData.getHighEntropyValues(["model", "platform", "platformVersion"]);
+      const model = String(hints?.model || "").trim();
+      const plat = String(hints?.platform || navigator.userAgentData.platform || "").trim();
+      if (plat === "Android") return `${model || "Android"} · ${browser} Web`;
+      if (plat === "Windows") {
+        const major = parseInt(String(hints?.platformVersion || "0").split(".")[0], 10) || 0;
+        return `${major >= 13 ? "Windows 11 PC" : "Windows PC"} · ${browser} Web`;
+      }
+      if (plat === "macOS") return `macOS Desktop · ${browser} Web`;
+      if (plat) return `${plat} · ${browser} Web`;
+    }
+  } catch (_) {}
+
+  if (/Android/i.test(ua)) {
+    const m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+    return `${m ? m[1].trim() : "Android"} · ${browser} Web`;
+  }
+  if (/Windows/i.test(ua)) return `Windows PC · ${browser} Web`;
+  if (/Macintosh|Mac OS X/i.test(ua)) return `macOS Desktop · ${browser} Web`;
+  if (/Linux/i.test(ua)) return `Linux Desktop · ${browser} Web`;
+  return `Web Browser (${browser})`;
+}
+
+async function getWebHwid() {
+  try {
+    const parts = [
+      navigator.platform || "",
+      String(navigator.hardwareConcurrency || ""),
+      String(navigator.deviceMemory || ""),
+      `${screen?.width || 0}x${screen?.height || 0}x${screen?.colorDepth || 0}`,
+      Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+    ];
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (gl) {
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) parts.push(String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || ""));
+      }
+    } catch (_) {}
+    const enc = new TextEncoder().encode(parts.join("|"));
+    const dig = await crypto.subtle.digest("SHA-256", enc);
+    const hex = Array.from(new Uint8Array(dig), b => b.toString(16).padStart(2, "0")).join("").slice(0, 20).toUpperCase();
+    return `WEB-${hex}`;
+  } catch (_) {
+    return getDeviceId();
+  }
+}
+
 const CHECK_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 const modalLogin = document.getElementById("modal-login");
@@ -374,14 +434,8 @@ async function loadPlansIntoModal() {
           });
           const orderData = await res.json();
           if (res.ok && orderData.success) {
-            if (orderData.qris && window.showQrisPaymentModal) {
-              await window.showQrisPaymentModal({
-                order: orderData.order,
-                qris: orderData.qris,
-                token,
-                onPaid: () => { location.href = "/dashboard"; }
-              });
-              btn.disabled = false;
+            if (orderData.payment?.url && window.startIpaymuPayment) {
+              await window.startIpaymuPayment({ order: orderData.order, payment: orderData.payment });
             } else {
               msgEl.className = "alert";
               msgEl.innerHTML = `Invoice <code>${orderData.order.id}</code> (Rp ${Number(orderData.order.amount).toLocaleString("id-ID")}) berhasil dibuat. Mengarahkan ke Control Panel...`;
@@ -441,6 +495,7 @@ document.getElementById("login-form").addEventListener("submit", async e => {
     return;
   }
   try {
+    const [clientLabel, webHwid] = await Promise.all([detectWebClientLabel(), getWebHwid()]);
     const res = await fetch("/api/saas/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -450,7 +505,10 @@ document.getElementById("login-form").addEventListener("submit", async e => {
         remember_me: rememberMe,
         turnstile_token: turnstileToken,
         device_id: getDeviceId(),
-        device_name: "Web Control Panel"
+        device_name: "Web Control Panel",
+        client_label: clientLabel,
+        hwid: webHwid,
+        client_type: "WEB"
       })
     });
     const data = await res.json();
@@ -578,6 +636,7 @@ document.getElementById("register-form").addEventListener("submit", async e => {
   }
 
   try {
+    const [clientLabel, webHwid] = await Promise.all([detectWebClientLabel(), getWebHwid()]);
     const res = await fetch("/api/saas/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -593,7 +652,10 @@ document.getElementById("register-form").addEventListener("submit", async e => {
         full_name: pkmName,
         turnstile_token: turnstileToken,
         device_id: getDeviceId(),
-        device_name: "Web Control Panel"
+        device_name: "Web Control Panel",
+        client_label: clientLabel,
+        hwid: webHwid,
+        client_type: "WEB"
       })
     });
     const data = await res.json();

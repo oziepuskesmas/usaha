@@ -143,6 +143,10 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   rawSqlite.exec(initSql);
   const mig003 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0003_devices_ip_location_and_max1.sql"), "utf8");
   rawSqlite.exec(mig003);
+  const mig004 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0004_orders_payment_url.sql"), "utf8");
+  rawSqlite.exec(mig004);
+  const mig005 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0005_device_history_bans_and_announcements.sql"), "utf8");
+  rawSqlite.exec(mig005);
   rawSqlite.prepare(
     "INSERT INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES (?, ?, ?, ?, ?, ?)"
   ).run("1000065000", "PUSKESMAS BANJARAN KOTA", "Jl. Pajagalan No. 18", "BANJARAN", "BANDUNG", "JAWA BARAT");
@@ -229,12 +233,18 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   assert.equal(body.success, true);
 });
 
-test("iPaymu QRIS order and webhook activate PRO plan automatically", async () => {
-  const { call, db } = createTestHarness();
+function createIpaymuHarness() {
+  const db = createDatabase(":memory:");
+  const transactions = new Map();
   const stubGateway = {
     isConfigured: true,
-    async createQrisPayment({ orderId, amount }) {
-      return { trxId: "TRX-999", qrString: `000201010212${orderId}`, expired: "2026-12-05", total: amount };
+    async createRedirectPayment({ orderId }) {
+      return { sessionId: `SID-${orderId}`, url: `https://sandbox.ipaymu.com/payment/SID-${orderId}` };
+    },
+    async checkTransaction(trxId) {
+      const trx = transactions.get(String(trxId));
+      if (!trx) throw new Error("Transaksi tidak ditemukan");
+      return { transactionId: String(trxId), ...trx };
     }
   };
   const router = createRouter({
@@ -244,19 +254,17 @@ test("iPaymu QRIS order and webhook activate PRO plan automatically", async () =
     paymentGateway: stubGateway
   });
 
-  let statusCode = 0;
-  let body = null;
-  const res = {
-    writeHead(c) { statusCode = c; },
-    end(raw) { body = JSON.parse(raw); }
-  };
+  async function call(method, path, body = {}, headers = {}) {
+    let statusCode = 0;
+    let payload = null;
+    const res = { writeHead(c) { statusCode = c; }, end(raw) { payload = raw ? JSON.parse(raw) : null; } };
+    await router({ method, headers, socket: {} }, res, new URL(`http://localhost${path}`), body);
+    return { status: statusCode, body: payload };
+  }
 
-  await router(
-    { method: "POST", headers: {}, socket: {} },
-    res,
-    new URL("http://localhost/api/saas/auth/register"),
-    {
-      email: "qris@mail.com",
+  async function registerAndOrder(email, packageCode = "7_HARI") {
+    const reg = await call("POST", "/api/saas/auth/register", {
+      email,
       password: "Password!1",
       repassword: "Password!1",
       province: "JAWA BARAT",
@@ -265,35 +273,198 @@ test("iPaymu QRIS order and webhook activate PRO plan automatically", async () =
       puskesmas_name: "PUSKESMAS BANJARAN KOTA",
       faskes_code: "1000065000",
       turnstile_token: "VALID_TOKEN"
+    });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.body.entitlement.canOperate, false, "akun baru harus terkunci sebelum bayar");
+    const auth = { authorization: `Bearer ${reg.body.token}`, host: "enco.web.id" };
+    const order = await call("POST", "/api/saas/orders", { package_code: packageCode }, auth);
+    assert.equal(order.status, 201);
+    return { auth, tenantId: reg.body.tenant.id, order: order.body.order, payment: order.body.payment };
+  }
+
+  return { db, call, transactions, registerAndOrder };
+}
+
+test("iPaymu order returns redirect payment URL and stays locked until paid", async () => {
+  const { registerAndOrder, call } = createIpaymuHarness();
+  const { auth, order, payment } = await registerAndOrder("redirect@mail.com");
+  assert.match(payment.url, /ipaymu\.com\/payment\//);
+  assert.equal(order.status, "PENDING");
+  assert.equal(order.payment_url, payment.url);
+
+  const ent = await call("GET", "/api/saas/entitlement", {}, auth);
+  assert.equal(ent.body.entitlement.canOperate, false);
+});
+
+test("forged iPaymu webhook does not activate account", async () => {
+  const { registerAndOrder, call, db, transactions, } = createIpaymuHarness();
+  const { tenantId, order } = await registerAndOrder("forged@mail.com");
+  const before = db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId).expires_at;
+
+  // Transaksi tidak ada di iPaymu
+  await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "FAKE-1", status: "berhasil", status_code: "1" });
+  // Transaksi asli tapi masih pending
+  transactions.set("TRX-PENDING", { state: "PENDING", referenceId: order.id, amount: order.amount });
+  await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "TRX-PENDING", status: "berhasil", status_code: "1" });
+  // Transaksi berhasil milik invoice lain
+  transactions.set("TRX-OTHER", { state: "PAID", referenceId: "INV-LAIN", amount: order.amount });
+  await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "TRX-OTHER", status: "berhasil" });
+  // Transaksi berhasil tapi nominal kurang
+  transactions.set("TRX-CHEAP", { state: "PAID", referenceId: order.id, amount: 1000 });
+  await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "TRX-CHEAP", status: "berhasil" });
+
+  const row = db.prepare("SELECT status FROM orders WHERE id = ?").get(order.id);
+  assert.equal(row.status, "PENDING");
+  const after = db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId).expires_at;
+  assert.equal(after, before);
+});
+
+test("verified iPaymu payment extends active period exactly once", async () => {
+  const { registerAndOrder, call, db, transactions } = createIpaymuHarness();
+  const { auth, tenantId, order } = await registerAndOrder("paid@mail.com", "7_HARI");
+  transactions.set("TRX-OK", { state: "PAID", referenceId: order.id, amount: order.amount });
+
+  const hook = await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "TRX-OK", status: "berhasil" });
+  assert.equal(hook.body.verified, true);
+  const firstExpiry = db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId).expires_at;
+  const days = (new Date(firstExpiry) - Date.now()) / 86400000;
+  assert.ok(days > 6.9 && days <= 7.01, `masa aktif harus +7 hari, dapat ${days}`);
+
+  // Notifikasi ganda + cek status manual tidak menambah dua kali
+  await call("POST", "/api/saas/webhooks/ipaymu", { reference_id: order.id, trx_id: "TRX-OK", status: "berhasil" });
+  const verify = await call("POST", `/api/saas/orders/${order.id}/verify`, { trx_id: "TRX-OK" }, auth);
+  assert.equal(verify.body.verified, true);
+  assert.equal(db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(tenantId).expires_at, firstExpiry);
+
+  const ent = await call("GET", "/api/saas/entitlement", {}, auth);
+  assert.equal(ent.body.entitlement.canOperate, true);
+});
+
+test("verify endpoint (return from iPaymu) settles payment and marks expired invoices", async () => {
+  const { registerAndOrder, call, transactions } = createIpaymuHarness();
+  const first = await registerAndOrder("verify@mail.com", "1_HARI");
+  transactions.set("TRX-RET", { state: "PAID", referenceId: first.order.id, amount: first.order.amount });
+  const ok = await call("POST", `/api/saas/orders/${first.order.id}/verify`, { trx_id: "TRX-RET" }, first.auth);
+  assert.equal(ok.body.verified, true);
+  assert.equal(ok.body.order.status, "PAID");
+
+  const second = await call("POST", "/api/saas/orders", { package_code: "30_HARI" }, first.auth);
+  const secondId = second.body.order.id;
+  transactions.set("TRX-EXP", { state: "EXPIRED", referenceId: secondId, amount: 135000 });
+  const exp = await call("POST", `/api/saas/orders/${secondId}/verify`, { trx_id: "TRX-EXP" }, first.auth);
+  assert.equal(exp.body.verified, false);
+  assert.equal(exp.body.order.status, "EXPIRED");
+});
+
+test("iPaymu transaction status normalization", () => {
+  const { normalizeTransactionStatus } = require("../src/ipaymu");
+  assert.equal(normalizeTransactionStatus({ Status: 1, StatusDesc: "Berhasil", ReferenceId: "INV-1", Amount: 5000 }).state, "PAID");
+  assert.equal(normalizeTransactionStatus({ Status: 6 }).state, "PAID");
+  assert.equal(normalizeTransactionStatus({ Status: 0, StatusDesc: "Pending" }).state, "PENDING");
+  assert.equal(normalizeTransactionStatus({ Status: -2 }).state, "EXPIRED");
+  assert.equal(normalizeTransactionStatus({ Status: 2 }).state, "FAILED");
+  assert.equal(normalizeTransactionStatus({ Status: 1, ReferenceId: "INV-9" }).referenceId, "INV-9");
+});
+
+test("createRedirectPayment omits empty optional fields to avoid iPaymu signature mismatch", async () => {
+  const { createIpaymuGateway } = require("../src/ipaymu");
+  let sentBody = null;
+  const gw = createIpaymuGateway({
+    va: "1179000000",
+    apiKey: "TEST-KEY",
+    isSandbox: true,
+    fetchImpl: async (_url, init) => {
+      sentBody = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ Status: 200, Data: { SessionID: "S1", Url: "https://sandbox.ipaymu.com/payment/S1" } }) };
     }
-  );
-  assert.equal(statusCode, 201);
-  const token = body.token;
+  });
+  const res = await gw.createRedirectPayment({
+    orderId: "INV-1",
+    amount: 5000,
+    productName: "ENCO Pro 1 Hari",
+    buyerName: "Puskesmas A",
+    buyerEmail: "a@mail.com",
+    buyerPhone: "",
+    notifyUrl: "https://example.com/notify",
+    returnUrl: "https://example.com/return",
+    cancelUrl: "https://example.com/cancel"
+  });
+  assert.equal(res.url, "https://sandbox.ipaymu.com/payment/S1");
+  assert.equal("buyerPhone" in sentBody, false);
+  assert.equal(sentBody.buyerEmail, "a@mail.com");
+});
 
-  await router(
-    { method: "POST", headers: { authorization: `Bearer ${token}`, host: "enco.web.id" }, socket: {} },
-    res,
-    new URL("http://localhost/api/saas/orders"),
-    { package_code: "7_HARI" }
-  );
-  assert.equal(statusCode, 201);
-  assert.equal(body.qris.trxId, "TRX-999");
-  const orderId = body.order.id;
+test("device detection, login history, ban/unban (account, IP, HWID), and global/personal announcements", async () => {
+  const { registerAndOrder, call, transactions } = createIpaymuHarness();
+  const clientA = await registerAndOrder("clienta@mail.com", "7_HARI");
+  const clientB = await registerAndOrder("clientb@mail.com", "7_HARI");
+  transactions.set("TRX-A", { state: "PAID", referenceId: clientA.order.id, amount: clientA.order.amount });
+  transactions.set("TRX-B", { state: "PAID", referenceId: clientB.order.id, amount: clientB.order.amount });
+  await call("POST", `/api/saas/orders/${clientA.order.id}/verify`, { trx_id: "TRX-A" }, clientA.auth);
+  await call("POST", `/api/saas/orders/${clientB.order.id}/verify`, { trx_id: "TRX-B" }, clientB.auth);
 
-  await router(
-    { method: "POST", headers: {}, socket: {} },
-    res,
-    new URL("http://localhost/api/saas/webhooks/ipaymu"),
-    { reference_id: orderId, trx_id: "TRX-999", status: "berhasil", status_code: "1" }
+  // Login APK dari Samsung SM-S918B dengan HWID & IP khusus
+  const apkLogin = await call(
+    "POST",
+    "/api/saas/auth/login",
+    {
+      email: "clienta@mail.com",
+      password: "Password!1",
+      device_id: "apk-dev-1",
+      device_name: "Samsung SM-S918B (Android 14)",
+      hwid: "AND-11223344556677889900",
+      client_type: "APK"
+    },
+    { "x-client-ipv4": "36.80.10.22" }
   );
-  assert.equal(statusCode, 200);
+  assert.equal(apkLogin.status, 200);
+  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "36.80.10.22", "x-device-hwid": "AND-11223344556677889900" };
 
-  await router(
-    { method: "GET", headers: { authorization: `Bearer ${token}` }, socket: {} },
-    res,
-    new URL(`http://localhost/api/saas/orders/${orderId}`),
-    {}
-  );
-  assert.equal(statusCode, 200);
-  assert.equal(body.order.status, "PAID");
+  // Superadmin login & cek detail riwayat login
+  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "admin123" });
+  const adminAuth = { authorization: `Bearer ${adminLogin.body.token}` };
+  const detailRes = await call("GET", `/api/saas/admin/tenants/${clientA.tenantId}/detail`, {}, adminAuth);
+  assert.equal(detailRes.status, 200);
+  assert.equal(detailRes.body.devices[0].device_name, "Samsung SM-S918B (Android 14)");
+  assert.equal(detailRes.body.devices[0].hwid, "AND-11223344556677889900");
+  assert.ok(detailRes.body.login_history.some(h => h.ip_address === "36.80.10.22" && h.client_type === "APK"));
+
+  // Ban HWID -> blokir login & entitlement, lalu Unban HWID -> pulih
+  const banHw = await call("POST", "/api/saas/admin/bans", {
+    ban_type: "HWID", ban_value: "AND-11223344556677889900", tenant_id: clientA.tenantId, reason: "Uji Ban HWID"
+  }, adminAuth);
+  assert.equal(banHw.status, 200);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 403);
+  assert.equal((await call("POST", "/api/saas/auth/login", {
+    email: "clienta@mail.com", password: "Password!1", device_id: "apk-dev-1", hwid: "AND-11223344556677889900"
+  }, { "x-client-ipv4": "36.80.10.22" })).status, 403);
+  await call("POST", "/api/saas/admin/bans/unban", { ban_type: "HWID", ban_value: "AND-11223344556677889900" }, adminAuth);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 200);
+
+  // Ban IP -> blokir, Unban IP -> pulih
+  await call("POST", "/api/saas/admin/bans", { ban_type: "IP", ban_value: "36.80.10.22", tenant_id: clientA.tenantId }, adminAuth);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 403);
+  await call("POST", "/api/saas/admin/bans/unban", { ban_type: "IP", ban_value: "36.80.10.22" }, adminAuth);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 200);
+
+  // Ban ACCOUNT -> blokir, Unban ACCOUNT -> pulih
+  await call("POST", "/api/saas/admin/bans", { ban_type: "ACCOUNT", ban_value: clientA.tenantId }, adminAuth);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 403);
+  await call("POST", "/api/saas/admin/bans/unban", { ban_type: "ACCOUNT", ban_value: clientA.tenantId }, adminAuth);
+  assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 200);
+
+  // Pengumuman Global + Personal hanya untuk Client A
+  await call("POST", "/api/saas/admin/announcements", {
+    target_type: "GLOBAL", level: "info", title: "Info Global", message: "Untuk semua"
+  }, adminAuth);
+  await call("POST", "/api/saas/admin/announcements", {
+    target_type: "PERSONAL", target_tenant_id: clientA.tenantId, level: "warning", title: "Info Khusus A", message: "Hanya untuk A"
+  }, adminAuth);
+
+  const entA = await call("GET", "/api/saas/entitlement", {}, apkAuth);
+  const entB = await call("GET", "/api/saas/entitlement", {}, clientB.auth);
+  assert.ok(entA.body.announcements.some(a => a.title === "Info Khusus A" && a.target_type === "PERSONAL"));
+  assert.ok(entA.body.announcements.some(a => a.title === "Info Global" && a.target_type === "GLOBAL"));
+  assert.equal(entB.body.announcements.some(a => a.title === "Info Khusus A"), false);
+  assert.ok(entB.body.announcements.some(a => a.title === "Info Global"));
 });
