@@ -76,6 +76,7 @@ const CHECK_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 
 const modalLogin = document.getElementById("modal-login");
 const modalRegister = document.getElementById("modal-register");
+const modalDownload = document.getElementById("modal-download");
 const regModalBox = document.getElementById("register-modal-box");
 const regStepForm = document.getElementById("reg-step-form");
 const regStepPlans = document.getElementById("reg-step-plans");
@@ -372,6 +373,40 @@ function openRegisterFlow() {
   openModal(modalRegister);
 }
 
+let downloadMetaLoaded = false;
+async function loadDownloadMeta() {
+  if (downloadMetaLoaded) return;
+  downloadMetaLoaded = true;
+  try {
+    const [apkRes, deskRes] = await Promise.allSettled([
+      fetch("https://apk.enco.web.id/apk/latest.json", { cache: "no-store" }),
+      fetch("https://apk.enco.web.id/desktop/latest.json", { cache: "no-store" })
+    ]);
+    if (apkRes.status === "fulfilled" && apkRes.value.ok) {
+      const apk = await apkRes.value.json();
+      const verEl = document.getElementById("dl-apk-ver");
+      const linkEl = document.getElementById("dl-apk-link");
+      if (verEl && apk?.versionName) verEl.textContent = `v${apk.versionName}`;
+      if (linkEl && apk?.apkUrl) linkEl.href = apk.apkUrl;
+    }
+    if (deskRes.status === "fulfilled" && deskRes.value.ok) {
+      const desk = await deskRes.value.json();
+      const verEl = document.getElementById("dl-desktop-ver");
+      const linkEl = document.getElementById("dl-desktop-link");
+      if (verEl && desk?.version) verEl.textContent = `v${desk.version}`;
+      if (linkEl && desk?.exeUrl) linkEl.href = desk.exeUrl;
+    }
+  } catch (_) {}
+}
+
+document.getElementById("hero-btn-download")?.addEventListener("click", () => {
+  if (!modalDownload) return;
+  openModal(modalDownload);
+  loadDownloadMeta();
+});
+modalDownload?.addEventListener("click", e => {
+  if (e.target === modalDownload) closeModal(modalDownload);
+});
 document.getElementById("btn-open-login")?.addEventListener("click", () => openModal(modalLogin));
 document.getElementById("hero-btn-login")?.addEventListener("click", () => openModal(modalLogin));
 document.getElementById("btn-open-register")?.addEventListener("click", openRegisterFlow);

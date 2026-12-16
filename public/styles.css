@@ -712,6 +712,92 @@ tbody tr:hover td { background: rgba(53, 110, 255, 0.06); }
 }
 .modal-box--landscape { max-width: 820px; }
 .modal-box--wide { max-width: 960px; }
+.modal-box--download { max-width: 680px; }
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.dl-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.dl-card--apk:hover { border-color: rgba(5, 223, 114, 0.45); }
+.dl-card--desktop:hover { border-color: rgba(53, 110, 255, 0.55); }
+.dl-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dl-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.dl-icon--apk {
+  background: rgba(5, 223, 114, 0.14);
+  color: var(--green);
+  border: 1px solid rgba(5, 223, 114, 0.3);
+}
+.dl-icon--desktop {
+  background: rgba(53, 110, 255, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(53, 110, 255, 0.35);
+}
+.dl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  color: var(--text);
+}
+.dl-ver {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.dl-ver--apk {
+  background: rgba(5, 223, 114, 0.14);
+  color: var(--green);
+}
+.dl-ver--desktop {
+  background: rgba(53, 110, 255, 0.16);
+  color: #93c5fd;
+}
+.dl-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.dl-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-soft);
+  line-height: 1.5;
+  flex: 1;
+}
+@media (max-width: 640px) {
+  .dl-grid { grid-template-columns: 1fr; }
+}
 
 .reg-landscape-grid {
   display: grid;
