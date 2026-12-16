@@ -82,9 +82,7 @@ function computeEntitlement(tenant, usedToday = 0, userRole = "CLIENT") {
   const isExpired = Boolean(expiresAt && new Date(expiresAt) <= now);
   const canOperate = !isSuspended && !isExpired;
   const isSuperadmin = String(userRole || "").toUpperCase() === "SUPERADMIN";
-  const maxDevices = isSuperadmin
-    ? (Number(tenant?.max_devices) > 0 ? Number(tenant.max_devices) : 5)
-    : 1;
+  const maxDevices = isSuperadmin ? null : 1;
 
   return {
     plan: "PRO",

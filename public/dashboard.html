@@ -168,7 +168,14 @@
                 <button type="button" class="filter-pill" data-status="DONE">Selesai</button>
                 <button type="button" class="filter-pill" data-status="OTHER">Belum Selesai</button>
               </div>
-              <input id="entry-search" class="input" style="width: 220px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+              <select id="entry-kategori" class="select" style="width: 130px;">
+                <option value="ALL">Semua Kategori</option>
+                <option value="UMUM">UMUM</option>
+                <option value="SEKOLAH">SEKOLAH</option>
+              </select>
+              <input id="entry-start-date" type="date" class="input" style="width: 142px;" title="Dari tanggal" />
+              <input id="entry-end-date" type="date" class="input" style="width: 142px;" title="Sampai tanggal" />
+              <input id="entry-search" class="input" style="width: 200px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
               <button id="btn-export-csv" class="btn btn-secondary btn-sm" type="button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Export CSV</span>

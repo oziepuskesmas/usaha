@@ -158,13 +158,17 @@ async function loadOverview() {
   const quotaEl = document.getElementById("st-quota");
   const quotaBarEl = document.getElementById("st-quota-bar");
 
+  const maxDevLabel = entitlement.maxDevices === null ? "∞" : entitlement.maxDevices;
+
   if (!entitlement.expiresAt) {
     quotaEl.textContent = "Selamanya (∞)";
     quotaBarEl.style.width = "100%";
     quotaBarEl.style.background = "";
     heroEl?.classList.remove("is-warn", "is-expired");
     if (lhTitle) lhTitle.textContent = "Lisensi ENCO Pro Aktif Permanen";
-    if (lhSub) lhSub.textContent = `Akses penuh seluruh modul dan hingga ${entitlement.maxDevices} perangkat aktif bersamaan.`;
+    if (lhSub) lhSub.textContent = entitlement.maxDevices === null
+      ? "Akses penuh seluruh modul · Perangkat tidak terbatas (Superadmin)."
+      : `Akses penuh seluruh modul dan hingga ${maxDevLabel} perangkat aktif bersamaan.`;
     if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = "badge badge-pro"; }
     if (lhCta) { lhCta.textContent = "Kelola Paket"; lhCta.className = "btn btn-secondary btn-sm"; }
   } else {
@@ -189,13 +193,13 @@ async function loadOverview() {
       heroEl?.classList.toggle("is-warn", warn);
       heroEl?.classList.remove("is-expired");
       if (lhTitle) lhTitle.textContent = warn ? `Masa Aktif Tersisa ${daysLeft} Hari` : "Lisensi ENCO Pro Aktif";
-      if (lhSub) lhSub.textContent = `Berlaku hingga ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")} · Maks. ${entitlement.maxDevices} perangkat`;
+      if (lhSub) lhSub.textContent = `Berlaku hingga ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")} · Maks. ${maxDevLabel} perangkat`;
       if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = warn ? "badge badge-warn" : "badge-pro"; }
       if (lhCta) { lhCta.textContent = warn ? "Perpanjang Sekarang" : "Lihat Paket"; lhCta.className = `btn ${warn ? "btn-warning" : "btn-primary"} btn-sm`; }
     }
   }
 
-  document.getElementById("st-devices").textContent = `${devices.length} / ${entitlement.maxDevices}`;
+  document.getElementById("st-devices").textContent = `${devices.length} / ${maxDevLabel}`;
   document.getElementById("st-parallel").textContent = `Maks. paralel: ${entitlement.maxParallel} proses`;
   const devNavCount = document.getElementById("nav-devices-count");
   if (devNavCount) devNavCount.textContent = devices.length;
@@ -291,7 +295,16 @@ function renderEntriesTable() {
 }
 
 async function loadEntries(q = "") {
-  const { ok, data } = await apiFetch(`/api/saas/entries?limit=100&q=${encodeURIComponent(q)}`);
+  const kat = document.getElementById("entry-kategori")?.value || "ALL";
+  const startD = document.getElementById("entry-start-date")?.value || "";
+  const endD = document.getElementById("entry-end-date")?.value || "";
+  const qs = new URLSearchParams({ limit: "300" });
+  if (q) qs.set("q", q);
+  if (kat !== "ALL") qs.set("kategori", kat);
+  if (startD) qs.set("start_date", startD);
+  if (endD) qs.set("end_date", endD);
+
+  const { ok, data } = await apiFetch(`/api/saas/entries?${qs.toString()}`);
   if (!ok || !data.success) return;
   currentEntries = data.data || [];
   document.getElementById("st-total-entries").textContent = data.stats?.total ?? 0;
@@ -426,6 +439,11 @@ async function handlePaymentReturn() {
 
 document.getElementById("entry-search")?.addEventListener("input", e => {
   loadEntries(e.target.value);
+});
+["entry-kategori", "entry-start-date", "entry-end-date"].forEach(id => {
+  document.getElementById(id)?.addEventListener("change", () => {
+    loadEntries(document.getElementById("entry-search")?.value || "");
+  });
 });
 
 document.getElementById("btn-export-csv")?.addEventListener("click", () => {

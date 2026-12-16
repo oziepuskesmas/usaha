@@ -110,6 +110,7 @@ const SCHEMA_SQL = `
     tanggal_daftar TEXT DEFAULT '',
     tanggal_pelayanan TEXT DEFAULT '',
     raw_details TEXT DEFAULT '',
+    dedup_key TEXT DEFAULT '',
     created_at TEXT NOT NULL,
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
   );
@@ -239,6 +240,8 @@ function createDatabase(dbPath) {
   ensureColumn(instance, "tenants", "last_active_at", "TEXT DEFAULT NULL");
   ensureColumn(instance, "tenants", "last_kicked_by", "TEXT DEFAULT ''");
   ensureColumn(instance, "tenants", "last_kicked_at", "TEXT DEFAULT NULL");
+  ensureColumn(instance, "entry_logs", "dedup_key", "TEXT DEFAULT ''");
+  instance.exec("CREATE INDEX IF NOT EXISTS idx_entry_logs_tenant_dedup ON entry_logs(tenant_id, dedup_key);");
   instance.exec("UPDATE tenants SET plan = 'PRO', max_devices = 5 WHERE plan IN ('FREE', 'PLUS');");
   seedIfEmpty(instance);
   return instance;

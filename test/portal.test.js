@@ -149,6 +149,8 @@ test("D1 adapter and D1 migration SQL run full registration flow", async () => {
   rawSqlite.exec(mig005);
   const mig006 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0006_online_status_kick_metadata.sql"), "utf8");
   rawSqlite.exec(mig006);
+  const mig007 = fs.readFileSync(path.join(__dirname, "..", "migrations", "0007_entry_dedup_key.sql"), "utf8");
+  rawSqlite.exec(mig007);
   rawSqlite.prepare(
     "INSERT INTO puskesmas (kode_instansi, unit_kerja, alamat, kecamatan_norm, kabupaten_norm, provinsi_norm) VALUES (?, ?, ?, ?, ?, ?)"
   ).run("1000065000", "PUSKESMAS BANJARAN KOTA", "Jl. Pajagalan No. 18", "BANJARAN", "BANDUNG", "JAWA BARAT");
@@ -558,4 +560,74 @@ test("live online status, force kick with actor notification, and ban reason for
   assert.equal(afterExp.status, 200);
   assert.equal(afterExp.body.entitlement.isExpired, true);
   assert.equal(afterExp.body.entitlement.canOperate, false);
+});
+
+test("superadmin has unlimited devices and entries sync deduplicates with tenant isolation", async () => {
+  const { registerAndOrder, call, transactions } = createIpaymuHarness();
+  const clientA = await registerAndOrder("pkm-a@mail.com", "7_HARI");
+  const clientB = await registerAndOrder("pkm-b@mail.com", "7_HARI");
+  transactions.set("TRX-ENT-A", { state: "PAID", referenceId: clientA.order.id, amount: clientA.order.amount });
+  transactions.set("TRX-ENT-B", { state: "PAID", referenceId: clientB.order.id, amount: clientB.order.amount });
+  await call("POST", `/api/saas/orders/${clientA.order.id}/verify`, { trx_id: "TRX-ENT-A" }, clientA.auth);
+  await call("POST", `/api/saas/orders/${clientB.order.id}/verify`, { trx_id: "TRX-ENT-B" }, clientB.auth);
+
+  // Superadmin bisa login di 7 perangkat berbeda tanpa DEVICE_LIMIT_REACHED
+  let adminAuth = null;
+  for (let i = 1; i <= 7; i++) {
+    const res = await call("POST", "/api/saas/auth/login", {
+      email: "admin@enco.id",
+      password: "admin123",
+      device_id: `ext-super-${i}`,
+      device_name: `Desktop #${i}`,
+      client_type: "EXTENSION"
+    });
+    assert.equal(res.status, 200, `Superadmin login #${i} harus diizinkan`);
+    assert.equal(res.body.entitlement.maxDevices, null);
+    adminAuth = { authorization: `Bearer ${res.body.token}` };
+  }
+
+  // Client A sync hasil scan valid 2 pasien, lalu ulangi sync pasien yang sama -> deduplikasi!
+  const sync1 = await call("POST", "/api/saas/sync-patients-batch", {
+    patients: [
+      { nik: "3204000000000001", nama: "Pasien A1", kategori: "UMUM", no_tiket: "TKT-A1", status_pelayanan: "Selesai Pelayanan", tanggal_pelayanan: "2026-12-16" },
+      { nik: "3204000000000002", nama: "Pasien A2", kategori: "SEKOLAH", no_tiket: "TKT-A2", status_pelayanan: "Selesai Pelayanan", tanggal_pelayanan: "2026-12-15" }
+    ]
+  }, clientA.auth);
+  assert.equal(sync1.status, 200);
+  assert.equal(sync1.body.inserted, 2);
+
+  const syncRepeat = await call("POST", "/api/saas/sync-patients-batch", {
+    patients: [
+      { nik: "3204000000000001", nama: "Pasien A1 Updated", kategori: "UMUM", no_tiket: "TKT-A1", status_pelayanan: "Selesai Pelayanan", tanggal_pelayanan: "2026-12-16" }
+    ]
+  }, clientA.auth);
+  assert.equal(syncRepeat.status, 200);
+  assert.equal(syncRepeat.body.inserted, 0);
+  assert.equal(syncRepeat.body.updated, 1);
+
+  await call("POST", "/api/saas/sync-patients-batch", {
+    patients: [
+      { nik: "3204000000000003", nama: "Pasien B1", kategori: "UMUM", no_tiket: "TKT-B1", status_pelayanan: "Selesai Pelayanan", tanggal_pelayanan: "2026-12-16" }
+    ]
+  }, clientB.auth);
+
+  // Client A hanya melihat datanya sendiri, tidak pernah melihat Pasien B1; tidak bisa akses /api/saas/admin/entries
+  const entA = await call("GET", "/api/saas/entries?kategori=UMUM", {}, clientA.auth);
+  assert.equal(entA.status, 200);
+  assert.equal(entA.body.data.length, 1);
+  assert.equal(entA.body.data[0].nama, "Pasien A1 Updated");
+  assert.equal(entA.body.stats.total, 2);
+  assert.equal((await call("GET", "/api/saas/admin/entries", {}, clientA.auth)).status, 403);
+
+  // Superadmin melihat semua Puskesmas dan bisa filter per tenant
+  const admAll = await call("GET", "/api/saas/admin/entries", {}, adminAuth);
+  assert.equal(admAll.status, 200);
+  assert.equal(admAll.body.stats.total, 3);
+  assert.ok(admAll.body.byTenant.some(bt => bt.tenant_id === clientA.tenantId && bt.total_entries === 2));
+  assert.ok(admAll.body.byTenant.some(bt => bt.tenant_id === clientB.tenantId && bt.total_entries === 1));
+
+  const admOnlyB = await call("GET", `/api/saas/admin/entries?tenant_id=${clientB.tenantId}`, {}, adminAuth);
+  assert.equal(admOnlyB.status, 200);
+  assert.equal(admOnlyB.body.data.length, 1);
+  assert.equal(admOnlyB.body.data[0].nama, "Pasien B1");
 });

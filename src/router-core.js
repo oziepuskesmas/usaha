@@ -645,20 +645,22 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           .run(user.id, deviceName, hwid || existingDev.hwid || "", clientType, ip, location, now, existingDev.id);
       } else {
         const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
-        const activeCountRow = isSuper
-          ? await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").get(tenant.id)
-          : await db.prepare("SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").get(user.id);
-        if (activeCountRow.cnt >= entitlement.maxDevices) {
-          const activeDevices = isSuper
-            ? await db.prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE tenant_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(tenant.id)
-            : await db.prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'").all(user.id);
-          return sendJson(res, 403, {
-            success: false,
-            code: "DEVICE_LIMIT_REACHED",
-            error: `Batas perangkat akun (${entitlement.maxDevices} perangkat) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
-            maxDevices: entitlement.maxDevices,
-            activeDevices
-          });
+        if (!isSuper && entitlement.maxDevices !== null) {
+          const activeCountRow = await db
+            .prepare("SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'")
+            .get(user.id);
+          if (activeCountRow.cnt >= entitlement.maxDevices) {
+            const activeDevices = await db
+              .prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'")
+              .all(user.id);
+            return sendJson(res, 403, {
+              success: false,
+              code: "DEVICE_LIMIT_REACHED",
+              error: `Batas perangkat akun (${entitlement.maxDevices} perangkat) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
+              maxDevices: entitlement.maxDevices,
+              activeDevices
+            });
+          }
         }
         await db.prepare(`
           INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active)
@@ -803,11 +805,22 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     `).run(ctx.tenant.id, today, count);
 
     const updatedUsage = await getTodayUsageCount(ctx.tenant.id);
-    const updatedEntitlement = computeEntitlement(ctx.tenant, updatedUsage);
+    const updatedEntitlement = computeEntitlement(ctx.tenant, updatedUsage, ctx.user.role);
     return sendJson(res, 200, { success: true, entitlement: updatedEntitlement });
   }
 
-  // ── 6. Auth: Rekam Hasil Entry Pasien (Single & Batch) ───────────────────
+  function computeEntryDedupKey(item) {
+    const cleanTicket = String(item?.no_tiket || item?.nomor_tiket || item?.ticketNumber || "").trim().toUpperCase();
+    if (cleanTicket) return `T:${cleanTicket}`;
+    const rawNik = String(item?.nik || "").trim();
+    const cleanNik = rawNik.replace(/\D/g, "") || rawNik;
+    if (!cleanNik) return "";
+    const tglPel = String(item?.tanggal_pelayanan || item?.attendDate || "").trim().slice(0, 10);
+    const tglDaf = String(item?.tanggal_daftar || "").trim().slice(0, 10);
+    return `N:${cleanNik}:${tglPel || tglDaf || "ANY"}`;
+  }
+
+  // ── 6. Auth: Rekam Hasil Entry Pasien (Single & Batch, Anti-Duplikat) ────
   if (method === "POST" && (pathname === "/api/saas/sync-patient" || pathname === "/api/saas/sync-patients-batch")) {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
@@ -819,64 +832,163 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const insertStmt = db.prepare(`
       INSERT INTO entry_logs (
         id, tenant_id, user_id, petugas_name, nik, nama, kategori, no_tiket,
-        status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, raw_details, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, raw_details, dedup_key, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const updateStmt = db.prepare(`
+      UPDATE entry_logs
+      SET petugas_name = CASE WHEN ? != '' THEN ? ELSE petugas_name END,
+          nik = CASE WHEN ? != '' THEN ? ELSE nik END,
+          nama = CASE WHEN ? != '' THEN ? ELSE nama END,
+          kategori = CASE WHEN ? != '' THEN ? ELSE kategori END,
+          no_tiket = CASE WHEN ? != '' THEN ? ELSE no_tiket END,
+          status_pendaftaran = CASE WHEN ? != '' THEN ? ELSE status_pendaftaran END,
+          status_pelayanan = CASE WHEN ? != '' THEN ? ELSE status_pelayanan END,
+          tanggal_daftar = CASE WHEN ? != '' THEN ? ELSE tanggal_daftar END,
+          tanggal_pelayanan = CASE WHEN ? != '' THEN ? ELSE tanggal_pelayanan END,
+          raw_details = CASE WHEN ? != '' THEN ? ELSE raw_details END,
+          dedup_key = CASE WHEN ? != '' THEN ? ELSE dedup_key END
+      WHERE id = ?
     `);
 
     const now = new Date().toISOString();
     let inserted = 0;
+    let updated = 0;
     for (const item of list) {
-      if (!item || (!item.nik && !item.nama)) continue;
-      await insertStmt.run(
-        crypto.randomUUID(),
-        ctx.tenant.id,
-        ctx.user.id,
-        String(item.petugas_enco || ctx.user.full_name || ""),
-        String(item.nik || "").trim(),
-        String(item.nama || "").trim(),
-        String(item.kategori || "UMUM").trim(),
-        String(item.no_tiket || "").trim(),
-        String(item.status_pendaftaran || "").trim(),
-        String(item.status_pelayanan || "").trim(),
-        String(item.tanggal_daftar || "").trim(),
-        String(item.tanggal_pelayanan || "").trim(),
-        item.raw_details ? JSON.stringify(item.raw_details) : "",
-        now
-      );
-      inserted++;
+      if (!item || (!item.nik && !item.nama && !item.no_tiket && !item.nomor_tiket)) continue;
+      const petugas = String(item.petugas_enco || item.petugas_name || ctx.user.full_name || "").trim();
+      const nik = String(item.nik || "").trim();
+      const nama = String(item.nama || item.name || "").trim();
+      const kategori = String(item.kategori || item.category || "UMUM").trim().toUpperCase();
+      const noTiket = String(item.no_tiket || item.nomor_tiket || item.ticketNumber || "").trim();
+      const statusPendaftaran = String(item.status_pendaftaran || "Sudah Terdaftar").trim();
+      const statusPelayanan = String(item.status_pelayanan || "").trim();
+      const tglDaftar = String(item.tanggal_daftar || "").trim().slice(0, 10);
+      const tglPelayanan = String(item.tanggal_pelayanan || item.attendDate || "").trim().slice(0, 10);
+      const rawDetails = item.raw_details ? (typeof item.raw_details === "string" ? item.raw_details : JSON.stringify(item.raw_details)) : "";
+      const dedupKey = computeEntryDedupKey(item);
+
+      let existing = null;
+      if (dedupKey) {
+        existing = await db
+          .prepare("SELECT id FROM entry_logs WHERE tenant_id = ? AND dedup_key = ? LIMIT 1")
+          .get(ctx.tenant.id, dedupKey);
+        if (!existing && noTiket) {
+          existing = await db
+            .prepare("SELECT id FROM entry_logs WHERE tenant_id = ? AND UPPER(no_tiket) = ? LIMIT 1")
+            .get(ctx.tenant.id, noTiket.toUpperCase());
+        }
+      }
+
+      if (existing?.id) {
+        await updateStmt.run(
+          petugas, petugas,
+          nik, nik,
+          nama, nama,
+          kategori, kategori,
+          noTiket, noTiket,
+          statusPendaftaran, statusPendaftaran,
+          statusPelayanan, statusPelayanan,
+          tglDaftar, tglDaftar,
+          tglPelayanan, tglPelayanan,
+          rawDetails, rawDetails,
+          dedupKey, dedupKey,
+          existing.id
+        );
+        updated++;
+      } else {
+        await insertStmt.run(
+          crypto.randomUUID(),
+          ctx.tenant.id,
+          ctx.user.id,
+          petugas,
+          nik,
+          nama,
+          kategori,
+          noTiket,
+          statusPendaftaran,
+          statusPelayanan,
+          tglDaftar,
+          tglPelayanan,
+          rawDetails,
+          dedupKey,
+          now
+        );
+        inserted++;
+      }
     }
 
-    return sendJson(res, 200, { success: true, inserted });
+    return sendJson(res, 200, { success: true, inserted, updated, total: inserted + updated });
   }
 
-  // ── 7. Auth: List & Statistik Hasil Entry ────────────────────────────────
+  function buildEntryFilterSql(alias = "entry_logs", { tenantId = "", q = "", kategori = "", status = "", startDate = "", endDate = "" } = {}) {
+    const conds = [];
+    const params = [];
+    const col = name => `${alias}.${name}`;
+    const effDateExpr = `COALESCE(NULLIF(${col("tanggal_pelayanan")}, ''), NULLIF(${col("tanggal_daftar")}, ''), substr(${col("created_at")}, 1, 10))`;
+
+    if (tenantId) {
+      conds.push(`${col("tenant_id")} = ?`);
+      params.push(tenantId);
+    }
+    if (q) {
+      const like = `%${q.toLowerCase()}%`;
+      conds.push(`(LOWER(${col("nama")}) LIKE ? OR ${col("nik")} LIKE ? OR LOWER(${col("no_tiket")}) LIKE ? OR LOWER(${col("petugas_name")}) LIKE ?)`);
+      params.push(like, like, like, like);
+    }
+    if (kategori && kategori !== "ALL") {
+      conds.push(`UPPER(${col("kategori")}) = ?`);
+      params.push(kategori.toUpperCase());
+    }
+    if (status === "SELESAI" || status === "DONE") {
+      conds.push(`${col("status_pelayanan")} LIKE '%Selesai%'`);
+    } else if (status === "BELUM" || status === "OTHER") {
+      conds.push(`(${col("status_pelayanan")} IS NULL OR ${col("status_pelayanan")} NOT LIKE '%Selesai%')`);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      conds.push(`${effDateExpr} >= ?`);
+      params.push(startDate);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      conds.push(`${effDateExpr} <= ?`);
+      params.push(endDate);
+    }
+    return {
+      whereSql: conds.length ? `WHERE ${conds.join(" AND ")}` : "",
+      params
+    };
+  }
+
+  // ── 7. Auth: List & Statistik Hasil Entry (Client hanya lihat data Puskesmas sendiri) ──
   if (method === "GET" && pathname === "/api/saas/entries") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
 
-    const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
-    const limit = Math.min(200, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "50", 10) || 50));
+    const q = String(urlObj.searchParams.get("q") || "").trim();
+    const kategori = String(urlObj.searchParams.get("kategori") || "").trim().toUpperCase();
+    const status = String(urlObj.searchParams.get("status") || "").trim().toUpperCase();
+    const startDate = String(urlObj.searchParams.get("start_date") || "").trim();
+    const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
+    const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "100", 10) || 100));
     const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
 
-    let rows;
-    if (q) {
-      const like = `%${q}%`;
-      rows = await db.prepare(`
-          SELECT id, petugas_name, nik, nama, kategori, no_tiket, status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, created_at
-          FROM entry_logs
-          WHERE tenant_id = ? AND (LOWER(nama) LIKE ? OR nik LIKE ? OR LOWER(no_tiket) LIKE ?)
-          ORDER BY created_at DESC LIMIT ? OFFSET ?
-        `)
-        .all(ctx.tenant.id, like, like, like, limit, offset);
-    } else {
-      rows = await db.prepare(`
-          SELECT id, petugas_name, nik, nama, kategori, no_tiket, status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan, created_at
-          FROM entry_logs
-          WHERE tenant_id = ?
-          ORDER BY created_at DESC LIMIT ? OFFSET ?
-        `)
-        .all(ctx.tenant.id, limit, offset);
-    }
+    const { whereSql, params } = buildEntryFilterSql("el", {
+      tenantId: ctx.tenant.id,
+      q,
+      kategori,
+      status,
+      startDate,
+      endDate
+    });
+
+    const rows = await db.prepare(`
+      SELECT el.id, el.petugas_name, el.nik, el.nama, el.kategori, el.no_tiket,
+             el.status_pendaftaran, el.status_pelayanan, el.tanggal_daftar, el.tanggal_pelayanan, el.created_at
+      FROM entry_logs el
+      ${whereSql}
+      ORDER BY COALESCE(NULLIF(el.tanggal_pelayanan, ''), NULLIF(el.tanggal_daftar, ''), substr(el.created_at, 1, 10)) DESC, el.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(...params, limit, offset);
 
     const totalRow = await db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ?").get(ctx.tenant.id);
     const doneRow = await db.prepare("SELECT COUNT(*) AS cnt FROM entry_logs WHERE tenant_id = ? AND status_pelayanan LIKE '%Selesai%'")
@@ -1088,6 +1200,76 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   }
 
   // ── 12. Superadmin Endpoints ─────────────────────────────────────────────
+  if (method === "GET" && pathname === "/api/saas/admin/entries") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const tenantId = String(urlObj.searchParams.get("tenant_id") || "").trim();
+    const q = String(urlObj.searchParams.get("q") || "").trim();
+    const kategori = String(urlObj.searchParams.get("kategori") || "").trim().toUpperCase();
+    const status = String(urlObj.searchParams.get("status") || "").trim().toUpperCase();
+    const startDate = String(urlObj.searchParams.get("start_date") || "").trim();
+    const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
+    const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "200", 10) || 200));
+    const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
+    const todayIso = getLocalTodayIso();
+
+    const byTenant = await db.prepare(`
+      SELECT t.id AS tenant_id, t.name AS tenant_name, t.faskes_code,
+        COUNT(el.id) AS total_entries,
+        SUM(CASE WHEN el.status_pelayanan LIKE '%Selesai%' THEN 1 ELSE 0 END) AS selesai_entries,
+        SUM(CASE WHEN COALESCE(NULLIF(el.tanggal_pelayanan, ''), NULLIF(el.tanggal_daftar, ''), substr(el.created_at, 1, 10)) = ? THEN 1 ELSE 0 END) AS today_entries,
+        MAX(el.created_at) AS last_entry_at
+      FROM tenants t
+      LEFT JOIN entry_logs el ON el.tenant_id = t.id
+      GROUP BY t.id, t.name, t.faskes_code
+      ORDER BY total_entries DESC, t.name ASC
+    `).all(todayIso);
+
+    const { whereSql, params } = buildEntryFilterSql("el", {
+      tenantId,
+      q,
+      kategori,
+      status,
+      startDate,
+      endDate
+    });
+
+    const rows = await db.prepare(`
+      SELECT el.id, el.tenant_id, t.name AS tenant_name, t.faskes_code,
+             el.petugas_name, el.nik, el.nama, el.kategori, el.no_tiket,
+             el.status_pendaftaran, el.status_pelayanan, el.tanggal_daftar, el.tanggal_pelayanan, el.created_at
+      FROM entry_logs el
+      JOIN tenants t ON t.id = el.tenant_id
+      ${whereSql}
+      ORDER BY COALESCE(NULLIF(el.tanggal_pelayanan, ''), NULLIF(el.tanggal_daftar, ''), substr(el.created_at, 1, 10)) DESC, el.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(...params, limit, offset);
+
+    const agg = await db.prepare(`
+      SELECT COUNT(*) AS total,
+             SUM(CASE WHEN el.status_pelayanan LIKE '%Selesai%' THEN 1 ELSE 0 END) AS selesai,
+             SUM(CASE WHEN COALESCE(NULLIF(el.tanggal_pelayanan, ''), NULLIF(el.tanggal_daftar, ''), substr(el.created_at, 1, 10)) = ? THEN 1 ELSE 0 END) AS today
+      FROM entry_logs el
+      ${whereSql}
+    `).get(todayIso, ...params);
+
+    return sendJson(res, 200, {
+      success: true,
+      byTenant: byTenant.map(r => ({
+        ...r,
+        total_entries: Number(r.total_entries || 0),
+        selesai_entries: Number(r.selesai_entries || 0),
+        today_entries: Number(r.today_entries || 0)
+      })),
+      data: rows,
+      stats: {
+        total: Number(agg?.total || 0),
+        selesai: Number(agg?.selesai || 0),
+        today: Number(agg?.today || 0)
+      }
+    });
+  }
+
   if (method === "GET" && pathname === "/api/saas/admin/overview") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;

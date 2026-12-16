@@ -3,6 +3,7 @@ if (!token) location.href = "/";
 
 const ADMIN_TAB_TITLES = {
   tenants: "Puskesmas & Paket",
+  entries: "Hasil Entrian ASIK per Puskesmas",
   orders: "Persetujuan Order",
   bans: "Blokir & Ban",
   announce: "Pengumuman Global & Personal"
@@ -59,7 +60,7 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "orders", "bans", "announce"].forEach(t => {
+  ["tenants", "entries", "orders", "bans", "announce"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
@@ -71,6 +72,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.tab;
     switchAdminTab(target);
+    if (target === "entries") loadAdminEntries();
     if (target === "bans") loadBans();
     if (target === "announce") loadAnnouncements();
   });
@@ -199,7 +201,7 @@ function renderTenantsTable() {
             <div style="font-size:11.5px;color:var(--p-muted);margin-top:4px;">Berlaku: ${expStr}</div>
           </td>
           <td>
-            <div style="font-weight:700;color:var(--p-text);">${t.active_devices} / ${t.max_devices}${Number(t.online_devices || 0) > 0 ? ` <span style="font-size:11px;color:var(--p-green);">(${t.online_devices} live)</span>` : ""}</div>
+            <div style="font-weight:700;color:var(--p-text);">${t.active_devices} / ${isSuper ? "∞" : t.max_devices}${Number(t.online_devices || 0) > 0 ? ` <span style="font-size:11px;color:var(--p-green);">(${t.online_devices} live)</span>` : ""}</div>
             ${lastHint}
           </td>
           <td>
@@ -259,7 +261,7 @@ document.querySelectorAll("#tenant-filter-pills .filter-pill").forEach(btn => {
 });
 
 document.getElementById("btn-refresh-admin")?.addEventListener("click", async () => {
-  await Promise.all([loadOverview(), loadTenants(), loadOrders(), loadBans(), loadAnnouncements()]);
+  await Promise.all([loadOverview(), loadTenants(), loadAdminEntries(), loadOrders(), loadBans(), loadAnnouncements()]);
   if (activeDetailTenantId && !document.getElementById("modal-tenant-detail")?.hidden) {
     await refreshTenantDetail(activeDetailTenantId, { silent: true });
   }
@@ -397,7 +399,7 @@ async function refreshTenantDetail(tenantId, { silent = false } = {}) {
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span class="badge ${is_account_banned ? "badge-banned" : "badge-pro"}">${is_account_banned ? "AKUN BANNED" : "AKUN AKTIF"}</span>
         <span class="online-badge ${is_online ? "is-online" : "is-offline"}"><span class="online-dot"></span>${is_online ? "ONLINE" : "Offline"}</span>
-        <span style="font-size:12.5px;color:var(--p-muted);">Maks. Device: <strong>${tenant.max_devices}</strong> · Berlaku: <strong>${tenant.expires_at ? new Date(tenant.expires_at).toLocaleDateString("id-ID") : "∞"}</strong></span>
+        <span style="font-size:12.5px;color:var(--p-muted);">Maks. Device: <strong>${owner?.role === "SUPERADMIN" ? "∞ (Tanpa Batas)" : tenant.max_devices}</strong> · Berlaku: <strong>${tenant.expires_at ? new Date(tenant.expires_at).toLocaleDateString("id-ID") : "∞"}</strong></span>
       </div>
       <div class="action-row">
         ${owner?.role !== "SUPERADMIN" ? `<button type="button" class="btn btn-warning btn-sm" onclick="kickTenantDevices('${esc(tenant.id)}')">Putuskan Sesi</button>` : ""}
@@ -902,6 +904,128 @@ document.getElementById("ann-form")?.addEventListener("submit", async e => {
   } else {
     window.notifyError?.("Gagal", data.error || "Gagal mempublikasikan pengumuman.");
   }
+});
+
+/* ── Tab Hasil Entrian ASIK per Puskesmas ──────────────────────────────── */
+let adminEntriesCache = [];
+
+async function loadAdminEntries() {
+  const tenantEl = document.getElementById("adm-entry-tenant");
+  const katEl = document.getElementById("adm-entry-kategori");
+  const startEl = document.getElementById("adm-entry-start");
+  const endEl = document.getElementById("adm-entry-end");
+  const searchEl = document.getElementById("adm-entry-search");
+  if (!tenantEl) return;
+
+  const qs = new URLSearchParams();
+  if (tenantEl.value) qs.set("tenant_id", tenantEl.value);
+  if (katEl?.value && katEl.value !== "ALL") qs.set("kategori", katEl.value);
+  if (startEl?.value) qs.set("start_date", startEl.value);
+  if (endEl?.value) qs.set("end_date", endEl.value);
+  if (searchEl?.value.trim()) qs.set("q", searchEl.value.trim());
+  qs.set("limit", "300");
+
+  const { ok, data } = await apiFetch(`/api/saas/admin/entries?${qs.toString()}`);
+  if (!ok || !data.success) return;
+
+  const prevTenant = tenantEl.value;
+  const byTenant = data.byTenant || [];
+  tenantEl.innerHTML = `<option value="">Semua Puskesmas (${byTenant.length})</option>` +
+    byTenant.map(bt => `<option value="${esc(bt.tenant_id)}">${esc(bt.tenant_name)} (${bt.total_entries})</option>`).join("");
+  if (prevTenant && byTenant.some(bt => bt.tenant_id === prevTenant)) {
+    tenantEl.value = prevTenant;
+  }
+
+  document.getElementById("adm-ent-total").textContent = data.stats?.total ?? 0;
+  document.getElementById("adm-ent-selesai").textContent = data.stats?.selesai ?? 0;
+  document.getElementById("adm-ent-today").textContent = data.stats?.today ?? 0;
+
+  const lbl = document.getElementById("adm-entries-filter-label");
+  if (lbl) {
+    const selOpt = byTenant.find(bt => bt.tenant_id === tenantEl.value);
+    lbl.textContent = selOpt ? `Menampilkan data: ${selOpt.tenant_name}` : "Menampilkan semua Puskesmas";
+  }
+
+  const tTbody = document.getElementById("adm-entries-tenants-tbody");
+  if (tTbody) {
+    tTbody.innerHTML = byTenant.length
+      ? byTenant.map(bt => `
+          <tr>
+            <td><strong>${esc(bt.tenant_name)}</strong></td>
+            <td class="mono">${esc(bt.faskes_code || "-")}</td>
+            <td><strong>${bt.today_entries}</strong></td>
+            <td><span class="badge badge-pro">${bt.selesai_entries}</span></td>
+            <td><strong>${bt.total_entries}</strong></td>
+            <td>
+              <button type="button" class="btn ${tenantEl.value === bt.tenant_id ? "btn-primary" : "btn-secondary"} btn-sm" onclick="selectAdminEntryTenant('${esc(bt.tenant_id)}')">
+                ${tenantEl.value === bt.tenant_id ? "Dipilih" : "Lihat Data"}
+              </button>
+            </td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="6" class="empty-state">Belum ada Puskesmas terdaftar.</td></tr>`;
+  }
+
+  adminEntriesCache = data.data || [];
+  const tbody = document.getElementById("adm-entries-tbody");
+  if (tbody) {
+    tbody.innerHTML = adminEntriesCache.length
+      ? adminEntriesCache.map(r => `
+          <tr>
+            <td>${esc(r.tanggal_pelayanan || r.tanggal_daftar || "-")}<br><span style="font-size:10.5px;color:var(--p-muted);">${fmtDateTime(r.created_at)}</span></td>
+            <td><strong>${esc(r.tenant_name || "-")}</strong><br><span class="mono" style="font-size:10.5px;color:var(--p-muted);">${esc(r.faskes_code || "-")}</span></td>
+            <td><strong>${esc(r.nama || "-")}</strong></td>
+            <td class="mono">${esc(r.nik || "-")}</td>
+            <td><span class="badge badge-plus">${esc(r.kategori || "UMUM")}</span></td>
+            <td class="mono">${esc(r.no_tiket || "-")}</td>
+            <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${esc(r.status_pelayanan || "-")}</span></td>
+            <td>${esc(r.petugas_name || "-")}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="8" class="empty-state">Belum ada hasil entrian pada filter ini.</td></tr>`;
+  }
+}
+
+window.selectAdminEntryTenant = tenantId => {
+  const sel = document.getElementById("adm-entry-tenant");
+  if (sel) sel.value = tenantId || "";
+  loadAdminEntries();
+};
+
+document.getElementById("btn-adm-all-tenants")?.addEventListener("click", () => window.selectAdminEntryTenant(""));
+["adm-entry-tenant", "adm-entry-kategori", "adm-entry-start", "adm-entry-end"].forEach(id => {
+  document.getElementById(id)?.addEventListener("change", () => loadAdminEntries());
+});
+document.getElementById("adm-entry-search")?.addEventListener("input", () => loadAdminEntries());
+
+document.getElementById("btn-adm-export-entries")?.addEventListener("click", () => {
+  if (!adminEntriesCache.length) {
+    window.notifyError?.("Data Kosong", "Tidak ada data entrian untuk diexport.");
+    return;
+  }
+  const header = ["Tgl Pelayanan", "Waktu Sync", "Puskesmas", "Kode Faskes", "Nama", "NIK", "Kategori", "No Tiket", "Status Pendaftaran", "Status Pelayanan", "Petugas"];
+  const rows = adminEntriesCache.map(r => [
+    r.tanggal_pelayanan || r.tanggal_daftar || "",
+    r.created_at || "",
+    `"${String(r.tenant_name || "").replace(/"/g, '""')}"`,
+    r.faskes_code || "",
+    `"${String(r.nama || "").replace(/"/g, '""')}"`,
+    `"'${r.nik || ""}"`,
+    r.kategori || "",
+    r.no_tiket || "",
+    r.status_pendaftaran || "",
+    r.status_pelayanan || "",
+    `"${String(r.petugas_name || "").replace(/"/g, '""')}"`
+  ]);
+  const csv = [header.join(","), ...rows.map(r => r.join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `rekap-entrian-puskesmas-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
 });
 
 loadOverview();
