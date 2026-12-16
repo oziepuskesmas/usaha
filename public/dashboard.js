@@ -21,6 +21,73 @@ const TAB_EYEBROWS = {
 let currentEntries = [];
 let entryStatusFilter = "ALL";
 let forcedNoticeShown = false;
+let latestAnnouncements = [];
+const READ_ANNS_KEY = "enco_read_announcements_v1";
+
+function getReadAnnIds() {
+  try {
+    const raw = localStorage.getItem(READ_ANNS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function saveReadAnnIds(set) {
+  try {
+    localStorage.setItem(READ_ANNS_KEY, JSON.stringify(Array.from(set).slice(-80)));
+  } catch (_) {}
+}
+
+function renderAnnouncementsBell(annList = []) {
+  latestAnnouncements = Array.isArray(annList) ? annList : [];
+  const readSet = getReadAnnIds();
+  const unreadCount = latestAnnouncements.filter(a => a?.id && !readSet.has(String(a.id))).length;
+
+  const bellBtn = document.getElementById("btn-notif-bell");
+  const badgeEl = document.getElementById("notif-badge");
+  const subEl = document.getElementById("notif-popover-sub");
+  const listEl = document.getElementById("notif-popover-list");
+
+  if (bellBtn) bellBtn.classList.toggle("has-unread", unreadCount > 0);
+  if (badgeEl) {
+    badgeEl.hidden = unreadCount === 0;
+    badgeEl.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+  }
+  if (subEl) {
+    subEl.textContent = latestAnnouncements.length
+      ? (unreadCount > 0 ? `${unreadCount} pengumuman belum dibaca` : `${latestAnnouncements.length} pengumuman`)
+      : "Belum ada pengumuman";
+  }
+  if (listEl) {
+    listEl.innerHTML = latestAnnouncements.length
+      ? latestAnnouncements.map(a => {
+          const isPersonal = a.target_type === "PERSONAL";
+          const isUnread = a?.id && !readSet.has(String(a.id));
+          return `
+            <div class="notif-item ${isPersonal ? "is-personal" : ""} ${isUnread ? "is-unread" : ""}">
+              <div class="notif-item-head">
+                <div class="notif-item-title">${escHtml(a.title || "Pengumuman")}</div>
+                <span class="badge ${isPersonal ? "badge-warn" : "badge-plus"}" style="font-size:9.5px;padding:2px 7px;">${isPersonal ? "PERSONAL" : "GLOBAL"}</span>
+              </div>
+              <div class="notif-item-msg">${escHtml(a.message || "")}</div>
+              <div class="notif-item-time">${formatDateTime24(a.created_at)}</div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="empty-state" style="padding:24px 12px;">Belum ada pengumuman dari admin.</div>`;
+  }
+}
+
+function markAllAnnouncementsRead() {
+  const readSet = getReadAnnIds();
+  for (const a of latestAnnouncements) {
+    if (a?.id) readSet.add(String(a.id));
+  }
+  saveReadAnnIds(readSet);
+  renderAnnouncementsBell(latestAnnouncements);
+}
 
 function escHtml(val) {
   return String(val ?? "")
@@ -129,21 +196,7 @@ async function loadOverview() {
   const annList = Array.isArray(announcements) && announcements.length
     ? announcements
     : (announcement ? [announcement] : []);
-  const annEl = document.getElementById("ann-banner");
-  if (annEl) {
-    if (annList.length) {
-      annEl.innerHTML = annList.map(a => {
-        const isPersonal = a.target_type === "PERSONAL";
-        const tag = isPersonal
-          ? `<span class="badge badge-warn">PERSONAL</span>`
-          : `<span class="badge badge-plus">GLOBAL</span>`;
-        return `<div class="ann-card ${isPersonal ? "is-personal" : ""}">${tag}<div><strong>${escHtml(a.title)}:</strong> ${escHtml(a.message)}</div></div>`;
-      }).join("");
-      annEl.hidden = false;
-    } else {
-      annEl.hidden = true;
-    }
-  }
+  renderAnnouncementsBell(annList);
 
   document.getElementById("st-plan").textContent = `${entitlement.planName} · ${entitlement.status}`;
   document.getElementById("st-expiry").textContent = entitlement.expiresAt
@@ -544,6 +597,38 @@ document.querySelectorAll(".btn-order-pkg").forEach(btn => {
     }
   });
 });
+
+(function setupNotifBellDropdown() {
+  const wrap = document.getElementById("notif-wrap");
+  const btn = document.getElementById("btn-notif-bell");
+  const pop = document.getElementById("notif-popover");
+  const markBtn = document.getElementById("btn-notif-mark-read");
+  if (!wrap || !btn || !pop) return;
+
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(Boolean(open)));
+    if (open) markAllAnnouncementsRead();
+  }
+
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    setOpen(pop.hidden);
+  });
+
+  markBtn?.addEventListener("click", e => {
+    e.stopPropagation();
+    markAllAnnouncementsRead();
+  });
+
+  document.addEventListener("click", e => {
+    if (!pop.hidden && !wrap.contains(e.target)) setOpen(false);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !pop.hidden) setOpen(false);
+  });
+})();
 
 loadOverview();
 loadEntries();
