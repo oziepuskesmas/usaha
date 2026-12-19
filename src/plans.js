@@ -1,6 +1,6 @@
 /**
  * Paket tunggal ENCO SaaS: PRO (semua menu & fitur terbuka tanpa batas)
- * Pilihan durasi: 1 Hari, 7 Hari, dan 30 Hari.
+ * Pilihan durasi: 3 Hari, 7 Hari, dan 30 Hari.
  */
 
 const PRO_MENUS = [
@@ -22,15 +22,15 @@ const PRO_FEATURES = [
 ];
 
 const PACKAGES = {
-  "1_HARI": {
-    code: "1_HARI",
+  "3_HARI": {
+    code: "3_HARI",
     plan: "PRO",
-    name: "Pro 1 Hari",
-    days: 1,
-    price: 6000,
+    name: "Pro 3 Hari",
+    days: 3,
+    price: 18000,
     maxDevices: 1,
     maxParallel: 5,
-    badge: "HARIAN",
+    badge: "3 HARI",
     features: PRO_FEATURES
   },
   "7_HARI": {
@@ -61,7 +61,7 @@ function getPackageConfig(codeOrDays) {
   const raw = String(codeOrDays || "30_HARI").toUpperCase().trim();
   if (PACKAGES[raw]) return PACKAGES[raw];
   const days = parseInt(raw, 10);
-  if (days === 1) return PACKAGES["1_HARI"];
+  if (days === 3) return PACKAGES["3_HARI"];
   if (days === 7) return PACKAGES["7_HARI"];
   return PACKAGES["30_HARI"];
 }

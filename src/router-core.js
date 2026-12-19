@@ -463,7 +463,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   const pathname = urlObj.pathname;
   const method = req.method.toUpperCase();
 
-  // ── 1. Public: Packages (Pro 1 Hari, 7 Hari, 30 Hari) ────────────────────
+  // ── 1. Public: Packages (Pro 3 Hari, 7 Hari, 30 Hari) ────────────────────
   if (method === "GET" && pathname === "/api/saas/plans") {
     return sendJson(res, 200, { success: true, plans: Object.values(PACKAGES) });
   }

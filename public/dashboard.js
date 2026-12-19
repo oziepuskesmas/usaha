@@ -164,7 +164,42 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-document.getElementById("lh-cta")?.addEventListener("click", () => switchTab("account"));
+function getInitials(name) {
+  const parts = String(name || "EN").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "EN";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function openPackagesModal() {
+  const modal = document.getElementById("modal-packages");
+  const msgEl = document.getElementById("order-msg");
+  if (msgEl) msgEl.hidden = true;
+  if (!modal) return;
+  modal.hidden = false;
+  requestAnimationFrame(() => modal.classList.add("is-open"));
+  document.body.style.overflow = "hidden";
+}
+
+function closePackagesModal() {
+  const modal = document.getElementById("modal-packages");
+  if (!modal) return;
+  modal.classList.remove("is-open");
+  document.body.style.overflow = "";
+  setTimeout(() => {
+    if (!modal.classList.contains("is-open")) modal.hidden = true;
+  }, 200);
+}
+
+document.getElementById("btn-close-packages")?.addEventListener("click", closePackagesModal);
+document.getElementById("modal-packages")?.addEventListener("click", e => {
+  if (e.target.id === "modal-packages") closePackagesModal();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closePackagesModal();
+});
+
+document.getElementById("lh-cta")?.addEventListener("click", openPackagesModal);
 document.getElementById("kpi-card-devices")?.addEventListener("click", () => switchTab("devices"));
 document.getElementById("kpi-card-upgrade")?.addEventListener("click", () => switchTab("account"));
 
@@ -177,23 +212,33 @@ async function loadOverview() {
   const { user, tenant, entitlement, devices = [], announcement, announcements } = data;
   currentUserRole = String(user.role || "").toUpperCase();
   document.getElementById("hdr-tenant-name").textContent = tenant.name;
-  const sbName = document.getElementById("sb-profile-name");
-  const sbMeta = document.getElementById("sb-profile-meta");
-  if (sbName) sbName.textContent = tenant.name;
-  if (sbMeta) sbMeta.textContent = `${user.email} · ${user.role}`;
+  const initials = getInitials(tenant.name || user.full_name);
+  ["hdr-avatar-initials", "prof-avatar-initials", "acc-avatar-initials"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = initials;
+  });
+  const profName = document.getElementById("prof-name");
+  const profEmail = document.getElementById("prof-email");
+  if (profName) profName.textContent = tenant.name || user.full_name;
+  if (profEmail) profEmail.textContent = user.email;
 
-  const roleBadge = document.getElementById("hdr-role-badge");
-  if (roleBadge) {
-    const isSuper = user.role === "SUPERADMIN";
-    roleBadge.textContent = isSuper ? "SUPERADMIN" : "CLIENT";
-    roleBadge.className = `badge ${isSuper ? "badge-pro" : "badge-plus"}`;
-  }
-  const badge = document.getElementById("hdr-plan-badge");
-  badge.textContent = `PRO · ${entitlement.status}`;
-  badge.className = `badge ${entitlement.canOperate ? "badge-pro" : "badge-err"}`;
+  const isSuper = user.role === "SUPERADMIN";
+  const roleLabel = isSuper ? "SUPERADMIN" : "CLIENT";
+  const roleCls = `badge ${isSuper ? "badge-pro" : "badge-plus"}`;
+  ["prof-role-badge", "acc-role-badge"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = roleLabel; el.className = roleCls; }
+  });
+
+  const planLabel = `PRO · ${entitlement.status}`;
+  const planCls = `badge ${entitlement.canOperate ? "badge-pro" : "badge-err"}`;
+  ["prof-plan-badge", "acc-status-badge"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = planLabel; el.className = planCls; }
+  });
 
   const adminBtn = document.getElementById("btn-go-admin");
-  if (adminBtn) adminBtn.hidden = user.role !== "SUPERADMIN";
+  if (adminBtn) adminBtn.hidden = !isSuper;
 
   const annList = Array.isArray(announcements) && announcements.length
     ? announcements
@@ -225,20 +270,20 @@ async function loadOverview() {
       ? "Akses penuh seluruh modul · Perangkat tidak terbatas (Superadmin)."
       : `Akses penuh seluruh modul dan hingga ${maxDevLabel} perangkat aktif bersamaan.`;
     if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = "badge badge-pro"; }
-    if (lhCta) { lhCta.textContent = "Kelola Paket"; lhCta.className = "btn btn-secondary btn-sm"; }
+    if (lhCta) { lhCta.textContent = "Perpanjang Sekarang"; lhCta.className = "btn btn-primary btn-sm"; }
   } else {
     const diffMs = new Date(entitlement.expiresAt).getTime() - Date.now();
     const daysLeft = Math.max(0, Math.ceil(diffMs / 86400000));
-    if (diffMs <= 0 || entitlement.isExpired) {
+    if (diffMs <= 0 || entitlement.isExpired || entitlement.isSuspended) {
       quotaEl.textContent = "0 Hari (Expired)";
       quotaBarEl.style.width = "100%";
       quotaBarEl.style.background = "#ef4444";
       heroEl?.classList.remove("is-warn");
       heroEl?.classList.add("is-expired");
-      if (lhTitle) lhTitle.textContent = "Masa Aktif Paket Sudah Habis";
-      if (lhSub) lhSub.textContent = "Perpanjang paket 1, 7, atau 30 hari agar aplikasi APK & Extension bisa berjalan kembali.";
-      if (lhBadge) { lhBadge.textContent = "EXPIRED"; lhBadge.className = "badge badge-err"; }
-      if (lhCta) { lhCta.textContent = "Perpanjang Sekarang"; lhCta.className = "btn btn-danger btn-sm"; }
+      if (lhTitle) lhTitle.textContent = entitlement.isSuspended ? "Akun Sedang Dinonaktifkan" : "Masa Aktif Paket Sudah Habis";
+      if (lhSub) lhSub.textContent = "Aktifkan paket 3, 7, atau 30 hari agar aplikasi APK & Desktop bisa berjalan kembali.";
+      if (lhBadge) { lhBadge.textContent = entitlement.isSuspended ? "SUSPENDED" : "EXPIRED"; lhBadge.className = "badge badge-err"; }
+      if (lhCta) { lhCta.textContent = "Aktifkan Sekarang"; lhCta.className = "btn btn-danger btn-sm"; }
     } else {
       const warn = daysLeft <= 3;
       quotaEl.textContent = `${daysLeft} Hari Lagi`;
@@ -250,7 +295,7 @@ async function loadOverview() {
       if (lhTitle) lhTitle.textContent = warn ? `Masa Aktif Tersisa ${daysLeft} Hari` : "Lisensi ENCO Pro Aktif";
       if (lhSub) lhSub.textContent = `Berlaku hingga ${new Date(entitlement.expiresAt).toLocaleDateString("id-ID")} · Maks. ${maxDevLabel} perangkat`;
       if (lhBadge) { lhBadge.textContent = "ACTIVE"; lhBadge.className = warn ? "badge badge-warn" : "badge-pro"; }
-      if (lhCta) { lhCta.textContent = warn ? "Perpanjang Sekarang" : "Lihat Paket"; lhCta.className = `btn ${warn ? "btn-warning" : "btn-primary"} btn-sm`; }
+      if (lhCta) { lhCta.textContent = "Perpanjang Sekarang"; lhCta.className = `btn ${warn ? "btn-warning" : "btn-primary"} btn-sm`; }
     }
   }
 
@@ -259,6 +304,8 @@ async function loadOverview() {
   const devNavCount = document.getElementById("nav-devices-count");
   if (devNavCount) devNavCount.textContent = devices.length;
 
+  const pkmHero = document.getElementById("acc-pkm-hero");
+  if (pkmHero) pkmHero.textContent = tenant.name;
   document.getElementById("acc-pkm").textContent = tenant.name;
   document.getElementById("acc-faskes").textContent = tenant.faskes_code || "-";
   document.getElementById("acc-user").textContent = `${user.full_name} (${user.role})`;
@@ -686,12 +733,53 @@ document.querySelectorAll(".btn-order-pkg").forEach(btn => {
 
   btn.addEventListener("click", e => {
     e.stopPropagation();
+    const profPop = document.getElementById("profile-popover");
+    if (profPop && !profPop.hidden) {
+      profPop.hidden = true;
+      document.getElementById("btn-profile-menu")?.setAttribute("aria-expanded", "false");
+    }
     setOpen(pop.hidden);
   });
 
   markBtn?.addEventListener("click", e => {
     e.stopPropagation();
     markAllAnnouncementsRead();
+  });
+
+  document.addEventListener("click", e => {
+    if (!pop.hidden && !wrap.contains(e.target)) setOpen(false);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !pop.hidden) setOpen(false);
+  });
+})();
+
+(function setupProfileDropdown() {
+  const wrap = document.getElementById("profile-wrap");
+  const btn = document.getElementById("btn-profile-menu");
+  const pop = document.getElementById("profile-popover");
+  const accBtn = document.getElementById("btn-prof-account");
+  if (!wrap || !btn || !pop) return;
+
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(Boolean(open)));
+  }
+
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    const notifPop = document.getElementById("notif-popover");
+    if (notifPop && !notifPop.hidden) {
+      notifPop.hidden = true;
+      document.getElementById("btn-notif-bell")?.setAttribute("aria-expanded", "false");
+    }
+    setOpen(pop.hidden);
+  });
+
+  accBtn?.addEventListener("click", () => {
+    setOpen(false);
+    switchTab("account");
   });
 
   document.addEventListener("click", e => {

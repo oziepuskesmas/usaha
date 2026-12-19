@@ -134,10 +134,31 @@
     });
   }
 
+  function setupSidebarCollapse() {
+    const shell = document.querySelector(".app-shell");
+    const btn = document.getElementById("btn-collapse-sidebar");
+    if (!shell || !btn) return;
+    const KEY = "enco_sidebar_collapsed";
+    try {
+      if (localStorage.getItem(KEY) === "1" && window.innerWidth >= 1024) {
+        shell.classList.add("is-collapsed");
+      }
+    } catch (_) {}
+
+    btn.addEventListener("click", () => {
+      const collapsed = shell.classList.toggle("is-collapsed");
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      try {
+        localStorage.setItem(KEY, collapsed ? "1" : "0");
+      } catch (_) {}
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(document.documentElement.dataset.theme);
     document.getElementById("btn-theme-toggle")?.addEventListener("click", window.toggleEncoTheme);
     setupMobileDrawer();
+    setupSidebarCollapse();
     setupActionMenus();
   });
 })();

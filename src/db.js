@@ -212,7 +212,7 @@ function seedIfEmpty(db) {
     `).run(
       crypto.randomUUID(),
       "Selamat Datang di ENCO Control Panel",
-      "Kelola lisensi aktif, pantau hasil entry CKG secara real-time, dan atur perangkat terhubung dengan mudah. Pilih paket 1 Hari, 7 Hari, atau 30 Hari sesuai kebutuhan tim Anda.",
+      "Kelola lisensi aktif, pantau hasil entry CKG secara real-time, dan atur perangkat terhubung dengan mudah. Pilih paket 3 Hari, 7 Hari, atau 30 Hari sesuai kebutuhan tim Anda.",
       nowIso
     );
   }

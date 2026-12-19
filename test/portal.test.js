@@ -350,7 +350,7 @@ test("verified iPaymu payment extends active period exactly once", async () => {
 
 test("verify endpoint (return from iPaymu) settles payment and marks expired invoices", async () => {
   const { registerAndOrder, call, transactions } = createIpaymuHarness();
-  const first = await registerAndOrder("verify@mail.com", "1_HARI");
+  const first = await registerAndOrder("verify@mail.com", "3_HARI");
   transactions.set("TRX-RET", { state: "PAID", referenceId: first.order.id, amount: first.order.amount });
   const ok = await call("POST", `/api/saas/orders/${first.order.id}/verify`, { trx_id: "TRX-RET" }, first.auth);
   assert.equal(ok.body.verified, true);
@@ -389,7 +389,7 @@ test("createRedirectPayment omits empty optional fields to avoid iPaymu signatur
   const res = await gw.createRedirectPayment({
     orderId: "INV-1",
     amount: 5000,
-    productName: "ENCO Pro 1 Hari",
+    productName: "ENCO Pro 3 Hari",
     buyerName: "Puskesmas A",
     buyerEmail: "a@mail.com",
     buyerPhone: "",
