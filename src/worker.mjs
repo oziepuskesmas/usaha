@@ -1,10 +1,12 @@
 import routerCorePkg from "./router-core.js";
 import d1AdapterPkg from "./d1-adapter.js";
 import ipaymuPkg from "./ipaymu.js";
+import entryStorePkg from "./entry-store.js";
 
 const { createRouter } = routerCorePkg;
 const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
 const { createIpaymuGateway } = ipaymuPkg;
+const { createR2EntryStore } = entryStorePkg;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -62,6 +64,7 @@ export default {
       const router = createRouter({
         db: createD1Adapter(env.DB),
         wilayah: createD1Wilayah(env.DB),
+        entryStore: createR2EntryStore(env.ENTRIES_R2),
         paymentGateway: createIpaymuGateway({
           va: env.IPAYMU_VA,
           apiKey: env.IPAYMU_API_KEY,

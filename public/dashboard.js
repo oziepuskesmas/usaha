@@ -393,7 +393,7 @@ async function loadEntries(q = "") {
   const kat = document.getElementById("entry-kategori")?.value || "ALL";
   const startD = document.getElementById("entry-start-date")?.value || "";
   const endD = document.getElementById("entry-end-date")?.value || "";
-  const qs = new URLSearchParams({ limit: "300" });
+  const qs = new URLSearchParams({ limit: "100" });
   if (q) qs.set("q", q);
   if (kat !== "ALL") qs.set("kategori", kat);
   if (startD) qs.set("start_date", startD);
@@ -802,14 +802,17 @@ async function refreshDashboardLive() {
   livePollInFlight = true;
   try {
     await loadOverview();
-    const searchVal = document.getElementById("entry-search")?.value || "";
-    await loadEntries(searchVal);
+    const entriesTab = document.getElementById("tab-entries");
+    if (entriesTab && !entriesTab.hidden) {
+      const searchVal = document.getElementById("entry-search")?.value || "";
+      await loadEntries(searchVal);
+    }
   } finally {
     livePollInFlight = false;
   }
 }
 
-setInterval(refreshDashboardLive, 3000);
+setInterval(refreshDashboardLive, 30000);
 window.addEventListener("focus", refreshDashboardLive);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshDashboardLive();

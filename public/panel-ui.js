@@ -139,11 +139,14 @@
     const btn = document.getElementById("btn-collapse-sidebar");
     if (!shell || !btn) return;
     const KEY = "enco_sidebar_collapsed";
+    let saved = null;
     try {
-      if (localStorage.getItem(KEY) === "1" && window.innerWidth >= 1024) {
-        shell.classList.add("is-collapsed");
-      }
+      saved = localStorage.getItem(KEY);
     } catch (_) {}
+    // Default collapsed (hide) pada desktop kecuali user pernah memilih expand ("0")
+    const shouldCollapse = saved !== "0" && window.innerWidth >= 1024;
+    shell.classList.toggle("is-collapsed", shouldCollapse);
+    btn.setAttribute("aria-expanded", String(!shouldCollapse));
 
     btn.addEventListener("click", () => {
       const collapsed = shell.classList.toggle("is-collapsed");

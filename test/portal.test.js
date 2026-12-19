@@ -635,3 +635,75 @@ test("superadmin has unlimited devices and entries sync deduplicates with tenant
   assert.equal(admOnlyB.body.data.length, 1);
   assert.equal(admOnlyB.body.data[0].nama, "Pasien B1");
 });
+
+test("R2 entry store batches daily entries into one file per date with dedup and filtering", async () => {
+  const { createR2EntryStore } = require("../src/entry-store");
+  const objects = new Map();
+  const mockBucket = {
+    async get(key) {
+      if (!objects.has(key)) return null;
+      const val = objects.get(key);
+      return { text: async () => val };
+    },
+    async put(key, value) {
+      objects.set(key, String(value));
+    },
+    async list({ prefix = "" } = {}) {
+      const matched = [];
+      for (const key of objects.keys()) {
+        if (key.startsWith(prefix)) matched.push({ key });
+      }
+      return { objects: matched, truncated: false };
+    }
+  };
+
+  const store = createR2EntryStore(mockBucket);
+  const res1 = await store.upsertEntries("tenant-1", [
+    {
+      nik: "3204000000000001",
+      nama: "Pasien Satu",
+      kategori: "UMUM",
+      no_tiket: "TK-001",
+      status_pelayanan: "Sedang Diperiksa",
+      tanggal_pelayanan: "2026-12-19",
+      dedup_key: "nik:3204000000000001|2026-12-19"
+    },
+    {
+      nik: "3204000000000002",
+      nama: "Pasien Dua",
+      kategori: "SEKOLAH",
+      no_tiket: "TK-002",
+      status_pelayanan: "Selesai Pelayanan",
+      tanggal_pelayanan: "2026-12-19",
+      dedup_key: "nik:3204000000000002|2026-12-19"
+    }
+  ], "2026-12-19T10:00:00.000Z");
+
+  assert.equal(res1.inserted, 2);
+  assert.equal(res1.updated, 0);
+  assert.equal(objects.size, 1);
+  assert.equal(res1.summaries[0].totalCount, 2);
+  assert.equal(res1.summaries[0].selesaiCount, 1);
+
+  const res2 = await store.upsertEntries("tenant-1", [
+    {
+      nik: "3204000000000001",
+      nama: "Pasien Satu Updated",
+      kategori: "UMUM",
+      no_tiket: "TK-001",
+      status_pelayanan: "Selesai Pelayanan",
+      tanggal_pelayanan: "2026-12-19",
+      dedup_key: "nik:3204000000000001|2026-12-19"
+    }
+  ], "2026-12-19T10:05:00.000Z");
+
+  assert.equal(res2.inserted, 0);
+  assert.equal(res2.updated, 1);
+  assert.equal(res2.summaries[0].totalCount, 2);
+  assert.equal(res2.summaries[0].selesaiCount, 2);
+
+  const onlyUmum = await store.queryEntries("tenant-1", { kategori: "UMUM", q: "Updated" });
+  assert.equal(onlyUmum.length, 1);
+  assert.equal(onlyUmum[0].nama, "Pasien Satu Updated");
+  assert.equal(onlyUmum[0].status_pelayanan, "Selesai Pelayanan");
+});

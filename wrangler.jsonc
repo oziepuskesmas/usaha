@@ -21,5 +21,11 @@
       "database_id": "b90fe46c-86c2-4e02-8e34-beea3b14fc4f",
       "migrations_dir": "migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ENTRIES_R2",
+      "bucket_name": "enco-storage"
+    }
   ]
 }

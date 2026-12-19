@@ -68,6 +68,7 @@ function createRouter(deps = {}) {
   const wilayah = deps.wilayah;
   const verifyTurnstile = deps.verifyTurnstile || verifyTurnstileToken;
   const paymentGateway = deps.paymentGateway || null;
+  const entryStore = deps.entryStore || null;
 
   async function getTodayUsageCount(tenantId) {
   const today = getLocalTodayIso();
@@ -916,6 +917,40 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       });
     }
 
+    const now = new Date().toISOString();
+    if (entryStore) {
+      const normalized = [];
+      for (const item of list) {
+        if (!item || (!item.nik && !item.nama && !item.no_tiket && !item.nomor_tiket)) continue;
+        normalized.push({
+          user_id: ctx.user.id,
+          petugas_name: String(item.petugas_enco || item.petugas_name || ctx.user.full_name || "").trim(),
+          nik: String(item.nik || "").trim(),
+          nama: String(item.nama || item.name || "").trim(),
+          kategori: String(item.kategori || item.category || "UMUM").trim().toUpperCase(),
+          no_tiket: String(item.no_tiket || item.nomor_tiket || item.ticketNumber || "").trim(),
+          status_pendaftaran: String(item.status_pendaftaran || "Sudah Terdaftar").trim(),
+          status_pelayanan: String(item.status_pelayanan || "").trim(),
+          tanggal_daftar: String(item.tanggal_daftar || "").trim().slice(0, 10),
+          tanggal_pelayanan: String(item.tanggal_pelayanan || item.attendDate || "").trim().slice(0, 10),
+          dedup_key: computeEntryDedupKey(item)
+        });
+      }
+      const { inserted, updated, summaries } = await entryStore.upsertEntries(ctx.tenant.id, normalized, now);
+      const summaryStmt = db.prepare(`
+        INSERT INTO entry_daily_summary (tenant_id, entry_date, total_count, selesai_count, last_entry_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(tenant_id, entry_date) DO UPDATE SET
+          total_count = excluded.total_count,
+          selesai_count = excluded.selesai_count,
+          last_entry_at = excluded.last_entry_at
+      `);
+      for (const s of summaries) {
+        await summaryStmt.run(ctx.tenant.id, s.entryDate, s.totalCount, s.selesaiCount, s.lastEntryAt);
+      }
+      return sendJson(res, 200, { success: true, inserted, updated, total: inserted + updated, storage: "r2" });
+    }
+
     const insertStmt = db.prepare(`
       INSERT INTO entry_logs (
         id, tenant_id, user_id, petugas_name, nik, nama, kategori, no_tiket,
@@ -938,7 +973,6 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       WHERE id = ?
     `);
 
-    const now = new Date().toISOString();
     let inserted = 0;
     let updated = 0;
     for (const item of list) {
@@ -1058,6 +1092,34 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
     const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "100", 10) || 100));
     const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
+
+    if (entryStore) {
+      const rows = await entryStore.queryEntries(ctx.tenant.id, {
+        q,
+        kategori,
+        status,
+        startDate,
+        endDate,
+        limit,
+        offset
+      });
+      const sumRow = await db.prepare(`
+        SELECT COALESCE(SUM(total_count), 0) AS total,
+               COALESCE(SUM(selesai_count), 0) AS selesai
+        FROM entry_daily_summary
+        WHERE tenant_id = ?
+      `).get(ctx.tenant.id);
+      return sendJson(res, 200, {
+        success: true,
+        data: rows,
+        stats: {
+          total: Number(sumRow?.total || 0),
+          selesai: Number(sumRow?.selesai || 0),
+          usedToday: ctx.entitlement.usedToday
+        },
+        storage: "r2"
+      });
+    }
 
     const { whereSql, params } = buildEntryFilterSql("el", {
       tenantId: ctx.tenant.id,
@@ -1325,6 +1387,71 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "200", 10) || 200));
     const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
     const todayIso = getLocalTodayIso();
+
+    if (entryStore) {
+      const byTenantRows = await db.prepare(`
+        SELECT t.id AS tenant_id, t.name AS tenant_name, t.faskes_code,
+          COALESCE(SUM(s.total_count), 0) AS total_entries,
+          COALESCE(SUM(s.selesai_count), 0) AS selesai_entries,
+          COALESCE(SUM(CASE WHEN s.entry_date = ? THEN s.total_count ELSE 0 END), 0) AS today_entries,
+          MAX(s.last_entry_at) AS last_entry_at
+        FROM tenants t
+        LEFT JOIN entry_daily_summary s ON s.tenant_id = t.id
+        GROUP BY t.id, t.name, t.faskes_code
+        ORDER BY total_entries DESC, t.name ASC
+      `).all(todayIso);
+
+      const byTenant = byTenantRows.map(r => ({
+        ...r,
+        total_entries: Number(r.total_entries || 0),
+        selesai_entries: Number(r.selesai_entries || 0),
+        today_entries: Number(r.today_entries || 0)
+      }));
+
+      let targetTenants = [];
+      if (tenantId) {
+        const match = byTenant.find(t => t.tenant_id === tenantId);
+        targetTenants = match ? [match] : [{ tenant_id: tenantId, tenant_name: "", faskes_code: "" }];
+      } else {
+        targetTenants = byTenant.filter(t => t.total_entries > 0).slice(0, 5);
+      }
+
+      const rows = [];
+      for (const t of targetTenants) {
+        const recs = await entryStore.queryEntries(t.tenant_id, {
+          q,
+          kategori,
+          status,
+          startDate,
+          endDate,
+          limit,
+          offset: tenantId ? offset : 0,
+          maxFiles: tenantId ? 7 : 2
+        });
+        for (const r of recs) {
+          rows.push({
+            ...r,
+            tenant_id: t.tenant_id,
+            tenant_name: t.tenant_name || "",
+            faskes_code: t.faskes_code || ""
+          });
+        }
+      }
+      rows.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+
+      const scopedRows = tenantId ? byTenant.filter(t => t.tenant_id === tenantId) : byTenant;
+      const total = scopedRows.reduce((s, r) => s + r.total_entries, 0);
+      const selesai = scopedRows.reduce((s, r) => s + r.selesai_entries, 0);
+      const today = scopedRows.reduce((s, r) => s + r.today_entries, 0);
+
+      return sendJson(res, 200, {
+        success: true,
+        byTenant,
+        data: rows.slice(0, limit),
+        stats: { total, selesai, today },
+        storage: "r2"
+      });
+    }
 
     const byTenant = await db.prepare(`
       SELECT t.id AS tenant_id, t.name AS tenant_name, t.faskes_code,
