@@ -1248,7 +1248,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           `👤 <b>${escapeTgHtml(ctx.tenant.name || ctx.user.full_name || "Client")}</b>`,
           `📧 ${escapeTgHtml(ctx.user.email || "-")}`,
           ``,
-          `<blockquote>${escapeTgHtml(text)}</blockquote>`
+          `<blockquote>${escapeTgHtml(text)}</blockquote>`,
+          ``,
+          `<i>Balas (Reply) pesan ini untuk membalas ke user.</i>`
         ].join("\n");
 
         const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
