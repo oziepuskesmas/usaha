@@ -1229,6 +1229,59 @@ tbody tr:hover td { background: var(--p-table-hover); }
   color: var(--p-text) !important;
 }
 
+.acc-identity-card {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--p-subtle);
+  border: 1px solid var(--p-border);
+}
+
+.acc-identity-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.acc-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.acc-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border);
+  min-width: 0;
+}
+
+.acc-info-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-muted);
+}
+
+.acc-info-val {
+  font-size: 13.5px;
+  color: var(--p-text);
+  overflow-wrap: anywhere;
+}
+
+.acc-section-divider {
+  height: 1px;
+  background: var(--p-border);
+  margin: 22px 0;
+}
+
 .enco-swal-popup .swal2-styled:hover {
   filter: brightness(1.08) !important;
 }

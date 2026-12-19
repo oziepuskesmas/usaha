@@ -14,8 +14,7 @@ const MENU_LABELS = {
 const TAB_EYEBROWS = {
   entries: "REKAM HASIL ENTRY PASIEN",
   devices: "MANAJEMEN PERANGKAT TERHUBUNG",
-  account: "IDENTITAS FASKES & HAK AKSES",
-  upgrade: "AKTIVASI & PERPANJANGAN PAKET"
+  account: "AKUN, PAKET & TAGIHAN"
 };
 
 let currentEntries = [];
@@ -148,24 +147,25 @@ async function apiFetch(url, opts = {}) {
 }
 
 function switchTab(target) {
+  const normalized = target === "upgrade" ? "account" : target;
   document.querySelectorAll(".tab-btn").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === target);
+    b.classList.toggle("active", b.dataset.tab === normalized);
   });
-  ["entries", "devices", "account", "upgrade"].forEach(t => {
+  ["entries", "devices", "account"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
-    if (el) el.hidden = t !== target;
+    if (el) el.hidden = t !== normalized;
   });
   const eyebrow = document.getElementById("hdr-page-eyebrow");
-  if (eyebrow) eyebrow.textContent = TAB_EYEBROWS[target] || "CONTROL PANEL PUSKESMAS";
+  if (eyebrow) eyebrow.textContent = TAB_EYEBROWS[normalized] || "CONTROL PANEL PUSKESMAS";
 }
 
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-document.getElementById("lh-cta")?.addEventListener("click", () => switchTab("upgrade"));
+document.getElementById("lh-cta")?.addEventListener("click", () => switchTab("account"));
 document.getElementById("kpi-card-devices")?.addEventListener("click", () => switchTab("devices"));
-document.getElementById("kpi-card-upgrade")?.addEventListener("click", () => switchTab("upgrade"));
+document.getElementById("kpi-card-upgrade")?.addEventListener("click", () => switchTab("account"));
 
 window.setupSessionGuard?.({ logoutBtnId: "btn-logout", idleTimeoutMs: 60 * 60 * 1000 });
 
@@ -261,13 +261,6 @@ async function loadOverview() {
   document.getElementById("acc-faskes").textContent = tenant.faskes_code || "-";
   document.getElementById("acc-user").textContent = `${user.full_name} (${user.role})`;
   document.getElementById("acc-email").textContent = user.email;
-
-  document.getElementById("acc-menus").innerHTML = Object.entries(MENU_LABELS)
-    .map(([key, label]) => {
-      const unlocked = entitlement.allowedMenus.includes(key);
-      return `<span class="badge ${unlocked ? "badge-pro" : "badge-free"}">${unlocked ? "✓" : "🔒"} ${label}</span>`;
-    })
-    .join("");
 
   const nowMs = Date.now();
   const gridEl = document.getElementById("devices-grid");
@@ -526,37 +519,73 @@ document.getElementById("btn-export-csv")?.addEventListener("click", () => {
   window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
 });
 
-document.getElementById("change-password-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  const msgEl = document.getElementById("cp-msg");
-  const oldPassword = document.getElementById("cp-old").value;
-  const newPassword = document.getElementById("cp-new").value;
-  const confirmPassword = document.getElementById("cp-confirm").value;
-
-  if (newPassword !== confirmPassword) {
-    msgEl.className = "alert alert-err";
-    msgEl.textContent = "Konfirmasi password baru tidak cocok.";
-    msgEl.hidden = false;
-    window.notifyError?.("Gagal", "Konfirmasi password baru tidak cocok.");
-    return;
-  }
-
-  const { ok, data } = await apiFetch("/api/saas/auth/change-password", {
-    method: "POST",
-    body: JSON.stringify({
-      old_password: oldPassword,
-      new_password: newPassword,
-      confirm_password: confirmPassword
-    })
+document.getElementById("btn-open-change-password")?.addEventListener("click", async () => {
+  if (typeof window.Swal?.fire !== "function") return;
+  const result = await window.Swal.fire({
+    title: "Ganti Password",
+    html: `
+      <div style="display:flex;flex-direction:column;gap:10px;text-align:left;margin-top:6px;">
+        <div>
+          <label for="swal-cp-old" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--p-text-soft);">Password Lama</label>
+          <input id="swal-cp-old" class="input" type="password" placeholder="Masukkan password lama" autocomplete="current-password" />
+        </div>
+        <div>
+          <label for="swal-cp-new" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--p-text-soft);">Password Baru (min. 6 karakter)</label>
+          <input id="swal-cp-new" class="input" type="password" minlength="6" placeholder="Masukkan password baru" autocomplete="new-password" />
+        </div>
+        <div>
+          <label for="swal-cp-confirm" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--p-text-soft);">Konfirmasi Password Baru</label>
+          <input id="swal-cp-confirm" class="input" type="password" minlength="6" placeholder="Ulangi password baru" autocomplete="new-password" />
+        </div>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: "Simpan Password",
+    cancelButtonText: "Batal",
+    reverseButtons: true,
+    focusConfirm: false,
+    customClass: { popup: "enco-swal-popup" },
+    didOpen: () => {
+      document.getElementById("swal-cp-old")?.focus();
+    },
+    preConfirm: async () => {
+      const oldPassword = document.getElementById("swal-cp-old")?.value || "";
+      const newPassword = document.getElementById("swal-cp-new")?.value || "";
+      const confirmPassword = document.getElementById("swal-cp-confirm")?.value || "";
+      if (!oldPassword || !newPassword || !confirmPassword) {
+        window.Swal.showValidationMessage("Semua kolom password wajib diisi.");
+        return false;
+      }
+      if (newPassword.length < 6) {
+        window.Swal.showValidationMessage("Password baru minimal 6 karakter.");
+        return false;
+      }
+      if (newPassword !== confirmPassword) {
+        window.Swal.showValidationMessage("Konfirmasi password baru tidak cocok.");
+        return false;
+      }
+      try {
+        const { ok, data } = await apiFetch("/api/saas/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({
+            old_password: oldPassword,
+            new_password: newPassword,
+            confirm_password: confirmPassword
+          })
+        });
+        if (!ok) {
+          window.Swal.showValidationMessage(data?.error || "Gagal mengganti password.");
+          return false;
+        }
+        return data;
+      } catch (err) {
+        window.Swal.showValidationMessage(err?.message || "Gagal terhubung ke server.");
+        return false;
+      }
+    }
   });
-  msgEl.className = ok ? "alert" : "alert alert-err";
-  msgEl.textContent = ok ? (data.message || "Password berhasil diperbarui.") : (data.error || "Gagal mengganti password.");
-  msgEl.hidden = false;
-  if (ok) {
-    window.notifySuccess?.("Berhasil", "Password akun berhasil diperbarui.");
-    e.target.reset();
-  } else {
-    window.notifyError?.("Gagal", data.error || "Gagal mengganti password.");
+  if (result.isConfirmed) {
+    window.notifySuccess?.("Berhasil", result.value?.message || "Password akun berhasil diperbarui.");
   }
 });
 
@@ -632,7 +661,6 @@ document.querySelectorAll(".btn-order-pkg").forEach(btn => {
 
 loadOverview();
 loadEntries();
-loadUsers();
 loadOrders();
 handlePaymentReturn();
 
