@@ -920,8 +920,18 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const now = new Date().toISOString();
     if (entryStore) {
       const normalized = [];
+      let skipped = 0;
       for (const item of list) {
         if (!item || (!item.nik && !item.nama && !item.no_tiket && !item.nomor_tiket)) continue;
+        const statusPelayanan = String(item.status_pelayanan || "").trim();
+        // Hanya rekam data yang sudah selesai diperiksa / selesai pelayanan
+        if (!statusPelayanan.toLowerCase().includes("selesai")) {
+          skipped++;
+          continue;
+        }
+        const rawDetails = item.raw_details
+          ? (typeof item.raw_details === "string" ? item.raw_details : JSON.stringify(item.raw_details))
+          : "";
         normalized.push({
           user_id: ctx.user.id,
           petugas_name: String(item.petugas_enco || item.petugas_name || ctx.user.full_name || "").trim(),
@@ -930,11 +940,15 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           kategori: String(item.kategori || item.category || "UMUM").trim().toUpperCase(),
           no_tiket: String(item.no_tiket || item.nomor_tiket || item.ticketNumber || "").trim(),
           status_pendaftaran: String(item.status_pendaftaran || "Sudah Terdaftar").trim(),
-          status_pelayanan: String(item.status_pelayanan || "").trim(),
+          status_pelayanan: statusPelayanan,
           tanggal_daftar: String(item.tanggal_daftar || "").trim().slice(0, 10),
           tanggal_pelayanan: String(item.tanggal_pelayanan || item.attendDate || "").trim().slice(0, 10),
+          raw_details: rawDetails,
           dedup_key: computeEntryDedupKey(item)
         });
+      }
+      if (normalized.length === 0) {
+        return sendJson(res, 200, { success: true, inserted: 0, updated: 0, skipped, total: 0, storage: "r2" });
       }
       const { inserted, updated, summaries } = await entryStore.upsertEntries(ctx.tenant.id, normalized, now);
       const summaryStmt = db.prepare(`
@@ -948,7 +962,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       for (const s of summaries) {
         await summaryStmt.run(ctx.tenant.id, s.entryDate, s.totalCount, s.selesaiCount, s.lastEntryAt);
       }
-      return sendJson(res, 200, { success: true, inserted, updated, total: inserted + updated, storage: "r2" });
+      return sendJson(res, 200, { success: true, inserted, updated, skipped, total: inserted + updated, storage: "r2" });
     }
 
     const insertStmt = db.prepare(`
@@ -1094,27 +1108,31 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
 
     if (entryStore) {
-      const rows = await entryStore.queryEntries(ctx.tenant.id, {
+      // Hanya tampilkan data yang sudah selesai diperiksa / selesai pelayanan
+      const allCompleted = await entryStore.queryEntries(ctx.tenant.id, {
         q,
         kategori,
-        status,
+        status: "SELESAI",
         startDate,
         endDate,
-        limit,
-        offset
+        limit: 5000,
+        offset: 0,
+        maxFiles: startDate || endDate || q ? 62 : 31
       });
+      const rows = allCompleted.slice(offset, offset + limit);
       const sumRow = await db.prepare(`
-        SELECT COALESCE(SUM(total_count), 0) AS total,
-               COALESCE(SUM(selesai_count), 0) AS selesai
+        SELECT COALESCE(SUM(selesai_count), 0) AS selesai
         FROM entry_daily_summary
         WHERE tenant_id = ?
       `).get(ctx.tenant.id);
+      const selesaiTotal = Number(sumRow?.selesai || 0);
       return sendJson(res, 200, {
         success: true,
         data: rows,
+        totalFiltered: allCompleted.length,
         stats: {
-          total: Number(sumRow?.total || 0),
-          selesai: Number(sumRow?.selesai || 0),
+          total: selesaiTotal,
+          selesai: selesaiTotal,
           usedToday: ctx.entitlement.usedToday
         },
         storage: "r2"
@@ -1151,6 +1169,34 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         selesai: doneRow.cnt,
         usedToday: ctx.entitlement.usedToday
       }
+    });
+  }
+
+  // ── 7b. Auth: Hapus Semua Rekam Hasil Entry (wajib konfirmasi "Saya Yakin") ──
+  if (method === "DELETE" && pathname === "/api/saas/entries") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const confirmText = String(urlObj.searchParams.get("confirm") || body?.confirm_text || "");
+    if (confirmText !== "Saya Yakin") {
+      return sendJson(res, 400, {
+        success: false,
+        error: "Konfirmasi harus diketik persis: Saya Yakin"
+      });
+    }
+
+    let deletedFiles = 0;
+    if (entryStore && typeof entryStore.deleteAllEntries === "function") {
+      deletedFiles = await entryStore.deleteAllEntries(ctx.tenant.id);
+    }
+    try {
+      await db.prepare("DELETE FROM entry_daily_summary WHERE tenant_id = ?").run(ctx.tenant.id);
+    } catch (_) {}
+    await db.prepare("DELETE FROM entry_logs WHERE tenant_id = ?").run(ctx.tenant.id);
+
+    return sendJson(res, 200, {
+      success: true,
+      deletedFiles,
+      message: "Semua data rekam hasil entry berhasil dihapus."
     });
   }
 

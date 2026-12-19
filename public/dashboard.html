@@ -6,7 +6,7 @@
   <title>Control Panel Puskesmas — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
-  <link rel="stylesheet" href="/panel.css?v=4" />
+  <link rel="stylesheet" href="/panel.css?v=5" />
 </head>
 <body>
   <div class="app-shell is-collapsed">
@@ -191,26 +191,54 @@
         <section id="tab-entries" class="panel-card">
           <div class="cp-toolbar">
             <div>
-              <h3>Rekam Hasil Entry Pasien</h3>
-              <p class="cp-toolbar-sub">Riwayat entry yang disinkronkan secara otomatis dari ENCO APK &amp; Extension.</p>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3>Rekam Hasil Entry Pasien</h3>
+                <span class="badge badge-pro" style="font-size:10px;">Selesai Diperiksa</span>
+              </div>
+              <p class="cp-toolbar-sub">Hanya menampilkan &amp; merekam data pasien yang sudah selesai diperiksa beserta data pemeriksaannya.</p>
             </div>
             <div class="cp-toolbar-actions">
-              <div class="filter-pills" id="entry-status-pills">
-                <button type="button" class="filter-pill is-active" data-status="ALL">Semua</button>
-                <button type="button" class="filter-pill" data-status="DONE">Selesai</button>
-                <button type="button" class="filter-pill" data-status="OTHER">Belum Selesai</button>
-              </div>
-              <select id="entry-kategori" class="select" style="width: 130px;">
+              <select id="entry-kategori" class="select" style="width: 136px;" aria-label="Filter kategori">
                 <option value="ALL">Semua Kategori</option>
                 <option value="UMUM">UMUM</option>
                 <option value="SEKOLAH">SEKOLAH</option>
               </select>
-              <input id="entry-start-date" type="date" class="input" style="width: 142px;" title="Dari tanggal" />
-              <input id="entry-end-date" type="date" class="input" style="width: 142px;" title="Sampai tanggal" />
-              <input id="entry-search" class="input" style="width: 200px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
-              <button id="btn-export-csv" class="btn btn-secondary btn-sm" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span>Export CSV</span>
+              <div class="entry-date-group">
+                <label for="entry-start-date" class="entry-date-label">Dari</label>
+                <input id="entry-start-date" type="date" class="input" style="width: 140px;" title="Filter dari tanggal entry" />
+              </div>
+              <div class="entry-date-group">
+                <label for="entry-end-date" class="entry-date-label">s/d</label>
+                <input id="entry-end-date" type="date" class="input" style="width: 140px;" title="Filter sampai tanggal entry" />
+              </div>
+              <input id="entry-search" class="input" style="width: 195px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+              <button id="btn-reset-entry-filter" class="btn btn-secondary btn-sm" type="button" title="Reset filter">Reset</button>
+
+              <div class="export-wrap" id="export-wrap">
+                <button id="btn-export-menu" class="btn btn-secondary btn-sm" type="button" aria-expanded="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Export</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="export-popover" class="export-popover" hidden role="menu">
+                  <button type="button" class="export-item" data-export="xlsx">
+                    <span class="export-ext export-ext--xlsx">XLSX</span>
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" class="export-item" data-export="pdf">
+                    <span class="export-ext export-ext--pdf">PDF</span>
+                    <span>Dokumen (.pdf)</span>
+                  </button>
+                  <button type="button" class="export-item" data-export="csv">
+                    <span class="export-ext export-ext--csv">CSV</span>
+                    <span>Spreadsheet (.csv)</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="btn-delete-all-entries" class="btn btn-danger btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                <span>Hapus Semua</span>
               </button>
             </div>
           </div>
@@ -218,13 +246,13 @@
             <table>
               <thead>
                 <tr>
-                  <th>Waktu</th>
+                  <th>Waktu Entry</th>
                   <th>Nama Pasien</th>
                   <th>NIK</th>
                   <th>Kategori</th>
                   <th>No. Tiket</th>
-                  <th>Pendaftaran</th>
-                  <th>Pelayanan</th>
+                  <th>Tgl Periksa</th>
+                  <th>Status &amp; Data Periksa</th>
                   <th>Petugas</th>
                 </tr>
               </thead>
@@ -232,6 +260,10 @@
                 <tr><td colspan="8" class="empty-state">Memuat data...</td></tr>
               </tbody>
             </table>
+          </div>
+          <div id="entries-pagination" class="entries-pagination" hidden>
+            <div id="entries-page-info" class="entries-page-info">Menampilkan 0 data</div>
+            <div id="entries-page-buttons" class="entries-page-buttons"></div>
           </div>
         </section>
 
@@ -388,8 +420,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=3"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/dashboard.js?v=13"></script>
+  <script src="/dashboard.js?v=14"></script>
 </body>
 </html>

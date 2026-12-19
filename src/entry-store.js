@@ -11,7 +11,7 @@ function getEffectiveDate(item, fallbackDate) {
 }
 
 function isSelesaiStatus(statusPelayanan) {
-  return String(statusPelayanan || "").includes("Selesai");
+  return String(statusPelayanan || "").toLowerCase().includes("selesai");
 }
 
 function getDailyObjectKey(tenantId, dateStr) {
@@ -123,6 +123,7 @@ function createR2EntryStore(bucket) {
             status_pelayanan: mergeNonEmpty(prev.status_pelayanan || "", item.status_pelayanan || ""),
             tanggal_daftar: mergeNonEmpty(prev.tanggal_daftar || "", item.tanggal_daftar || ""),
             tanggal_pelayanan: mergeNonEmpty(prev.tanggal_pelayanan || "", item.tanggal_pelayanan || ""),
+            raw_details: mergeNonEmpty(prev.raw_details || "", item.raw_details || ""),
             dedup_key: mergeNonEmpty(prev.dedup_key || "", item.dedup_key || "")
           };
           if (records[idx].dedup_key) byDedup.set(records[idx].dedup_key, idx);
@@ -142,6 +143,7 @@ function createR2EntryStore(bucket) {
             status_pelayanan: item.status_pelayanan || "",
             tanggal_daftar: item.tanggal_daftar || "",
             tanggal_pelayanan: item.tanggal_pelayanan || "",
+            raw_details: item.raw_details || "",
             dedup_key: item.dedup_key || "",
             created_at: nowIso
           };
@@ -224,10 +226,32 @@ function createR2EntryStore(bucket) {
     return out.slice(offset, offset + limit);
   }
 
+  async function deleteAllEntries(tenantId) {
+    if (typeof bucket.list !== "function" || typeof bucket.delete !== "function") return 0;
+    const prefix = buildTenantPrefix(tenantId);
+    let deleted = 0;
+    let cursor = undefined;
+    for (let page = 0; page < 20; page++) {
+      const listed = await bucket.list({ prefix, cursor, limit: 1000 });
+      const objs = Array.isArray(listed?.objects) ? listed.objects : [];
+      if (objs.length > 0) {
+        const keys = objs.map(o => o.key).filter(Boolean);
+        if (keys.length > 0) {
+          await bucket.delete(keys);
+          deleted += keys.length;
+        }
+      }
+      if (!listed?.truncated || !listed?.cursor) break;
+      cursor = listed.cursor;
+    }
+    return deleted;
+  }
+
   return {
     upsertEntries,
     queryEntries,
-    listDayDates
+    listDayDates,
+    deleteAllEntries
   };
 }
 

@@ -18,7 +18,8 @@ const TAB_EYEBROWS = {
 };
 
 let currentEntries = [];
-let entryStatusFilter = "ALL";
+const ENTRIES_PAGE_SIZE = 10;
+let entriesPage = 1;
 let forcedNoticeShown = false;
 let latestAnnouncements = [];
 let currentUserRole = "";
@@ -360,17 +361,72 @@ window.kickDevice = async id => {
   loadOverview();
 };
 
+function formatExamSummaryCell(r) {
+  const statusBadge = `<span class="badge badge-pro">${escHtml(r.status_pelayanan || "Selesai Pelayanan")}</span>`;
+  let rawObj = null;
+  if (r.raw_details) {
+    try {
+      rawObj = typeof r.raw_details === "string" ? JSON.parse(r.raw_details) : r.raw_details;
+    } catch (_) {
+      rawObj = null;
+    }
+  }
+  const hasDetail = Boolean(r.raw_details && String(r.raw_details).trim() !== "" && String(r.raw_details).trim() !== "{}");
+  if (!hasDetail) return statusBadge;
+  const previewKeys = rawObj && typeof rawObj === "object" ? Object.keys(rawObj).slice(0, 2) : [];
+  const preview = previewKeys.length
+    ? `<div style="font-size:11px;color:var(--p-muted);margin-top:3px;">${previewKeys.map(k => `${escHtml(k)}: ${escHtml(String(rawObj[k] ?? "-").slice(0, 24))}`).join(" · ")}</div>`
+    : "";
+  return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${statusBadge}<button type="button" class="btn btn-secondary btn-sm" style="min-height:22px;padding:1px 7px;font-size:11px;" data-view-entry="${escHtml(r.id)}">Detail</button></div>${preview}`;
+}
+
+function renderEntriesPagination(totalRows, totalPages) {
+  const wrap = document.getElementById("entries-pagination");
+  const info = document.getElementById("entries-page-info");
+  const btns = document.getElementById("entries-page-buttons");
+  if (!wrap || !info || !btns) return;
+
+  if (totalRows === 0) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  const start = (entriesPage - 1) * ENTRIES_PAGE_SIZE + 1;
+  const end = Math.min(totalRows, entriesPage * ENTRIES_PAGE_SIZE);
+  info.textContent = `Menampilkan ${start}–${end} dari ${totalRows} data selesai`;
+
+  const pages = [];
+  const pushPage = p => { if (!pages.includes(p) && p >= 1 && p <= totalPages) pages.push(p); };
+  pushPage(1);
+  for (let p = entriesPage - 1; p <= entriesPage + 1; p++) pushPage(p);
+  pushPage(totalPages);
+  pages.sort((a, b) => a - b);
+
+  let html = `<button type="button" class="page-btn" data-page="${entriesPage - 1}" ${entriesPage <= 1 ? "disabled" : ""}>‹</button>`;
+  let last = 0;
+  for (const p of pages) {
+    if (last && p - last > 1) {
+      html += `<span class="page-ellipsis">…</span>`;
+    }
+    html += `<button type="button" class="page-btn ${p === entriesPage ? "is-active" : ""}" data-page="${p}">${p}</button>`;
+    last = p;
+  }
+  html += `<button type="button" class="page-btn" data-page="${entriesPage + 1}" ${entriesPage >= totalPages ? "disabled" : ""}>›</button>`;
+  btns.innerHTML = html;
+}
+
 function renderEntriesTable() {
-  const rows = currentEntries.filter(r => {
-    const isDone = String(r.status_pelayanan || "").includes("Selesai");
-    if (entryStatusFilter === "DONE") return isDone;
-    if (entryStatusFilter === "OTHER") return !isDone;
-    return true;
-  });
+  const totalRows = currentEntries.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / ENTRIES_PAGE_SIZE));
+  if (entriesPage > totalPages) entriesPage = totalPages;
+  if (entriesPage < 1) entriesPage = 1;
+
+  const startIdx = (entriesPage - 1) * ENTRIES_PAGE_SIZE;
+  const pageRows = currentEntries.slice(startIdx, startIdx + ENTRIES_PAGE_SIZE);
 
   const tbody = document.getElementById("entries-tbody");
-  tbody.innerHTML = rows.length
-    ? rows
+  tbody.innerHTML = pageRows.length
+    ? pageRows
         .map(
           r => `
           <tr>
@@ -378,22 +434,25 @@ function renderEntriesTable() {
             <td><strong>${escHtml(r.nama || "-")}</strong></td>
             <td class="mono">${escHtml(r.nik || "-")}</td>
             <td>${escHtml(r.kategori || "UMUM")}</td>
-            <td>${escHtml(r.no_tiket || "-")}</td>
-            <td>${escHtml(r.status_pendaftaran || "-")}</td>
-            <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${escHtml(r.status_pelayanan || "-")}</span></td>
+            <td class="mono">${escHtml(r.no_tiket || "-")}</td>
+            <td>${escHtml(r.tanggal_pelayanan || r.tanggal_daftar || String(r.created_at || "").slice(0, 10) || "-")}</td>
+            <td>${formatExamSummaryCell(r)}</td>
             <td>${escHtml(r.petugas_name || "-")}</td>
           </tr>
         `
         )
         .join("")
-    : `<tr><td colspan="8" class="empty-state">Tidak ada hasil entry yang sesuai filter.</td></tr>`;
+    : `<tr><td colspan="8" class="empty-state">Belum ada data pemeriksaan yang selesai pada filter ini.</td></tr>`;
+
+  renderEntriesPagination(totalRows, totalPages);
 }
 
-async function loadEntries(q = "") {
+async function loadEntries(q = "", resetPage = false) {
+  if (resetPage) entriesPage = 1;
   const kat = document.getElementById("entry-kategori")?.value || "ALL";
   const startD = document.getElementById("entry-start-date")?.value || "";
   const endD = document.getElementById("entry-end-date")?.value || "";
-  const qs = new URLSearchParams({ limit: "100" });
+  const qs = new URLSearchParams({ limit: "2000", status: "SELESAI" });
   if (q) qs.set("q", q);
   if (kat !== "ALL") qs.set("kategori", kat);
   if (startD) qs.set("start_date", startD);
@@ -401,18 +460,52 @@ async function loadEntries(q = "") {
 
   const { ok, data } = await apiFetch(`/api/saas/entries?${qs.toString()}`);
   if (!ok || !data.success) return;
-  currentEntries = data.data || [];
-  document.getElementById("st-total-entries").textContent = data.stats?.total ?? 0;
-  document.getElementById("st-selesai-entries").textContent = `${data.stats?.selesai ?? 0} selesai pelayanan`;
+  currentEntries = (data.data || []).filter(r =>
+    String(r.status_pelayanan || "").toLowerCase().includes("selesai")
+  );
+  const doneTotal = data.stats?.selesai ?? currentEntries.length;
+  document.getElementById("st-total-entries").textContent = doneTotal;
+  document.getElementById("st-selesai-entries").textContent = `${doneTotal} selesai diperiksa`;
   renderEntriesTable();
 }
 
-document.querySelectorAll("#entry-status-pills .filter-pill").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("#entry-status-pills .filter-pill").forEach(b => b.classList.remove("is-active"));
-    btn.classList.add("is-active");
-    entryStatusFilter = btn.dataset.status || "ALL";
-    renderEntriesTable();
+document.getElementById("entries-page-buttons")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-page]");
+  if (!btn || btn.disabled) return;
+  entriesPage = Number(btn.dataset.page || 1);
+  renderEntriesTable();
+});
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-view-entry]");
+  if (!btn) return;
+  const id = btn.dataset.viewEntry;
+  const rec = currentEntries.find(x => String(x.id) === String(id));
+  if (!rec || !window.Swal?.fire) return;
+  let bodyHtml = "";
+  try {
+    const parsed = typeof rec.raw_details === "string" ? JSON.parse(rec.raw_details) : rec.raw_details;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      bodyHtml = Object.entries(parsed)
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--p-border);font-size:12.5px;"><span style="color:var(--p-muted);">${escHtml(k)}</span><strong style="color:var(--p-text);text-align:right;overflow-wrap:anywhere;">${escHtml(typeof v === "object" ? JSON.stringify(v) : String(v ?? "-"))}</strong></div>`)
+        .join("");
+    } else {
+      bodyHtml = `<pre style="text-align:left;white-space:pre-wrap;font-size:12px;margin:0;">${escHtml(String(rec.raw_details || "-"))}</pre>`;
+    }
+  } catch (_) {
+    bodyHtml = `<pre style="text-align:left;white-space:pre-wrap;font-size:12px;margin:0;">${escHtml(String(rec.raw_details || "-"))}</pre>`;
+  }
+  const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
+  window.Swal.fire({
+    title: rec.nama || "Detail Pemeriksaan",
+    html: `<div style="text-align:left;max-height:360px;overflow-y:auto;padding-right:4px;">
+      <div style="font-size:12px;color:var(--p-muted);margin-bottom:10px;">NIK: <strong style="color:var(--p-text);">${escHtml(rec.nik || "-")}</strong> · Tiket: <strong style="color:var(--p-text);">${escHtml(rec.no_tiket || "-")}</strong></div>
+      ${bodyHtml}
+    </div>`,
+    background: tc.background,
+    color: tc.color,
+    confirmButtonText: "Tutup",
+    customClass: { popup: "enco-swal-popup" }
   });
 });
 
@@ -567,13 +660,35 @@ async function handlePaymentReturn() {
 }
 
 document.getElementById("entry-search")?.addEventListener("input", e => {
-  loadEntries(e.target.value);
+  loadEntries(e.target.value, true);
 });
 ["entry-kategori", "entry-start-date", "entry-end-date"].forEach(id => {
   document.getElementById(id)?.addEventListener("change", () => {
-    loadEntries(document.getElementById("entry-search")?.value || "");
+    loadEntries(document.getElementById("entry-search")?.value || "", true);
   });
 });
+document.getElementById("btn-reset-entry-filter")?.addEventListener("click", () => {
+  const kat = document.getElementById("entry-kategori");
+  const sd = document.getElementById("entry-start-date");
+  const ed = document.getElementById("entry-end-date");
+  const q = document.getElementById("entry-search");
+  if (kat) kat.value = "ALL";
+  if (sd) sd.value = "";
+  if (ed) ed.value = "";
+  if (q) q.value = "";
+  loadEntries("", true);
+});
+
+function formatExamDetailsPlain(raw) {
+  if (!raw) return "-";
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object") {
+      return Object.entries(parsed).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" | ");
+    }
+  } catch (_) {}
+  return String(raw);
+}
 
 function csvCell(val, forceText = false) {
   let s = String(val ?? "");
@@ -583,23 +698,35 @@ function csvCell(val, forceText = false) {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-document.getElementById("btn-export-csv")?.addEventListener("click", () => {
-  if (!currentEntries.length) {
-    window.notifyError?.("Data Kosong", "Belum ada data untuk diexport.");
-    return;
-  }
-  const header = ["Waktu", "Nama", "NIK", "Kategori", "No Tiket", "Status Pendaftaran", "Status Pelayanan", "Petugas"];
-  const rows = currentEntries.map(r => [
-    csvCell(r.created_at || ""),
-    csvCell(r.nama || ""),
-    csvCell(r.nik || "", true),
-    csvCell(r.kategori || ""),
-    csvCell(r.no_tiket || ""),
-    csvCell(r.status_pendaftaran || ""),
-    csvCell(r.status_pelayanan || ""),
-    csvCell(r.petugas_name || "")
-  ]);
-  const csv = [header.join(","), ...rows.map(r => r.join(","))].join("\n");
+function getExportRows() {
+  return currentEntries.map(r => ({
+    waktu: formatDateTime24(r.created_at),
+    nama: r.nama || "",
+    nik: r.nik || "",
+    kategori: r.kategori || "UMUM",
+    no_tiket: r.no_tiket || "",
+    tgl_periksa: r.tanggal_pelayanan || r.tanggal_daftar || String(r.created_at || "").slice(0, 10),
+    status: r.status_pelayanan || "Selesai Pelayanan",
+    data_periksa: formatExamDetailsPlain(r.raw_details),
+    petugas: r.petugas_name || ""
+  }));
+}
+
+function exportEntriesCsv() {
+  const rows = getExportRows();
+  const header = ["Waktu Entry", "Nama Pasien", "NIK", "Kategori", "No Tiket", "Tgl Periksa", "Status Pelayanan", "Data Periksa", "Petugas"];
+  const lines = rows.map(r => [
+    csvCell(r.waktu),
+    csvCell(r.nama),
+    csvCell(r.nik, true),
+    csvCell(r.kategori),
+    csvCell(r.no_tiket),
+    csvCell(r.tgl_periksa),
+    csvCell(r.status),
+    csvCell(r.data_periksa),
+    csvCell(r.petugas)
+  ].join(","));
+  const csv = [header.join(","), ...lines].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -608,6 +735,141 @@ document.getElementById("btn-export-csv")?.addEventListener("click", () => {
   a.click();
   URL.revokeObjectURL(url);
   window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
+}
+
+function exportEntriesXlsx() {
+  if (!window.XLSX) {
+    window.notifyError?.("Gagal Export XLSX", "Library Excel belum termuat. Coba refresh halaman.");
+    return;
+  }
+  const rows = getExportRows().map(r => ({
+    "Waktu Entry": r.waktu,
+    "Nama Pasien": r.nama,
+    "NIK": String(r.nik || ""),
+    "Kategori": r.kategori,
+    "No Tiket": r.no_tiket,
+    "Tgl Periksa": r.tgl_periksa,
+    "Status Pelayanan": r.status,
+    "Data Periksa": r.data_periksa,
+    "Petugas": r.petugas
+  }));
+  const ws = window.XLSX.utils.json_to_sheet(rows);
+  const wb = window.XLSX.utils.book_new();
+  window.XLSX.utils.book_append_sheet(wb, ws, "Hasil Entry");
+  window.XLSX.writeFile(wb, `rekap-entry-enco-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  window.notifyToast?.("success", "Rekap Excel (.xlsx) berhasil diunduh.");
+}
+
+function exportEntriesPdf() {
+  const JsPDF = window.jspdf?.jsPDF;
+  if (!JsPDF) {
+    window.notifyError?.("Gagal Export PDF", "Library PDF belum termuat. Coba refresh halaman.");
+    return;
+  }
+  const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const tenantName = document.getElementById("hdr-tenant-name")?.textContent || "Puskesmas";
+  doc.setFontSize(14);
+  doc.text(`Rekam Hasil Entry Pasien — ${tenantName}`, 14, 14);
+  doc.setFontSize(9);
+  doc.text(`Hanya data selesai diperiksa · Total: ${currentEntries.length} data · Dicetak: ${formatDateTime24(new Date().toISOString())}`, 14, 20);
+  const body = getExportRows().map(r => [
+    r.waktu, r.nama, r.nik, r.kategori, r.no_tiket, r.tgl_periksa, r.status, r.petugas
+  ]);
+  doc.autoTable({
+    startY: 24,
+    head: [["Waktu Entry", "Nama Pasien", "NIK", "Kategori", "No Tiket", "Tgl Periksa", "Status", "Petugas"]],
+    body,
+    styles: { fontSize: 7.5, cellPadding: 2 },
+    headStyles: { fillColor: [37, 99, 235] }
+  });
+  doc.save(`rekap-entry-enco-${new Date().toISOString().slice(0, 10)}.pdf`);
+  window.notifyToast?.("success", "Rekap PDF berhasil diunduh.");
+}
+
+(function setupExportMenu() {
+  const wrap = document.getElementById("export-wrap");
+  const btn = document.getElementById("btn-export-menu");
+  const pop = document.getElementById("export-popover");
+  if (!wrap || !btn || !pop) return;
+
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(Boolean(open)));
+  }
+
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    setOpen(pop.hidden);
+  });
+
+  pop.addEventListener("click", e => {
+    const item = e.target.closest("[data-export]");
+    if (!item) return;
+    setOpen(false);
+    if (!currentEntries.length) {
+      window.notifyError?.("Data Kosong", "Belum ada data selesai diperiksa untuk diexport.");
+      return;
+    }
+    const fmt = item.dataset.export;
+    if (fmt === "xlsx") exportEntriesXlsx();
+    else if (fmt === "pdf") exportEntriesPdf();
+    else exportEntriesCsv();
+  });
+
+  document.addEventListener("click", e => {
+    if (!pop.hidden && !wrap.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !pop.hidden) setOpen(false);
+  });
+})();
+
+document.getElementById("btn-delete-all-entries")?.addEventListener("click", async () => {
+  if (!window.Swal?.fire) return;
+  const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
+  const result = await window.Swal.fire({
+    icon: "warning",
+    title: "Hapus Semua Data Entry?",
+    html: `
+      <div style="font-size:13px;line-height:1.5;margin-bottom:10px;">
+        Tindakan ini akan menghapus <strong>seluruh riwayat rekam hasil entry</strong> Puskesmas Anda secara permanen.<br/>
+        Ketik persis <strong style="color:var(--p-red,#f87171);">Saya Yakin</strong> (huruf besar dan kecil harus sama).
+      </div>
+      <input id="swal-del-confirm" class="input" type="text" placeholder="Ketik: Saya Yakin" autocomplete="off" />
+    `,
+    background: tc.background,
+    color: tc.color,
+    showCancelButton: true,
+    confirmButtonText: "Hapus Permanen",
+    cancelButtonText: "Batal",
+    confirmButtonColor: "#dc2626",
+    reverseButtons: true,
+    focusConfirm: false,
+    customClass: { popup: "enco-swal-popup" },
+    didOpen: () => document.getElementById("swal-del-confirm")?.focus(),
+    preConfirm: () => {
+      const val = document.getElementById("swal-del-confirm")?.value || "";
+      if (val !== "Saya Yakin") {
+        window.Swal.showValidationMessage('Harus diketik persis "Saya Yakin" (huruf besar/kecil harus sama).');
+        return false;
+      }
+      return val;
+    }
+  });
+  if (!result.isConfirmed) return;
+
+  const { ok, data } = await apiFetch("/api/saas/entries", {
+    method: "DELETE",
+    body: JSON.stringify({ confirm_text: result.value })
+  });
+  if (ok && data?.success) {
+    window.notifySuccess?.("Berhasil Dihapus", data.message || "Semua data rekam hasil entry berhasil dihapus.");
+    entriesPage = 1;
+    currentEntries = [];
+    loadEntries("", true);
+  } else {
+    window.notifyError?.("Gagal Menghapus", data?.error || "Tidak dapat menghapus data entry.");
+  }
 });
 
 document.getElementById("btn-open-change-password")?.addEventListener("click", async () => {

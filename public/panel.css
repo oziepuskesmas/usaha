@@ -1629,6 +1629,133 @@ tbody tr:hover td { background: var(--p-table-hover); }
   }
 }
 
+/* ── Entries Date Filter, Export Dropdown & Pagination ─────────────────── */
+.entry-date-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.entry-date-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--p-muted);
+}
+
+.export-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.export-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  box-shadow: var(--p-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 60;
+  transform-origin: top right;
+  animation: encoPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.export-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--p-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+.export-item:hover {
+  background: var(--p-elevated);
+}
+.export-ext {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.export-ext--xlsx { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+.export-ext--pdf { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+.export-ext--csv { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+
+.entries-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--p-border);
+}
+.entries-page-info {
+  font-size: 12.5px;
+  color: var(--p-muted);
+  font-weight: 600;
+}
+.entries-page-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--p-border);
+  background: var(--p-subtle);
+  color: var(--p-text-soft);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.page-btn:hover:not(:disabled) {
+  background: var(--p-elevated);
+  border-color: var(--p-border-strong);
+  color: var(--p-text);
+  transform: translateY(-1px);
+}
+.page-btn.is-active {
+  background: var(--p-accent);
+  border-color: var(--p-accent);
+  color: #ffffff;
+}
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.page-ellipsis {
+  color: var(--p-muted);
+  font-size: 13px;
+  padding: 0 4px;
+}
+
 .enco-swal-popup .swal2-styled:hover {
   filter: brightness(1.08) !important;
 }
