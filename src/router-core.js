@@ -31,6 +31,29 @@ async function verifyTurnstileToken(token, remoteIp) {
   }
 }
 
+function validateStrongPassword(pw) {
+  const s = String(pw || "");
+  if (s.length < 6 || !/[A-Z]/.test(s) || !/[^A-Za-z0-9]/.test(s)) {
+    return "Password minimal 6 karakter, wajib ada minimal 1 huruf besar dan 1 karakter spesial.";
+  }
+  return "";
+}
+
+const loginAttemptMap = new Map();
+const webhookDebounceMap = new Map();
+
+function checkLoginRateLimit(key, maxAttempts = 12, windowMs = 5 * 60 * 1000) {
+  const now = Date.now();
+  const entry = loginAttemptMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttemptMap.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= maxAttempts) return false;
+  entry.count += 1;
+  return true;
+}
+
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(data));
@@ -575,6 +598,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   // ── 3. Public: Login (Web & Ekstensi) ────────────────────────────────────
   if (method === "POST" && pathname === "/api/saas/auth/login") {
     const email = String(body.email || "").trim().toLowerCase();
+    const { ip: rateIp } = getClientMeta(req);
+    if (!checkLoginRateLimit(`ip:${rateIp}`, 25, 5 * 60 * 1000) || (email && !checkLoginRateLimit(`em:${email}`, 12, 5 * 60 * 1000))) {
+      return sendJson(res, 429, { success: false, error: "Terlalu banyak percobaan login. Silakan coba lagi beberapa menit." });
+    }
     const password = String(body.password || "");
     const deviceId = String(body.device_id || req.headers["x-device-id"] || "").trim();
     const deviceName = String(body.device_name || req.headers["x-device-name"] || "Browser Extension").trim();
@@ -749,8 +776,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (!oldPassword || !newPassword) {
       return sendJson(res, 400, { success: false, error: "Password lama dan password baru wajib diisi." });
     }
-    if (newPassword.length < 6) {
-      return sendJson(res, 400, { success: false, error: "Password baru minimal 6 karakter." });
+    const pwErr = validateStrongPassword(newPassword);
+    if (pwErr) {
+      return sendJson(res, 400, { success: false, error: pwErr });
     }
     if (newPassword !== confirmPassword) {
       return sendJson(res, 400, { success: false, error: "Konfirmasi password baru tidak cocok." });
@@ -759,8 +787,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 401, { success: false, error: "Password lama tidak sesuai." });
     }
 
+    const nowIso = new Date().toISOString();
     await db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(newPassword), ctx.user.id);
-    return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui." });
+    await db.prepare("UPDATE tenants SET last_kicked_at = ?, last_kicked_by = ? WHERE id = ?")
+      .run(nowIso, "Ganti Password", ctx.tenant.id);
+    return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui. Silakan login kembali." });
   }
 
   // ── 4c. Auth: Logout Perangkat Ekstensi ──────────────────────────────────
@@ -1139,8 +1170,12 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const email = String(body.email || "").trim().toLowerCase();
     const fullName = String(body.full_name || "").trim();
     const password = String(body.password || "");
-    if (!email || !fullName || password.length < 6) {
-      return sendJson(res, 400, { success: false, error: "Nama, email, dan password (min. 6 karakter) wajib diisi." });
+    if (!email || !fullName) {
+      return sendJson(res, 400, { success: false, error: "Nama dan email wajib diisi." });
+    }
+    const pwErr = validateStrongPassword(password);
+    if (pwErr) {
+      return sendJson(res, 400, { success: false, error: pwErr });
     }
     if (await db.prepare("SELECT id FROM users WHERE email = ?").get(email)) {
       return sendJson(res, 409, { success: false, error: "Email sudah digunakan." });
@@ -1177,8 +1212,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (paymentGateway && paymentGateway.isConfigured) {
       try {
         const host = String(req.headers.host || "enco.web.id");
-        const proto = host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https";
-        const origin = `${proto}://${host}`;
+        const rawHost = String(req.headers.host || "").trim().toLowerCase();
+        const isLocal = rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1");
+        const configuredBase = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+        const origin = configuredBase || (isLocal ? `http://${rawHost}` : "https://enco.web.id");
         payment = await paymentGateway.createRedirectPayment({
           orderId,
           amount: pkg.price,
@@ -1236,6 +1273,13 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
     const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(refId);
     if (!order) return sendJson(res, 200, { success: false, error: "Invoice tidak ditemukan." });
+
+    const nowMs = Date.now();
+    const lastCheck = webhookDebounceMap.get(refId) || 0;
+    if (nowMs - lastCheck < 15000) {
+      return sendJson(res, 200, { success: true, verified: order.status === "PAID", debounced: true });
+    }
+    webhookDebounceMap.set(refId, nowMs);
 
     const result = await verifyAndSettleOrder(order, trxId);
     return sendJson(res, 200, { success: true, verified: result.verified });

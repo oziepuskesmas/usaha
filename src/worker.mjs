@@ -27,7 +27,21 @@ export default {
     if (urlObj.pathname.startsWith("/api/")) {
       let body = {};
       if (method === "POST" || method === "PATCH" || method === "PUT") {
+        const MAX_BODY_BYTES = 2 * 1024 * 1024;
+        const contentLen = Number(request.headers.get("content-length") || 0);
+        if (contentLen > MAX_BODY_BYTES) {
+          return new Response(JSON.stringify({ success: false, error: "Ukuran request terlalu besar." }), {
+            status: 413,
+            headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+          });
+        }
         const raw = await request.text();
+        if (raw.length > MAX_BODY_BYTES) {
+          return new Response(JSON.stringify({ success: false, error: "Ukuran request terlalu besar." }), {
+            status: 413,
+            headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+          });
+        }
         if (raw) {
           const ct = (request.headers.get("content-type") || "").toLowerCase();
           if (ct.includes("application/x-www-form-urlencoded")) {
