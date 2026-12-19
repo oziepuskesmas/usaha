@@ -1245,13 +1245,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (botToken && targetChatId) {
       try {
         const tgText = [
-          `💬 <b>ENCO Live Chat</b>`,
-          `🏥 <b>${escapeTgHtml(ctx.tenant.name || "Puskesmas")}</b>` + (ctx.tenant.faskes_code ? ` (<code>${escapeTgHtml(ctx.tenant.faskes_code)}</code>)` : ""),
+          `👤 <b>${escapeTgHtml(ctx.tenant.name || ctx.user.full_name || "Client")}</b>`,
           `📧 ${escapeTgHtml(ctx.user.email || "-")}`,
           ``,
-          escapeTgHtml(text),
-          ``,
-          `<i>Balas (Reply) pesan ini untuk mengirim balasan ke dashboard user.</i>`
+          `<blockquote>${escapeTgHtml(text)}</blockquote>`
         ].join("\n");
 
         const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
