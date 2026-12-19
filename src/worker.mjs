@@ -51,7 +51,9 @@ export default {
         paymentGateway: createIpaymuGateway({
           va: env.IPAYMU_VA,
           apiKey: env.IPAYMU_API_KEY,
-          isSandbox: env.IPAYMU_SANDBOX
+          isSandbox: env.IPAYMU_SANDBOX,
+          relayUrl: env.IPAYMU_RELAY_URL,
+          relaySecret: env.IPAYMU_RELAY_SECRET
         })
       });
 

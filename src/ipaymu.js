@@ -50,6 +50,8 @@ function createIpaymuGateway(options = {}) {
   const va = String(options.va || "").trim();
   const apiKey = String(options.apiKey || "").trim();
   const isSandbox = options.isSandbox === true || options.isSandbox === "true" || options.isSandbox === "1";
+  const relayUrl = String(options.relayUrl || "").trim().replace(/\/+$/, "");
+  const relaySecret = String(options.relaySecret || "").trim();
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const baseUrl = isSandbox ? "https://sandbox.ipaymu.com/api/v2" : "https://my.ipaymu.com/api/v2";
 
@@ -63,16 +65,33 @@ function createIpaymuGateway(options = {}) {
 
   async function post(path, payload) {
     const jsonBody = JSON.stringify(payload);
-    const res = await fetchImpl(`${baseUrl}${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        va,
-        signature: signBody(jsonBody),
-        timestamp: formatTimestamp()
-      },
-      body: jsonBody
-    });
+    const targetUrl = `${baseUrl}${path}`;
+    const ipaymuHeaders = {
+      "Content-Type": "application/json",
+      va,
+      signature: signBody(jsonBody),
+      timestamp: formatTimestamp()
+    };
+
+    const res = relayUrl
+      ? await fetchImpl(`${relayUrl}/relay`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-relay-secret": relaySecret
+          },
+          body: JSON.stringify({
+            url: targetUrl,
+            method: "POST",
+            headers: ipaymuHeaders,
+            body: jsonBody
+          })
+        })
+      : await fetchImpl(targetUrl, {
+          method: "POST",
+          headers: ipaymuHeaders,
+          body: jsonBody
+        });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || Number(data.Status) !== 200 || !data.Data) {
       throw new Error(data.Message || `Request iPaymu gagal (${res.status})`);

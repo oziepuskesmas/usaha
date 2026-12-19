@@ -11,7 +11,9 @@ function createRouter(deps = {}) {
     paymentGateway: deps.paymentGateway || createIpaymuGateway({
       va: process.env.IPAYMU_VA,
       apiKey: process.env.IPAYMU_API_KEY,
-      isSandbox: process.env.IPAYMU_SANDBOX
+      isSandbox: process.env.IPAYMU_SANDBOX,
+      relayUrl: process.env.IPAYMU_RELAY_URL,
+      relaySecret: process.env.IPAYMU_RELAY_SECRET
     })
   });
 }
