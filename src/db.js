@@ -174,39 +174,48 @@ function seedIfEmpty(db) {
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const demoExpires = new Date(now.getTime() + 7 * 86400000).toISOString();
 
-  const adminTenantId = crypto.randomUUID();
-  db.prepare(`
-    INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at)
-    VALUES (?, ?, ?, 'PRO', 'ACTIVE', NULL, 10, ?)
-  `).run(adminTenantId, "ENCO HQ (Admin)", "HQ-001", nowIso);
+  const initAdminEmail = String(process.env.INITIAL_ADMIN_EMAIL || "").trim().toLowerCase();
+  const initAdminPass = String(process.env.INITIAL_ADMIN_PASSWORD || "");
+  if (initAdminEmail && initAdminPass.length >= 10) {
+    const adminTenantId = crypto.randomUUID();
+    db.prepare(`
+      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at)
+      VALUES (?, ?, ?, 'PRO', 'ACTIVE', NULL, 10, ?)
+    `).run(adminTenantId, "ENCO HQ (Admin)", "HQ-001", nowIso);
 
-  db.prepare(`
-    INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
-    VALUES (?, ?, ?, ?, ?, 'SUPERADMIN', 1, ?)
-  `).run(crypto.randomUUID(), adminTenantId, "admin@enco.id", hashPassword("admin123"), "Superadmin ENCO", nowIso);
+    db.prepare(`
+      INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, 'SUPERADMIN', 1, ?)
+    `).run(crypto.randomUUID(), adminTenantId, initAdminEmail, hashPassword(initAdminPass), "Superadmin ENCO", nowIso);
+  }
 
-  const demoTenantId = crypto.randomUUID();
-  db.prepare(`
-    INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at)
-    VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?)
-  `).run(demoTenantId, "Puskesmas Demo Soreang", "1000099999", demoExpires, nowIso);
+  if (process.env.SEED_DEMO === "1" && process.env.INITIAL_DEMO_PASSWORD) {
+    const demoExpires = new Date(now.getTime() + 7 * 86400000).toISOString();
+    const demoTenantId = crypto.randomUUID();
+    db.prepare(`
+      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at)
+      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?)
+    `).run(demoTenantId, "Puskesmas Demo Soreang", "1000099999", demoExpires, nowIso);
 
-  db.prepare(`
-    INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
-    VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
-  `).run(crypto.randomUUID(), demoTenantId, "demo@puskesmas.id", hashPassword("demo123"), "Petugas Demo", nowIso);
+    db.prepare(`
+      INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
+    `).run(crypto.randomUUID(), demoTenantId, "demo@puskesmas.id", hashPassword(process.env.INITIAL_DEMO_PASSWORD), "Petugas Demo", nowIso);
+  }
 
-  db.prepare(`
-    INSERT INTO announcements (id, title, message, level, is_active, created_at)
-    VALUES (?, ?, ?, 'info', 1, ?)
-  `).run(
-    crypto.randomUUID(),
-    "Selamat Datang di ENCO Control Panel",
-    "Kelola lisensi aktif, pantau hasil entry CKG secara real-time, dan atur perangkat terhubung dengan mudah. Pilih paket 1 Hari, 7 Hari, atau 30 Hari sesuai kebutuhan tim Anda.",
-    nowIso
-  );
+  const annCount = db.prepare("SELECT COUNT(*) AS cnt FROM announcements").get();
+  if (annCount.cnt === 0) {
+    db.prepare(`
+      INSERT INTO announcements (id, title, message, level, is_active, created_at)
+      VALUES (?, ?, ?, 'info', 1, ?)
+    `).run(
+      crypto.randomUUID(),
+      "Selamat Datang di ENCO Control Panel",
+      "Kelola lisensi aktif, pantau hasil entry CKG secara real-time, dan atur perangkat terhubung dengan mudah. Pilih paket 1 Hari, 7 Hari, atau 30 Hari sesuai kebutuhan tim Anda.",
+      nowIso
+    );
+  }
 }
 
 /**

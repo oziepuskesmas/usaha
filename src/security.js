@@ -1,35 +1,10 @@
 const crypto = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
-
-function resolveJwtSecret() {
-  if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
-    return process.env.JWT_SECRET;
-  }
-  try {
-    if (typeof __dirname === "undefined") {
-      return "enco-saas-fallback-dev-secret-change-in-prod";
-    }
-    const dataDir = path.join(__dirname, "..", "data");
-    const secretPath = path.join(dataDir, ".jwt_secret");
-    if (fs.existsSync(secretPath)) {
-      const existing = fs.readFileSync(secretPath, "utf8").trim();
-      if (existing.length >= 32) return existing;
-    }
-    fs.mkdirSync(dataDir, { recursive: true });
-    const generated = crypto.randomBytes(48).toString("hex");
-    fs.writeFileSync(secretPath, generated, "utf8");
-    return generated;
-  } catch {
-    return "enco-saas-fallback-dev-secret-change-in-prod";
-  }
-}
-
 function getJwtSecret() {
-  if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 16) {
-    return process.env.JWT_SECRET;
+  const secret = String(process.env.JWT_SECRET || "").trim();
+  if (secret.length < 32) {
+    throw new Error("JWT_SECRET wajib diset di environment (minimal 32 karakter).");
   }
-  return resolveJwtSecret();
+  return secret;
 }
 
 function hashPassword(password) {

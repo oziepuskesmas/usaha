@@ -14,7 +14,8 @@ function esc(val) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function fmtDateTime(isoStr) {
@@ -339,9 +340,9 @@ async function refreshTenantDetail(tenantId, { silent = false } = {}) {
             <td>${fmtDateTime(d.last_seen_at)}</td>
             <td>
               <div class="action-row">
-                ${hasIp ? `<button type="button" class="btn ${d.ip_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${d.ip_banned ? "unban" : "ban"}','IP','${esc(d.ip_address)}','${esc(tenant.id)}')">${d.ip_banned ? "Unban IP" : "Ban IP"}</button>` : ""}
-                ${hasHw ? `<button type="button" class="btn ${d.hwid_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${d.hwid_banned ? "unban" : "ban"}','HWID','${esc(d.hwid)}','${esc(tenant.id)}')">${d.hwid_banned ? "Unban HWID" : "Ban HWID"}</button>` : ""}
-                ${d.is_active ? `<button type="button" class="btn btn-warning btn-sm" onclick="adminKickDevice('${esc(d.id)}')">Keluarkan</button>` : ""}
+                ${hasIp ? `<button type="button" class="btn ${d.ip_banned ? "btn-success" : "btn-danger"} btn-sm" data-ban-action="${d.ip_banned ? "unban" : "ban"}" data-ban-type="IP" data-ban-value="${esc(d.ip_address)}" data-tenant-id="${esc(tenant.id)}">${d.ip_banned ? "Unban IP" : "Ban IP"}</button>` : ""}
+                ${hasHw ? `<button type="button" class="btn ${d.hwid_banned ? "btn-success" : "btn-danger"} btn-sm" data-ban-action="${d.hwid_banned ? "unban" : "ban"}" data-ban-type="HWID" data-ban-value="${esc(d.hwid)}" data-tenant-id="${esc(tenant.id)}">${d.hwid_banned ? "Unban HWID" : "Ban HWID"}</button>` : ""}
+                ${d.is_active ? `<button type="button" class="btn btn-warning btn-sm" data-kick-device="${esc(d.id)}">Keluarkan</button>` : ""}
               </div>
             </td>
           </tr>
@@ -361,8 +362,8 @@ async function refreshTenantDetail(tenantId, { silent = false } = {}) {
             <td><code>${esc(h.ip_address || "-")}</code>${h.ip_banned ? ` <span class="badge badge-banned" style="font-size:10px;">BANNED</span>` : ""}<br><span style="font-size:11px;color:var(--p-muted);">${esc(h.location || "-")}</span></td>
             <td>
               <div class="action-row">
-                ${hasIp ? `<button type="button" class="btn ${h.ip_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${h.ip_banned ? "unban" : "ban"}','IP','${esc(h.ip_address)}','${esc(tenant.id)}')">${h.ip_banned ? "Unban IP" : "Ban IP"}</button>` : ""}
-                ${hasHw ? `<button type="button" class="btn ${h.hwid_banned ? "btn-success" : "btn-danger"} btn-sm" onclick="banOrUnbanTarget('${h.hwid_banned ? "unban" : "ban"}','HWID','${esc(h.hwid)}','${esc(tenant.id)}')">${h.hwid_banned ? "Unban HWID" : "Ban HWID"}</button>` : ""}
+                ${hasIp ? `<button type="button" class="btn ${h.ip_banned ? "btn-success" : "btn-danger"} btn-sm" data-ban-action="${h.ip_banned ? "unban" : "ban"}" data-ban-type="IP" data-ban-value="${esc(h.ip_address)}" data-tenant-id="${esc(tenant.id)}">${h.ip_banned ? "Unban IP" : "Ban IP"}</button>` : ""}
+                ${hasHw ? `<button type="button" class="btn ${h.hwid_banned ? "btn-success" : "btn-danger"} btn-sm" data-ban-action="${h.hwid_banned ? "unban" : "ban"}" data-ban-type="HWID" data-ban-value="${esc(h.hwid)}" data-tenant-id="${esc(tenant.id)}">${h.hwid_banned ? "Unban HWID" : "Ban HWID"}</button>` : ""}
               </div>
             </td>
           </tr>
@@ -377,7 +378,7 @@ async function refreshTenantDetail(tenantId, { silent = false } = {}) {
           <td><code>${esc(b.ban_value)}</code></td>
           <td><strong>${esc(b.reason || "-")}</strong><br><span style="font-size:11px;color:var(--p-muted);">Oleh: ${esc(b.created_by || "Super Admin")}</span></td>
           <td>${fmtDateTime(b.updated_at)}</td>
-          <td><button type="button" class="btn btn-success btn-sm" onclick="unbanById('${esc(b.id)}')">Unban</button></td>
+          <td><button type="button" class="btn btn-success btn-sm" data-unban-id="${esc(b.id)}">Unban</button></td>
         </tr>
       `).join("")
     : `<tr><td colspan="5" class="empty-state">Tidak ada blokir (Ban) aktif untuk akun, IP, maupun HWID terkait.</td></tr>`;
@@ -625,8 +626,8 @@ function renderBansTable() {
           <td>${fmtDateTime(b.updated_at)}</td>
           <td>
             ${b.is_active
-              ? `<button type="button" class="btn btn-success btn-sm" onclick="unbanById('${esc(b.id)}')">Unban</button>`
-              : `<button type="button" class="btn btn-danger btn-sm" onclick="banOrUnbanTarget('ban','${esc(b.ban_type)}','${esc(b.ban_value)}','${esc(b.tenant_id || "")}')">Ban Lagi</button>`}
+              ? `<button type="button" class="btn btn-success btn-sm" data-unban-id="${esc(b.id)}">Unban</button>`
+              : `<button type="button" class="btn btn-danger btn-sm" data-ban-action="ban" data-ban-type="${esc(b.ban_type)}" data-ban-value="${esc(b.ban_value)}" data-tenant-id="${esc(b.tenant_id || "")}">Ban Lagi</button>`}
           </td>
         </tr>
       `).join("")
@@ -1026,6 +1027,28 @@ document.getElementById("btn-adm-export-entries")?.addEventListener("click", () 
   a.click();
   URL.revokeObjectURL(url);
   window.notifyToast?.("success", "Rekap CSV berhasil diunduh.");
+});
+
+document.addEventListener("click", e => {
+  const banBtn = e.target.closest("[data-ban-action]");
+  if (banBtn) {
+    banOrUnbanTarget(
+      banBtn.dataset.banAction || "",
+      banBtn.dataset.banType || "",
+      banBtn.dataset.banValue || "",
+      banBtn.dataset.tenantId || ""
+    );
+    return;
+  }
+  const kickBtn = e.target.closest("[data-kick-device]");
+  if (kickBtn) {
+    adminKickDevice(kickBtn.dataset.kickDevice || "");
+    return;
+  }
+  const unbanBtn = e.target.closest("[data-unban-id]");
+  if (unbanBtn) {
+    unbanById(unbanBtn.dataset.unbanId || "");
+  }
 });
 
 loadOverview();

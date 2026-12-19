@@ -10,3 +10,4 @@ data/.jwt_secret
 data/enco_saas.db-shm
 .DS_Store
 Thumbs.db
+LAPORAN-AUDIT-KEAMANAN.md

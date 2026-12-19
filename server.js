@@ -79,7 +79,14 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const urlObj = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  let urlObj;
+  try {
+    urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  } catch {
+    res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ success: false, error: "Bad Request: malformed Host or URL" }));
+    return;
+  }
   const pathname = urlObj.pathname;
 
   if (pathname.startsWith("/api/")) {

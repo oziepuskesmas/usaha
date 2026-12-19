@@ -1,10 +1,4 @@
-INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('13e772e9-2635-4793-99f4-bbe261d6719c', 'ENCO HQ (Admin)', 'HQ-001', 'PRO', 'ACTIVE', NULL, 10, '2026-12-03T15:02:09.485Z');
-
-INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('5ca4700a-0a63-49f0-8ca7-2fb7ca0910dc', '13e772e9-2635-4793-99f4-bbe261d6719c', 'admin@enco.id', '304639511495c020ca9027ab07fdd248:f046da228d55d9b3d720e6cdc0d342b606f29aa4c07033bc59e352c44ad413850d3726df95e699159863d389e3614a44e7c5d97d039e6b6cbcd2f811d8dc785b', 'Superadmin ENCO', 'SUPERADMIN', 1, '2026-12-03T15:02:09.485Z');
-
-INSERT OR IGNORE INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, created_at) VALUES ('e28f8811-84dc-4618-a655-c9c82ce65a33', 'Puskesmas Demo Soreang', '1000099999', 'PRO', 'ACTIVE', '2026-12-10T15:02:09.485Z', 5, '2026-12-03T15:02:09.485Z');
-
-INSERT OR IGNORE INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at) VALUES ('5791ee27-3b75-4351-bcf2-9dbdc1db21ad', 'e28f8811-84dc-4618-a655-c9c82ce65a33', 'demo@puskesmas.id', 'abd521ef3938d304ab2e94e1e695ff93:c74ff2a4287f5b154546aeb2614e6f648ffe95f78e91b1cf25ae3869b726e358d3e9654d4da48d61da78312e970215a2e71e41a37dc453b7c095410342d53bbb', 'Petugas Demo', 'TENANT_ADMIN', 1, '2026-12-03T15:02:09.485Z');
+-- Default SUPERADMIN and demo accounts removed for security; provision initial superadmin via environment/D1 admin tool.
 
 INSERT OR IGNORE INTO announcements (id, title, message, level, is_active, created_at) VALUES ('c201835d-52b7-41f6-ae23-fd501fc6c5ce', 'Selamat Datang di ENCO Pro SaaS', 'Portal khusus Puskesmas mitra di luar PKM Banjaran Kota. Tersedia paket Pro 1 Hari, 7 Hari, dan 30 Hari.', 'info', 1, '2026-12-03T15:02:09.485Z');
 

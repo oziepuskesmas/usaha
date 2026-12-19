@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
+const crypto = require("node:crypto");
+process.env.JWT_SECRET = process.env.JWT_SECRET || "test-jwt-secret-for-unit-tests-min-32-chars-ok";
+process.env.INITIAL_ADMIN_EMAIL = process.env.INITIAL_ADMIN_EMAIL || "admin@enco.id";
+process.env.INITIAL_ADMIN_PASSWORD = process.env.INITIAL_ADMIN_PASSWORD || "Admin#Test1234";
 const { createDatabase } = require("../src/db");
 const { createWilayah } = require("../src/wilayah");
 const { createD1Adapter, createD1Wilayah } = require("../src/d1-adapter");
@@ -123,7 +127,7 @@ test("order creation and superadmin approval activates PRO plan duration", async
 
   const adminLogin = await call("POST", "/api/saas/auth/login", {
     email: "admin@enco.id",
-    password: "admin123"
+    password: "Admin#Test1234"
   });
   assert.equal(adminLogin.status, 200);
 
@@ -425,7 +429,7 @@ test("device detection, login history, ban/unban (account, IP, HWID), and global
   const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "36.80.10.22", "x-device-hwid": "AND-11223344556677889900" };
 
   // Superadmin login & cek detail riwayat login
-  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "admin123" });
+  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "Admin#Test1234" });
   const adminAuth = { authorization: `Bearer ${adminLogin.body.token}` };
   const detailRes = await call("GET", `/api/saas/admin/tenants/${clientA.tenantId}/detail`, {}, adminAuth);
   assert.equal(detailRes.status, 200);
@@ -495,7 +499,7 @@ test("live online status, force kick with actor notification, and ban reason for
   assert.equal(apkLogin.status, 200);
   const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
 
-  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "admin123" });
+  const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "Admin#Test1234" });
   const adminAuth = { authorization: `Bearer ${adminLogin.body.token}` };
 
   // Cek online via heartbeat
@@ -576,7 +580,7 @@ test("superadmin has unlimited devices and entries sync deduplicates with tenant
   for (let i = 1; i <= 7; i++) {
     const res = await call("POST", "/api/saas/auth/login", {
       email: "admin@enco.id",
-      password: "admin123",
+      password: "Admin#Test1234",
       device_id: `ext-super-${i}`,
       device_name: `Desktop #${i}`,
       client_type: "EXTENSION"
