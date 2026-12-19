@@ -795,6 +795,29 @@ tbody tr:hover td { background: rgba(53, 110, 255, 0.06); }
   line-height: 1.5;
   flex: 1;
 }
+.dl-install-note {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(53, 110, 255, 0.08);
+  border: 1px solid rgba(53, 110, 255, 0.22);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+.dl-install-note strong {
+  color: var(--text);
+}
+.dl-install-note ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.dl-install-note li {
+  margin-bottom: 3px;
+}
+.dl-install-note li:last-child {
+  margin-bottom: 0;
+}
 @media (max-width: 640px) {
   .dl-grid { grid-template-columns: 1fr; }
 }
