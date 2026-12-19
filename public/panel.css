@@ -1848,10 +1848,10 @@ tbody tr:hover td { background: var(--p-table-hover); }
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
-  color: #ffffff;
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.42);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  color: #111827;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.42);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1861,7 +1861,7 @@ tbody tr:hover td { background: var(--p-table-hover); }
 }
 .chat-fab:hover {
   transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.52);
+  box-shadow: 0 14px 30px rgba(245, 158, 11, 0.55);
 }
 .chat-fab.is-open {
   background: var(--p-elevated);
@@ -1892,8 +1892,8 @@ tbody tr:hover td { background: var(--p-table-hover); }
   justify-content: space-between;
   gap: 10px;
   padding: 13px 14px;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(37, 99, 235, 0.12));
-  border-bottom: 1px solid var(--p-border);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(245, 158, 11, 0.14));
+  border-bottom: 1px solid rgba(245, 158, 11, 0.28);
 }
 .chat-head-logo {
   width: 34px;
@@ -1945,8 +1945,9 @@ tbody tr:hover td { background: var(--p-table-hover); }
   word-break: break-word;
 }
 .chat-bubble--user {
-  background: linear-gradient(135deg, #2563eb, #0284c7);
-  color: #ffffff;
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  color: #111827;
+  font-weight: 600;
   border-bottom-right-radius: 4px;
 }
 .chat-bubble--admin {
@@ -1958,8 +1959,11 @@ tbody tr:hover td { background: var(--p-table-hover); }
 .chat-bubble-sender {
   font-size: 10.5px;
   font-weight: 700;
-  color: #38bdf8;
+  color: #facc15;
   margin-bottom: 2px;
+}
+.chat-bubble--user .chat-bubble-sender {
+  color: rgba(17, 24, 39, 0.78) !important;
 }
 .chat-bubble-time {
   font-size: 10px;
@@ -1990,15 +1994,15 @@ tbody tr:hover td { background: var(--p-table-hover); }
   outline: none;
 }
 .chat-input:focus {
-  border-color: var(--p-accent);
+  border-color: #f59e0b;
 }
 .chat-send-btn {
   width: 38px;
   height: 38px;
   border-radius: 11px;
   border: 0;
-  background: var(--p-accent);
-  color: #ffffff;
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  color: #111827;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
