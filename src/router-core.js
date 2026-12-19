@@ -1328,7 +1328,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 200, { ok: true, ignored: "no_match" });
     }
 
-    const adminName = String(msg?.from?.first_name || "Admin ENCO").trim();
+    const adminName = "Admin";
     await db.prepare(`
       INSERT INTO chat_messages (id, tenant_id, sender_role, sender_name, message, tg_message_id, created_at)
       VALUES (?, ?, 'ADMIN', ?, ?, ?, ?)
@@ -1403,7 +1403,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const tenant = await db.prepare("SELECT id, name FROM tenants WHERE id = ?").get(tenantId);
     if (!tenant) return sendJson(res, 404, { success: false, error: "Akun Puskesmas tidak ditemukan." });
 
-    const adminName = String(ctx.user.full_name || "Admin ENCO").trim();
+    const adminName = "Admin";
     const msgId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
     await db.prepare(`

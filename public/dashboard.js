@@ -1111,7 +1111,7 @@ document.addEventListener("visibilitychange", () => {
       return `
         <div class="chat-bubble-row ${isAdmin ? "is-admin" : "is-user"}">
           <div class="chat-bubble ${isAdmin ? "chat-bubble--admin" : "chat-bubble--user"}">
-            ${isAdmin ? `<div class="chat-bubble-sender">${escHtml(m.sender_name || "Admin ENCO")}</div>` : ""}
+            ${isAdmin ? `<div class="chat-bubble-sender">Admin</div>` : ""}
             <div class="chat-bubble-text">${escHtml(m.message || "").replace(/\n/g, "<br/>")}</div>
             <div class="chat-bubble-time">${escHtml(timeStr)}</div>
           </div>
