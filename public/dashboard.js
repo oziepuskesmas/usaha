@@ -21,6 +21,7 @@ let currentEntries = [];
 let entryStatusFilter = "ALL";
 let forcedNoticeShown = false;
 let latestAnnouncements = [];
+let currentUserRole = "";
 const READ_ANNS_KEY = "enco_read_announcements_v1";
 
 function getReadAnnIds() {
@@ -174,6 +175,7 @@ async function loadOverview() {
   if (!ok || !data.success) return;
 
   const { user, tenant, entitlement, devices = [], announcement, announcements } = data;
+  currentUserRole = String(user.role || "").toUpperCase();
   document.getElementById("hdr-tenant-name").textContent = tenant.name;
   const sbName = document.getElementById("sb-profile-name");
   const sbMeta = document.getElementById("sb-profile-meta");
@@ -400,13 +402,26 @@ async function loadOrders() {
     navOrders.classList.toggle("is-alert", pendingCount > 0);
   }
 
-  const STATUS_LABEL = { PAID: "LUNAS", PENDING: "MENUNGGU", EXPIRED: "KEDALUWARSA", FAILED: "GAGAL" };
-  const STATUS_CLS = { PAID: "badge-pro", PENDING: "badge-warn", EXPIRED: "badge-err", FAILED: "badge-err" };
+  const STATUS_LABEL = { PAID: "LUNAS", PENDING: "MENUNGGU", CANCELLED: "BATAL", EXPIRED: "BATAL", FAILED: "GAGAL" };
+  const STATUS_CLS = { PAID: "badge-pro", PENDING: "badge-warn", CANCELLED: "badge-err", EXPIRED: "badge-err", FAILED: "badge-err" };
+  const isSuper = currentUserRole === "SUPERADMIN";
+  const nowMs = Date.now();
   document.getElementById("orders-tbody").innerHTML = rows.length
     ? rows
         .map(o => {
+          const createdMs = o.created_at ? Date.parse(o.created_at) : NaN;
+          const expireMs = Number.isFinite(createdMs) ? createdMs + 24 * 60 * 60 * 1000 : NaN;
+          const remMs = Number.isFinite(expireMs) ? expireMs - nowMs : 0;
+          const remText = o.status === "PENDING" && Number.isFinite(expireMs)
+            ? (remMs > 0
+                ? `<div style="font-size:11px;color:var(--p-muted);margin-top:3px;">Batas: ${formatDateTime24(new Date(expireMs).toISOString())}</div>`
+                : `<div style="font-size:11px;color:var(--p-red,#f87171);margin-top:3px;">Lewat batas 24 jam</div>`)
+            : "";
+          const cancelBtn = isSuper
+            ? ` <button class="btn btn-danger btn-sm" type="button" data-cancel-order="${escHtml(o.id)}">Batal</button>`
+            : "";
           const actions = o.status === "PENDING"
-            ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${escHtml(o.payment_url)}">Bayar</a> ` : ""}<button class="btn btn-secondary btn-sm" type="button" onclick="checkOrderStatus('${escHtml(o.id)}')">Cek Status</button>`
+            ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${escHtml(o.payment_url)}">Bayar</a> ` : ""}<button class="btn btn-secondary btn-sm" type="button" onclick="checkOrderStatus('${escHtml(o.id)}')">Cek Status</button>${cancelBtn}`
             : "-";
           return `
           <tr>
@@ -415,14 +430,35 @@ async function loadOrders() {
             <td>${o.duration_days || 30} Hari</td>
             <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
             <td><span class="badge ${STATUS_CLS[o.status] || "badge-warn"}">${STATUS_LABEL[o.status] || escHtml(o.status)}</span></td>
-            <td>${formatDateTime24(o.created_at)}</td>
-            <td>${actions}</td>
+            <td>${formatDateTime24(o.created_at)}${remText}</td>
+            <td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${actions}</div></td>
           </tr>
         `;
         })
         .join("")
     : `<tr><td colspan="7" class="empty-state">Belum ada riwayat invoice.</td></tr>`;
 }
+
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-cancel-order]");
+  if (!btn) return;
+  const orderId = btn.dataset.cancelOrder || "";
+  if (!orderId) return;
+  const confirmed = window.notifyConfirm
+    ? await window.notifyConfirm("Batalkan Transaksi?", `Invoice ${orderId} akan diubah statusnya menjadi BATAL.`, "Ya, Batalkan")
+    : confirm(`Batalkan invoice ${orderId}?`);
+  if (!confirmed) return;
+  const { ok, data } = await apiFetch(`/api/saas/admin/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+    body: "{}"
+  });
+  if (ok && data?.success) {
+    window.notifyToast?.("success", `Invoice ${orderId} berhasil dibatalkan.`);
+    loadOrders();
+  } else {
+    window.notifyError?.("Gagal Membatalkan", data?.error || "Tidak dapat membatalkan transaksi.");
+  }
+});
 
 window.checkOrderStatus = async (orderId, trxId = "") => {
   const result = await window.verifyOrderPayment(orderId, token, trxId);

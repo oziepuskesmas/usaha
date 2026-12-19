@@ -799,8 +799,8 @@ async function loadOrders() {
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
             <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
-            <td><span class="badge ${o.status === "PAID" ? "badge-pro" : "badge-warn"}">${esc(o.status)}</span></td>
-            <td>${o.status === "PENDING" ? `<button class="btn btn-success btn-sm" onclick="approveOrder('${esc(o.id)}')">Konfirmasi &amp; Aktifkan</button>` : "-"}</td>
+            <td><span class="badge ${o.status === "PAID" ? "badge-pro" : (o.status === "CANCELLED" || o.status === "EXPIRED" || o.status === "FAILED") ? "badge-err" : "badge-warn"}">${o.status === "PAID" ? "LUNAS" : o.status === "PENDING" ? "MENUNGGU" : o.status === "CANCELLED" || o.status === "EXPIRED" ? "BATAL" : esc(o.status)}</span></td>
+            <td>${o.status === "PENDING" ? `<div class="action-row"><button class="btn btn-success btn-sm" data-approve-order="${esc(o.id)}">Konfirmasi &amp; Aktifkan</button><button class="btn btn-danger btn-sm" data-cancel-order="${esc(o.id)}">Batal</button></div>` : "-"}</td>
           </tr>
         `
         )
@@ -809,11 +809,26 @@ async function loadOrders() {
 }
 
 window.approveOrder = async id => {
-  await apiFetch(`/api/saas/admin/orders/${id}/approve`, { method: "POST", body: "{}" });
+  await apiFetch(`/api/saas/admin/orders/${encodeURIComponent(id)}/approve`, { method: "POST", body: "{}" });
   window.notifyToast?.("success", "Order dikonfirmasi & masa aktif ditambahkan.");
   loadOverview();
   loadTenants();
   loadOrders();
+};
+
+window.cancelOrder = async id => {
+  const confirmed = window.notifyConfirm
+    ? await window.notifyConfirm("Batalkan Transaksi?", `Invoice ${id} akan diubah statusnya menjadi BATAL.`, "Ya, Batalkan")
+    : confirm(`Batalkan invoice ${id}?`);
+  if (!confirmed) return;
+  const { ok, data } = await apiFetch(`/api/saas/admin/orders/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" });
+  if (ok && data?.success) {
+    window.notifyToast?.("success", `Invoice ${id} berhasil dibatalkan.`);
+    loadOverview();
+    loadOrders();
+  } else {
+    window.notifyError?.("Gagal Membatalkan", data?.error || "Tidak dapat membatalkan transaksi.");
+  }
 };
 
 /* ── Tab Pengumuman (Global & Personal) ────────────────────────────────── */
@@ -1056,6 +1071,16 @@ document.addEventListener("click", e => {
   const unbanBtn = e.target.closest("[data-unban-id]");
   if (unbanBtn) {
     unbanById(unbanBtn.dataset.unbanId || "");
+    return;
+  }
+  const approveOrderBtn = e.target.closest("[data-approve-order]");
+  if (approveOrderBtn) {
+    approveOrder(approveOrderBtn.dataset.approveOrder || "");
+    return;
+  }
+  const cancelOrderBtn = e.target.closest("[data-cancel-order]");
+  if (cancelOrderBtn) {
+    cancelOrder(cancelOrderBtn.dataset.cancelOrder || "");
   }
 });
 

@@ -392,8 +392,34 @@ function affectedRows(result) {
  * Masa aktif hanya ditambah jika: status berhasil, ReferenceId = invoice,
  * nominal >= harga paket, dan invoice belum pernah dibayar (atomic update).
  */
+const ORDER_EXPIRE_MS = 24 * 60 * 60 * 1000;
+
+async function expireStalePendingOrders(tenantId = null) {
+  const cutoffIso = new Date(Date.now() - ORDER_EXPIRE_MS).toISOString();
+  if (tenantId) {
+    await db
+      .prepare("UPDATE orders SET status = 'CANCELLED' WHERE tenant_id = ? AND status = 'PENDING' AND created_at <= ?")
+      .run(tenantId, cutoffIso);
+  } else {
+    await db
+      .prepare("UPDATE orders SET status = 'CANCELLED' WHERE status = 'PENDING' AND created_at <= ?")
+      .run(cutoffIso);
+  }
+}
+
 async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (!order || order.status === "PAID") return { order, verified: order?.status === "PAID" };
+  if (order.status === "PENDING") {
+    const createdMs = Date.parse(order.created_at || "");
+    if (Number.isFinite(createdMs) && Date.now() - createdMs >= ORDER_EXPIRE_MS) {
+      await db.prepare("UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING'").run(order.id);
+      const cancelled = await db.prepare("SELECT * FROM orders WHERE id = ?").get(order.id);
+      return { order: cancelled || { ...order, status: "CANCELLED" }, verified: false, reason: "Tagihan telah melewati batas waktu 1x24 jam dan dibatalkan otomatis." };
+    }
+  }
+  if (order.status === "CANCELLED") {
+    return { order, verified: false, reason: "Transaksi telah dibatalkan." };
+  }
   if (!paymentGateway || !paymentGateway.isConfigured || typeof paymentGateway.checkTransaction !== "function") {
     return { order, verified: false, reason: "Gateway pembayaran belum dikonfigurasi." };
   }
@@ -1192,6 +1218,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "GET" && pathname === "/api/saas/orders") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
+    await expireStalePendingOrders(ctx.tenant.id);
     const rows = await db.prepare("SELECT * FROM orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 20")
       .all(ctx.tenant.id);
     return sendJson(res, 200, { success: true, data: rows });
@@ -1613,6 +1640,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "GET" && pathname === "/api/saas/admin/orders") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
+    await expireStalePendingOrders();
     const rows = await db.prepare(`
       SELECT o.*, t.name AS tenant_name, t.faskes_code
       FROM orders o
@@ -1620,6 +1648,20 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       ORDER BY o.created_at DESC LIMIT 50
     `).all();
     return sendJson(res, 200, { success: true, data: rows });
+  }
+
+  if (method === "POST" && pathname.startsWith("/api/saas/admin/orders/") && pathname.endsWith("/cancel")) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const orderId = decodeURIComponent(pathname.split("/")[5] || "");
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    if (!order) return sendJson(res, 404, { success: false, error: "Order tidak ditemukan." });
+    if (order.status === "PAID") {
+      return sendJson(res, 400, { success: false, error: "Order yang sudah LUNAS tidak dapat dibatalkan." });
+    }
+    await db.prepare("UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND status <> 'PAID'").run(orderId);
+    const updated = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    return sendJson(res, 200, { success: true, order: updated });
   }
 
   if (method === "POST" && pathname.startsWith("/api/saas/admin/orders/") && pathname.endsWith("/approve")) {
