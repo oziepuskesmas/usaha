@@ -126,6 +126,16 @@ const SCHEMA_SQL = `
     PRIMARY KEY (tenant_id, entry_date)
   );
 
+  CREATE TABLE IF NOT EXISTS chat_messages (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    sender_role TEXT NOT NULL,
+    sender_name TEXT DEFAULT '',
+    message TEXT NOT NULL,
+    tg_message_id INTEGER,
+    created_at TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,

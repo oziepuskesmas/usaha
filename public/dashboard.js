@@ -1079,3 +1079,100 @@ window.addEventListener("focus", refreshDashboardLive);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshDashboardLive();
 });
+
+/* ── Floating Live Chat Widget (User Login <-> Telegram Admin) ─────────── */
+(function setupLiveChat() {
+  const fab = document.getElementById("btn-chat-toggle");
+  const widget = document.getElementById("chat-widget");
+  const closeBtn = document.getElementById("btn-chat-close");
+  const listEl = document.getElementById("chat-messages");
+  const form = document.getElementById("chat-form");
+  const input = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("btn-chat-send");
+  if (!fab || !widget || !listEl || !form || !input) return;
+
+  const iconOpen = fab.querySelector(".chat-fab-icon-open");
+  const iconClose = fab.querySelector(".chat-fab-icon-close");
+  let pollTimer = null;
+  let lastCount = -1;
+
+  function renderMessages(rows = []) {
+    if (!rows.length) {
+      listEl.innerHTML = `<div class="chat-empty">Halo! Ada yang bisa kami bantu? Pesan Anda langsung diteruskan ke grup admin kami.</div>`;
+      return;
+    }
+    const shouldScroll = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 90 || rows.length !== lastCount;
+    lastCount = rows.length;
+    listEl.innerHTML = rows.map(m => {
+      const isAdmin = String(m.sender_role || "").toUpperCase() === "ADMIN";
+      const timeStr = m.created_at
+        ? new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+        : "";
+      return `
+        <div class="chat-bubble-row ${isAdmin ? "is-admin" : "is-user"}">
+          <div class="chat-bubble ${isAdmin ? "chat-bubble--admin" : "chat-bubble--user"}">
+            ${isAdmin ? `<div class="chat-bubble-sender">${escHtml(m.sender_name || "Admin ENCO")}</div>` : ""}
+            <div class="chat-bubble-text">${escHtml(m.message || "").replace(/\n/g, "<br/>")}</div>
+            <div class="chat-bubble-time">${escHtml(timeStr)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+    if (shouldScroll) listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  async function fetchChatMessages() {
+    try {
+      const { ok, data } = await apiFetch("/api/saas/chat/messages");
+      if (ok && data?.success) renderMessages(data.data || []);
+    } catch (_) {}
+  }
+
+  function setOpen(open) {
+    widget.hidden = !open;
+    fab.classList.toggle("is-open", open);
+    if (iconOpen) iconOpen.hidden = open;
+    if (iconClose) iconClose.hidden = !open;
+    if (open) {
+      fetchChatMessages();
+      input.focus();
+      if (!pollTimer) pollTimer = setInterval(() => {
+        if (!widget.hidden && document.visibilityState === "visible") fetchChatMessages();
+      }, 5000);
+    } else if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  fab.addEventListener("click", () => setOpen(widget.hidden));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    if (sendBtn) sendBtn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch("/api/saas/chat/send", {
+        method: "POST",
+        body: JSON.stringify({ message: text })
+      });
+      if (ok && data?.success) {
+        input.value = "";
+        await fetchChatMessages();
+      } else {
+        window.notifyError?.("Gagal Mengirim", data?.error || "Pesan tidak dapat dikirim.");
+      }
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      input.focus();
+    }
+  });
+})();

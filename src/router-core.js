@@ -69,6 +69,7 @@ function createRouter(deps = {}) {
   const verifyTurnstile = deps.verifyTurnstile || verifyTurnstileToken;
   const paymentGateway = deps.paymentGateway || null;
   const entryStore = deps.entryStore || null;
+  const telegramConfig = deps.telegramConfig || {};
 
   async function getTodayUsageCount(tenantId) {
   const today = getLocalTodayIso();
@@ -1198,6 +1199,142 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       deletedFiles,
       message: "Semua data rekam hasil entry berhasil dihapus."
     });
+  }
+
+  // ── 7c. Live Chat 2 Arah (User Login <-> Telegram Group Admin) ───────────
+  function escapeTgHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  if (method === "GET" && pathname === "/api/saas/chat/messages") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const rows = await db.prepare(`
+      SELECT id, sender_role, sender_name, message, created_at
+      FROM chat_messages
+      WHERE tenant_id = ?
+      ORDER BY created_at DESC
+      LIMIT 60
+    `).all(ctx.tenant.id);
+    return sendJson(res, 200, {
+      success: true,
+      data: rows.reverse()
+    });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/chat/send") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const text = String(body?.message || "").trim();
+    if (!text) {
+      return sendJson(res, 400, { success: false, error: "Pesan tidak boleh kosong." });
+    }
+    if (text.length > 1500) {
+      return sendJson(res, 400, { success: false, error: "Pesan maksimal 1500 karakter." });
+    }
+
+    const msgId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    let tgMessageId = null;
+    const botToken = String(telegramConfig.botToken || "").trim();
+    const targetChatId = String(telegramConfig.chatId || "").trim();
+
+    if (botToken && targetChatId) {
+      try {
+        const tgText = [
+          `💬 <b>ENCO Live Chat</b>`,
+          `🏥 <b>${escapeTgHtml(ctx.tenant.name || "Puskesmas")}</b>` + (ctx.tenant.faskes_code ? ` (<code>${escapeTgHtml(ctx.tenant.faskes_code)}</code>)` : ""),
+          `📧 ${escapeTgHtml(ctx.user.email || "-")}`,
+          ``,
+          escapeTgHtml(text),
+          ``,
+          `<i>Balas (Reply) pesan ini untuk mengirim balasan ke dashboard user.</i>`
+        ].join("\n");
+
+        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({
+            chat_id: targetChatId,
+            text: tgText,
+            parse_mode: "HTML",
+            disable_web_page_preview: true
+          })
+        });
+        const tgData = await tgRes.json().catch(() => ({}));
+        if (tgData?.ok && tgData?.result?.message_id) {
+          tgMessageId = Number(tgData.result.message_id);
+        } else {
+          console.warn("[telegram] sendMessage gagal:", tgData?.description || tgRes.status);
+        }
+      } catch (err) {
+        console.warn("[telegram] sendMessage error:", err?.message || err);
+      }
+    }
+
+    await db.prepare(`
+      INSERT INTO chat_messages (id, tenant_id, sender_role, sender_name, message, tg_message_id, created_at)
+      VALUES (?, ?, 'USER', ?, ?, ?, ?)
+    `).run(msgId, ctx.tenant.id, ctx.tenant.name || ctx.user.full_name || "Client", text, tgMessageId, nowIso);
+
+    return sendJson(res, 200, {
+      success: true,
+      deliveredToTelegram: Boolean(tgMessageId),
+      message: {
+        id: msgId,
+        sender_role: "USER",
+        sender_name: ctx.tenant.name || ctx.user.full_name || "Client",
+        message: text,
+        created_at: nowIso
+      }
+    });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/telegram/webhook") {
+    const expectedSecret = String(telegramConfig.webhookSecret || "").trim();
+    if (expectedSecret) {
+      const provided = String(req.headers["x-telegram-bot-api-secret-token"] || "");
+      const a = Buffer.from(provided);
+      const b = Buffer.from(expectedSecret);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return sendJson(res, 401, { ok: false });
+      }
+    }
+
+    const msg = body?.message || body?.edited_message;
+    const replyToId = msg?.reply_to_message?.message_id;
+    const incomingText = String(msg?.text || "").trim();
+    const incomingChatId = String(msg?.chat?.id || "");
+    const allowedChatId = String(telegramConfig.chatId || "").trim();
+
+    if (allowedChatId && incomingChatId && incomingChatId !== allowedChatId) {
+      return sendJson(res, 200, { ok: true, ignored: "wrong_chat" });
+    }
+    if (!replyToId || !incomingText || msg?.from?.is_bot) {
+      return sendJson(res, 200, { ok: true, ignored: "not_reply" });
+    }
+
+    const orig = await db.prepare(`
+      SELECT tenant_id FROM chat_messages
+      WHERE tg_message_id = ?
+      ORDER BY created_at DESC LIMIT 1
+    `).get(Number(replyToId));
+
+    if (!orig?.tenant_id) {
+      return sendJson(res, 200, { ok: true, ignored: "no_match" });
+    }
+
+    const adminName = String(msg?.from?.first_name || "Admin ENCO").trim();
+    await db.prepare(`
+      INSERT INTO chat_messages (id, tenant_id, sender_role, sender_name, message, tg_message_id, created_at)
+      VALUES (?, ?, 'ADMIN', ?, ?, ?, ?)
+    `).run(crypto.randomUUID(), orig.tenant_id, adminName, incomingText.slice(0, 1500), Number(msg.message_id || 0), new Date().toISOString());
+
+    return sendJson(res, 200, { ok: true, saved: true });
   }
 
   // ── 8. Auth: Cloud Sessions (Riwayat Sesi Ekstensi) ──────────────────────

@@ -65,6 +65,11 @@ export default {
         db: createD1Adapter(env.DB),
         wilayah: createD1Wilayah(env.DB),
         entryStore: createR2EntryStore(env.ENTRIES_R2),
+        telegramConfig: {
+          botToken: env.TELEGRAM_BOT_TOKEN || "",
+          chatId: env.TELEGRAM_CHAT_ID || "",
+          webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || ""
+        },
         paymentGateway: createIpaymuGateway({
           va: env.IPAYMU_VA,
           apiKey: env.IPAYMU_API_KEY,

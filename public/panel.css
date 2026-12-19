@@ -1840,6 +1840,175 @@ tbody tr:hover td { background: var(--p-table-hover); }
   font-size: 13px;
 }
 
+/* ── Floating Live Chat Widget (Dashboard -> Telegram) ─────────────────── */
+.chat-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.42);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 88;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+.chat-fab:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.52);
+}
+.chat-fab.is-open {
+  background: var(--p-elevated);
+  color: var(--p-text);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.chat-widget {
+  position: fixed;
+  right: 22px;
+  bottom: 88px;
+  width: min(360px, calc(100vw - 28px));
+  height: min(470px, calc(100vh - 120px));
+  border-radius: 18px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  box-shadow: var(--p-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 89;
+  transform-origin: bottom right;
+  animation: encoPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(37, 99, 235, 0.12));
+  border-bottom: 1px solid var(--p-border);
+}
+.chat-head-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--p-border);
+  flex-shrink: 0;
+}
+.chat-head-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--p-text);
+}
+.chat-head-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--p-muted);
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chat-empty {
+  margin: auto;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--p-muted);
+  padding: 16px;
+}
+.chat-bubble-row {
+  display: flex;
+}
+.chat-bubble-row.is-user { justify-content: flex-end; }
+.chat-bubble-row.is-admin { justify-content: flex-start; }
+.chat-bubble {
+  max-width: 82%;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.chat-bubble--user {
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+.chat-bubble--admin {
+  background: var(--p-elevated);
+  border: 1px solid var(--p-border);
+  color: var(--p-text);
+  border-bottom-left-radius: 4px;
+}
+.chat-bubble-sender {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 2px;
+}
+.chat-bubble-time {
+  font-size: 10px;
+  opacity: 0.7;
+  margin-top: 4px;
+  text-align: right;
+}
+.chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--p-border);
+  background: var(--p-subtle);
+}
+.chat-input {
+  flex: 1;
+  min-height: 38px;
+  max-height: 96px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--p-border);
+  background: var(--p-surface);
+  color: var(--p-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  resize: none;
+  outline: none;
+}
+.chat-input:focus {
+  border-color: var(--p-accent);
+}
+.chat-send-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 0;
+  background: var(--p-accent);
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+.chat-send-btn:hover { filter: brightness(1.08); }
+.chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .enco-swal-popup .swal2-styled:hover {
   filter: brightness(1.08) !important;
 }
