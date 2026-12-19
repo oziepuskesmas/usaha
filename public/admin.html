@@ -6,7 +6,7 @@
   <title>Superadmin Control Panel — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
-  <link rel="stylesheet" href="/panel.css?v=1" />
+  <link rel="stylesheet" href="/panel.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -47,6 +47,12 @@
             <span>Persetujuan Order</span>
           </span>
           <span class="nav-count" id="nav-pending-count" hidden>0</span>
+        </button>
+        <button class="tab-btn" data-tab="revenue" type="button">
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <span>Pendapatan</span>
+          </span>
         </button>
         <button class="tab-btn" data-tab="bans" type="button">
           <span class="tab-btn-main">
@@ -296,6 +302,119 @@
           </div>
         </section>
 
+        <!-- Tab 2b: Pendapatan -->
+        <section id="tab-revenue" class="panel-card" hidden>
+          <div class="cp-toolbar">
+            <div>
+              <h3>Laporan Pendapatan</h3>
+              <p class="cp-toolbar-sub">Rekap otomatis seluruh transaksi paket ENCO Pro yang berstatus <strong>LUNAS (PAID)</strong>.</p>
+            </div>
+            <div class="cp-toolbar-actions">
+              <div class="filter-pills" id="rev-preset-pills">
+                <button type="button" class="filter-pill is-active" data-rev-preset="ALL">Semua</button>
+                <button type="button" class="filter-pill" data-rev-preset="TODAY">Hari Ini</button>
+                <button type="button" class="filter-pill" data-rev-preset="7D">7 Hari</button>
+                <button type="button" class="filter-pill" data-rev-preset="MONTH">Bulan Ini</button>
+              </div>
+              <select id="rev-tenant-filter" class="select" style="width: 195px;" aria-label="Filter Puskesmas">
+                <option value="">Semua Puskesmas</option>
+              </select>
+              <div class="entry-date-group">
+                <label for="rev-start-date" class="entry-date-label">Dari</label>
+                <input id="rev-start-date" type="date" class="input" style="width: 138px;" />
+              </div>
+              <div class="entry-date-group">
+                <label for="rev-end-date" class="entry-date-label">s/d</label>
+                <input id="rev-end-date" type="date" class="input" style="width: 138px;" />
+              </div>
+              <div class="export-wrap" id="rev-export-wrap">
+                <button id="btn-rev-export-menu" class="btn btn-primary btn-sm" type="button" aria-expanded="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Export</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div id="rev-export-popover" class="export-popover" hidden role="menu">
+                  <button type="button" class="export-item" data-rev-export="xlsx">
+                    <span class="export-ext export-ext--xlsx">XLSX</span>
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" class="export-item" data-rev-export="pdf">
+                    <span class="export-ext export-ext--pdf">PDF</span>
+                    <span>Dokumen (.pdf)</span>
+                  </button>
+                  <button type="button" class="export-item" data-rev-export="csv">
+                    <span class="export-ext export-ext--csv">CSV</span>
+                    <span>Spreadsheet (.csv)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rev-kpi-grid">
+            <div class="section-subcard rev-kpi-card">
+              <div class="stat-label">Total Pendapatan (Semua)</div>
+              <div class="stat-value rev-val-green" id="rev-total-all">Rp 0</div>
+              <div class="kpi-sub" id="rev-total-all-sub">0 transaksi lunas</div>
+            </div>
+            <div class="section-subcard rev-kpi-card">
+              <div class="stat-label">Pendapatan Bulan Ini</div>
+              <div class="stat-value" id="rev-total-month">Rp 0</div>
+              <div class="kpi-sub">Akumulasi bulan berjalan</div>
+            </div>
+            <div class="section-subcard rev-kpi-card">
+              <div class="stat-label">Pendapatan Hari Ini</div>
+              <div class="stat-value" id="rev-total-today">Rp 0</div>
+              <div class="kpi-sub">Transaksi lunas hari ini</div>
+            </div>
+            <div class="section-subcard rev-kpi-card">
+              <div class="stat-label">Sesuai Filter / Pending</div>
+              <div class="stat-value" id="rev-total-filtered">Rp 0</div>
+              <div class="kpi-sub" id="rev-pending-sub">Pending: Rp 0 (0)</div>
+            </div>
+          </div>
+
+          <div class="rev-grid-split">
+            <div class="section-subcard">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+                <h4 style="margin:0;font-size:14.5px;">Tren Pemasukan Harian</h4>
+                <span style="font-size:11.5px;color:var(--p-muted);" id="rev-chart-sub">14 hari aktif terakhir</span>
+              </div>
+              <div id="rev-bar-chart" class="rev-bar-chart">
+                <div class="empty-state" style="padding:28px 8px;">Belum ada data pemasukan.</div>
+              </div>
+            </div>
+
+            <div class="section-subcard">
+              <h4 style="margin:0 0 12px;font-size:14.5px;">Rekap per Paket</h4>
+              <div id="rev-pkg-list" class="rev-pkg-list">
+                <div class="empty-state" style="padding:28px 8px;">Belum ada transaksi.</div>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="margin: 18px 0 10px; font-size: 14.5px;">Rincian Transaksi Lunas</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>No. Invoice</th>
+                  <th>Tanggal Bayar</th>
+                  <th>Puskesmas</th>
+                  <th>Paket / Durasi</th>
+                  <th>Nominal</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="rev-tbody"></tbody>
+            </table>
+          </div>
+          <div id="rev-pagination" class="entries-pagination" hidden>
+            <div id="rev-page-info" class="entries-page-info">Menampilkan 0 transaksi</div>
+            <div id="rev-page-buttons" class="entries-page-buttons"></div>
+          </div>
+        </section>
+
         <!-- Tab 3: Blokir & Ban -->
         <section id="tab-bans" class="panel-card" hidden>
           <div class="cp-toolbar">
@@ -504,8 +623,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="/panel-ui.js?v=1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/admin.js?v=10"></script>
+  <script src="/admin.js?v=11"></script>
 </body>
 </html>

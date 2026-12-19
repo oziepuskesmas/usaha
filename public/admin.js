@@ -5,6 +5,7 @@ const ADMIN_TAB_TITLES = {
   tenants: "Puskesmas & Paket",
   entries: "Hasil Entrian ASIK per Puskesmas",
   orders: "Persetujuan Order",
+  revenue: "Laporan Pendapatan",
   bans: "Blokir & Ban",
   announce: "Pengumuman Global & Personal"
 };
@@ -61,7 +62,7 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "entries", "orders", "bans", "announce"].forEach(t => {
+  ["tenants", "entries", "orders", "revenue", "bans", "announce"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
@@ -74,6 +75,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const target = btn.dataset.tab;
     switchAdminTab(target);
     if (target === "entries") loadAdminEntries();
+    if (target === "revenue") loadRevenue();
     if (target === "bans") loadBans();
     if (target === "announce") loadAnnouncements();
   });
@@ -1087,8 +1089,278 @@ document.addEventListener("click", e => {
 loadOverview();
 loadTenants();
 loadOrders();
+loadRevenue();
 loadBans();
 loadAnnouncements();
+
+/* ── Laporan Pendapatan (Superadmin) ───────────────────────────────────── */
+let revRows = [];
+let revPage = 1;
+const REV_PAGE_SIZE = 10;
+
+function fmtRupiah(val) {
+  return `Rp ${Number(val || 0).toLocaleString("id-ID")}`;
+}
+
+function renderRevPagination(totalRows, totalPages) {
+  const wrap = document.getElementById("rev-pagination");
+  const info = document.getElementById("rev-page-info");
+  const btns = document.getElementById("rev-page-buttons");
+  if (!wrap || !info || !btns) return;
+  if (totalRows === 0) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  const start = (revPage - 1) * REV_PAGE_SIZE + 1;
+  const end = Math.min(totalRows, revPage * REV_PAGE_SIZE);
+  info.textContent = `Menampilkan ${start}–${end} dari ${totalRows} transaksi lunas`;
+
+  const pages = [];
+  const pushP = p => { if (!pages.includes(p) && p >= 1 && p <= totalPages) pages.push(p); };
+  pushP(1);
+  for (let p = revPage - 1; p <= revPage + 1; p++) pushP(p);
+  pushP(totalPages);
+  pages.sort((a, b) => a - b);
+
+  let html = `<button type="button" class="page-btn" data-rev-page="${revPage - 1}" ${revPage <= 1 ? "disabled" : ""}>‹</button>`;
+  let last = 0;
+  for (const p of pages) {
+    if (last && p - last > 1) html += `<span class="page-ellipsis">…</span>`;
+    html += `<button type="button" class="page-btn ${p === revPage ? "is-active" : ""}" data-rev-page="${p}">${p}</button>`;
+    last = p;
+  }
+  html += `<button type="button" class="page-btn" data-rev-page="${revPage + 1}" ${revPage >= totalPages ? "disabled" : ""}>›</button>`;
+  btns.innerHTML = html;
+}
+
+function renderRevTable() {
+  const tbody = document.getElementById("rev-tbody");
+  if (!tbody) return;
+  const totalRows = revRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / REV_PAGE_SIZE));
+  if (revPage > totalPages) revPage = totalPages;
+  if (revPage < 1) revPage = 1;
+  const slice = revRows.slice((revPage - 1) * REV_PAGE_SIZE, revPage * REV_PAGE_SIZE);
+
+  tbody.innerHTML = slice.length
+    ? slice.map(o => `
+      <tr>
+        <td><code>${esc(o.id)}</code></td>
+        <td>${fmtDateTime(o.paid_at || o.created_at)}</td>
+        <td><strong>${esc(o.tenant_name)}</strong></td>
+        <td><span class="badge badge-plus">PRO · ${Number(o.duration_days || 30)} Hari</span></td>
+        <td style="font-weight:700;color:var(--p-green);">${fmtRupiah(o.amount)}</td>
+        <td><span class="badge badge-pro">LUNAS</span></td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="6" class="empty-state">Belum ada transaksi lunas pada filter ini.</td></tr>`;
+
+  renderRevPagination(totalRows, totalPages);
+}
+
+function renderRevChart(byDay = []) {
+  const wrap = document.getElementById("rev-bar-chart");
+  if (!wrap) return;
+  if (!byDay.length) {
+    wrap.innerHTML = `<div class="empty-state" style="padding:28px 8px;">Belum ada data pemasukan pada filter ini.</div>`;
+    return;
+  }
+  const maxAmt = Math.max(...byDay.map(d => Number(d.amount || 0)), 1);
+  wrap.innerHTML = byDay.map(d => {
+    const pct = Math.max(6, Math.round((Number(d.amount || 0) / maxAmt) * 100));
+    const shortDate = String(d.date || "").slice(5); // MM-DD
+    return `
+      <div class="rev-bar-col" title="${esc(d.date)}: ${fmtRupiah(d.amount)}">
+        <div class="rev-bar-val">${d.amount >= 1000 ? `${Math.round(d.amount / 1000)}rb` : d.amount}</div>
+        <div class="rev-bar-track">
+          <div class="rev-bar-fill" style="height:${pct}%;"></div>
+        </div>
+        <div class="rev-bar-label">${esc(shortDate)}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderRevPackages(byPackage = []) {
+  const wrap = document.getElementById("rev-pkg-list");
+  if (!wrap) return;
+  const totalAmt = byPackage.reduce((s, p) => s + Number(p.amount || 0), 0) || 1;
+  wrap.innerHTML = byPackage.map(p => {
+    const pct = Math.round((Number(p.amount || 0) / totalAmt) * 100);
+    return `
+      <div class="rev-pkg-item">
+        <div class="rev-pkg-head">
+          <div>
+            <strong>${esc(p.label)}</strong>
+            <span style="font-size:11.5px;color:var(--p-muted);margin-left:6px;">${p.count}× laku</span>
+          </div>
+          <strong style="color:var(--p-green);">${fmtRupiah(p.amount)}</strong>
+        </div>
+        <div class="progress-track" style="height:6px;margin-top:6px;">
+          <div class="progress-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadRevenue(resetPage = false) {
+  if (resetPage) revPage = 1;
+  const startD = document.getElementById("rev-start-date")?.value || "";
+  const endD = document.getElementById("rev-end-date")?.value || "";
+  const tenantId = document.getElementById("rev-tenant-filter")?.value || "";
+  const qs = new URLSearchParams();
+  if (startD) qs.set("start_date", startD);
+  if (endD) qs.set("end_date", endD);
+  if (tenantId) qs.set("tenant_id", tenantId);
+
+  const { ok, data } = await apiFetch(`/api/saas/admin/revenue?${qs.toString()}`);
+  if (!ok || !data?.success) return;
+
+  const s = data.summary || {};
+  document.getElementById("rev-total-all").textContent = fmtRupiah(s.totalAll);
+  document.getElementById("rev-total-all-sub").textContent = `${s.paidCount || 0} transaksi lunas`;
+  document.getElementById("rev-total-month").textContent = fmtRupiah(s.monthTotal);
+  document.getElementById("rev-total-today").textContent = fmtRupiah(s.todayTotal);
+  document.getElementById("rev-total-filtered").textContent = fmtRupiah(s.filteredTotal);
+  document.getElementById("rev-pending-sub").textContent = `Pending: ${fmtRupiah(s.pendingAmount)} (${s.pendingCount || 0})`;
+
+  const sel = document.getElementById("rev-tenant-filter");
+  if (sel && Array.isArray(data.tenants)) {
+    const prev = sel.value;
+    sel.innerHTML = `<option value="">Semua Puskesmas</option>` +
+      data.tenants.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+    sel.value = prev;
+  }
+
+  renderRevChart(data.byDay || []);
+  renderRevPackages(data.byPackage || []);
+  revRows = data.data || [];
+  renderRevTable();
+}
+
+document.getElementById("rev-page-buttons")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-rev-page]");
+  if (!btn || btn.disabled) return;
+  revPage = Number(btn.dataset.revPage || 1);
+  renderRevTable();
+});
+
+document.querySelectorAll("#rev-preset-pills [data-rev-preset]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#rev-preset-pills .filter-pill").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    const preset = btn.dataset.revPreset;
+    const sd = document.getElementById("rev-start-date");
+    const ed = document.getElementById("rev-end-date");
+    const now = new Date();
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (preset === "TODAY") {
+      if (sd) sd.value = iso(now);
+      if (ed) ed.value = iso(now);
+    } else if (preset === "7D") {
+      const prev = new Date(now.getTime() - 6 * 86400000);
+      if (sd) sd.value = iso(prev);
+      if (ed) ed.value = iso(now);
+    } else if (preset === "MONTH") {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      if (sd) sd.value = iso(first);
+      if (ed) ed.value = iso(now);
+    } else {
+      if (sd) sd.value = "";
+      if (ed) ed.value = "";
+    }
+    loadRevenue(true);
+  });
+});
+
+["rev-start-date", "rev-end-date", "rev-tenant-filter"].forEach(id => {
+  document.getElementById(id)?.addEventListener("change", () => loadRevenue(true));
+});
+
+function csvSafeCell(val) {
+  let s = String(val ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+(function setupRevExportMenu() {
+  const wrap = document.getElementById("rev-export-wrap");
+  const btn = document.getElementById("btn-rev-export-menu");
+  const pop = document.getElementById("rev-export-popover");
+  if (!wrap || !btn || !pop) return;
+  const setOpen = open => {
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(Boolean(open)));
+  };
+  btn.addEventListener("click", e => { e.stopPropagation(); setOpen(pop.hidden); });
+  pop.addEventListener("click", e => {
+    const item = e.target.closest("[data-rev-export]");
+    if (!item) return;
+    setOpen(false);
+    if (!revRows.length) {
+      window.notifyError?.("Data Kosong", "Belum ada transaksi lunas untuk diexport.");
+      return;
+    }
+    const fmt = item.dataset.revExport;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (fmt === "xlsx") {
+      if (!window.XLSX) return window.notifyError?.("Gagal", "Library Excel belum termuat.");
+      const data = revRows.map(o => ({
+        "No Invoice": o.id,
+        "Tanggal Bayar": fmtDateTime(o.paid_at || o.created_at),
+        "Puskesmas": o.tenant_name,
+        "Durasi (Hari)": o.duration_days,
+        "Nominal (Rp)": o.amount,
+        "Status": "LUNAS"
+      }));
+      const ws = window.XLSX.utils.json_to_sheet(data);
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, "Pendapatan");
+      window.XLSX.writeFile(wb, `laporan-pendapatan-enco-${todayStr}.xlsx`);
+      window.notifyToast?.("success", "Laporan Excel berhasil diunduh.");
+    } else if (fmt === "pdf") {
+      const JsPDF = window.jspdf?.jsPDF;
+      if (!JsPDF) return window.notifyError?.("Gagal", "Library PDF belum termuat.");
+      const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      doc.setFontSize(14);
+      doc.text("Laporan Pendapatan ENCO SaaS", 14, 14);
+      const totalAmt = revRows.reduce((s, o) => s + Number(o.amount || 0), 0);
+      doc.setFontSize(9.5);
+      doc.text(`Total Transaksi Lunas: ${revRows.length} · Total Nominal: ${fmtRupiah(totalAmt)}`, 14, 20);
+      doc.autoTable({
+        startY: 25,
+        head: [["No. Invoice", "Tanggal Bayar", "Puskesmas", "Paket / Durasi", "Nominal", "Status"]],
+        body: revRows.map(o => [o.id, fmtDateTime(o.paid_at || o.created_at), o.tenant_name, `Pro ${o.duration_days} Hari`, fmtRupiah(o.amount), "LUNAS"]),
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        headStyles: { fillColor: [37, 99, 235] }
+      });
+      doc.save(`laporan-pendapatan-enco-${todayStr}.pdf`);
+      window.notifyToast?.("success", "Laporan PDF berhasil diunduh.");
+    } else {
+      const header = ["No Invoice", "Tanggal Bayar", "Puskesmas", "Durasi (Hari)", "Nominal", "Status"];
+      const lines = revRows.map(o => [
+        csvSafeCell(o.id),
+        csvSafeCell(fmtDateTime(o.paid_at || o.created_at)),
+        csvSafeCell(o.tenant_name),
+        csvSafeCell(o.duration_days),
+        csvSafeCell(o.amount),
+        csvSafeCell("LUNAS")
+      ].join(","));
+      const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `laporan-pendapatan-enco-${todayStr}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      window.notifyToast?.("success", "Laporan CSV berhasil diunduh.");
+    }
+  });
+  document.addEventListener("click", e => { if (!pop.hidden && !wrap.contains(e.target)) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) setOpen(false); });
+})();
 
 setInterval(() => {
   if (document.visibilityState !== "visible") return;

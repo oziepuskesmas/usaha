@@ -1810,6 +1810,127 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, { success: true });
   }
 
+  if (method === "GET" && pathname === "/api/saas/admin/revenue") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    await expireStalePendingOrders();
+
+    const startDate = String(urlObj.searchParams.get("start_date") || "").trim();
+    const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
+    const tenantId = String(urlObj.searchParams.get("tenant_id") || "").trim();
+
+    const todayIso = getLocalTodayIso();
+    const monthPrefix = todayIso.slice(0, 7);
+
+    const allOrders = await db.prepare(`
+      SELECT o.id, o.tenant_id, t.name AS tenant_name, t.faskes_code,
+             o.plan_code, o.duration_days, o.amount, o.status,
+             o.payment_method, o.created_at, o.paid_at
+      FROM orders o
+      JOIN tenants t ON t.id = o.tenant_id
+      ORDER BY COALESCE(NULLIF(o.paid_at, ''), o.created_at) DESC
+    `).all();
+
+    let totalAll = 0;
+    let monthTotal = 0;
+    let todayTotal = 0;
+    let paidCount = 0;
+    let pendingCount = 0;
+    let pendingAmount = 0;
+
+    const filteredPaid = [];
+    const pkgMap = new Map([
+      ["3", { key: "3", label: "Pro 3 Hari", days: 3, count: 0, amount: 0 }],
+      ["7", { key: "7", label: "Pro 7 Hari", days: 7, count: 0, amount: 0 }],
+      ["30", { key: "30", label: "Pro 30 Hari", days: 30, count: 0, amount: 0 }]
+    ]);
+    const dayMap = new Map();
+    const tenantSet = new Map();
+
+    for (const o of allOrders) {
+      const amt = Number(o.amount || 0);
+      const effIso = String(o.paid_at || o.created_at || "");
+      const effDate = effIso.slice(0, 10);
+      if (o.tenant_id && !tenantSet.has(o.tenant_id)) {
+        tenantSet.set(o.tenant_id, o.tenant_name || o.tenant_id);
+      }
+
+      if (o.status === "PENDING") {
+        pendingCount++;
+        pendingAmount += amt;
+        continue;
+      }
+      if (o.status !== "PAID") continue;
+
+      totalAll += amt;
+      paidCount++;
+      if (effDate.startsWith(monthPrefix)) monthTotal += amt;
+      if (effDate === todayIso) todayTotal += amt;
+
+      if (tenantId && o.tenant_id !== tenantId) continue;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && effDate < startDate) continue;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(endDate) && effDate > endDate) continue;
+
+      filteredPaid.push({
+        id: o.id,
+        tenant_id: o.tenant_id,
+        tenant_name: o.tenant_name || "-",
+        faskes_code: o.faskes_code || "-",
+        plan_code: o.plan_code || "PRO",
+        duration_days: Number(o.duration_days || 30),
+        amount: amt,
+        status: o.status,
+        paid_at: o.paid_at || o.created_at,
+        created_at: o.created_at
+      });
+
+      const dKey = String(Number(o.duration_days || 30));
+      if (!pkgMap.has(dKey)) {
+        pkgMap.set(dKey, { key: dKey, label: `Pro ${dKey} Hari`, days: Number(dKey), count: 0, amount: 0 });
+      }
+      const pkg = pkgMap.get(dKey);
+      pkg.count++;
+      pkg.amount += amt;
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(effDate)) {
+        dayMap.set(effDate, (dayMap.get(effDate) || 0) + amt);
+      }
+    }
+
+    const filteredTotal = filteredPaid.reduce((s, r) => s + r.amount, 0);
+    const filteredCount = filteredPaid.length;
+    const avgOrder = filteredCount > 0 ? Math.round(filteredTotal / filteredCount) : 0;
+
+    const byDay = Array.from(dayMap.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-14)
+      .map(([date, amount]) => ({ date, amount }));
+
+    const byPackage = Array.from(pkgMap.values()).sort((a, b) => a.days - b.days);
+    const tenants = Array.from(tenantSet.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return sendJson(res, 200, {
+      success: true,
+      summary: {
+        totalAll,
+        monthTotal,
+        todayTotal,
+        paidCount,
+        pendingCount,
+        pendingAmount,
+        filteredTotal,
+        filteredCount,
+        avgOrder
+      },
+      byPackage,
+      byDay,
+      tenants,
+      data: filteredPaid
+    });
+  }
+
   if (method === "GET" && pathname === "/api/saas/admin/orders") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
