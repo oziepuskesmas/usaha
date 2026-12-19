@@ -2009,6 +2009,107 @@ tbody tr:hover td { background: var(--p-table-hover); }
 .chat-send-btn:hover { filter: brightness(1.08); }
 .chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* ── Superadmin 2-Pane Live Chat Inbox Widget ──────────────────────────── */
+.adm-chat-widget {
+  position: fixed;
+  right: 22px;
+  bottom: 88px;
+  width: min(720px, calc(100vw - 28px));
+  height: min(500px, calc(100vh - 120px));
+  border-radius: 18px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  box-shadow: var(--p-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 89;
+  transform-origin: bottom right;
+  animation: encoPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.adm-chat-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.adm-chat-convs {
+  border-right: 1px solid var(--p-border);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--p-subtle);
+}
+.adm-chat-conv-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--p-text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.adm-chat-conv-item:hover {
+  background: var(--p-elevated);
+}
+.adm-chat-conv-item.is-active {
+  background: var(--p-accent-soft);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+.adm-chat-conv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.adm-chat-conv-top strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-chat-conv-top span {
+  font-size: 10px;
+  color: var(--p-muted);
+  flex-shrink: 0;
+}
+.adm-chat-conv-preview {
+  font-size: 11px;
+  color: var(--p-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-chat-thread {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.adm-chat-thread-head {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-text);
+  border-bottom: 1px solid var(--p-border);
+  background: var(--p-subtle);
+}
+@media (max-width: 640px) {
+  .adm-chat-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 150px minmax(0, 1fr);
+  }
+  .adm-chat-convs {
+    border-right: 0;
+    border-bottom: 1px solid var(--p-border);
+  }
+}
+
 .enco-swal-popup .swal2-styled:hover {
   filter: brightness(1.08) !important;
 }

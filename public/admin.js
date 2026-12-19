@@ -1375,3 +1375,139 @@ setInterval(() => {
     refreshTenantDetail(activeDetailTenantId, { silent: true });
   }
 }, 6000);
+
+/* ── Superadmin Live Chat Inbox (Sinkron Telegram) ─────────────────────── */
+(function setupAdminLiveChat() {
+  const fab = document.getElementById("btn-adm-chat-toggle");
+  const widget = document.getElementById("adm-chat-widget");
+  const closeBtn = document.getElementById("btn-adm-chat-close");
+  const convsEl = document.getElementById("adm-chat-convs");
+  const threadHeadEl = document.getElementById("adm-chat-thread-head");
+  const msgsEl = document.getElementById("adm-chat-messages");
+  const form = document.getElementById("adm-chat-form");
+  const input = document.getElementById("adm-chat-input");
+  const sendBtn = document.getElementById("btn-adm-chat-send");
+  if (!fab || !widget || !convsEl || !msgsEl || !form || !input) return;
+
+  const iconOpen = fab.querySelector(".chat-fab-icon-open");
+  const iconClose = fab.querySelector(".chat-fab-icon-close");
+  let activeTenantId = "";
+  let activeTenantName = "";
+  let pollTimer = null;
+
+  async function loadConvs() {
+    try {
+      const { ok, data } = await apiFetch("/api/saas/admin/chat/conversations");
+      if (!ok || !data?.success) return;
+      const list = data.data || [];
+      if (!list.length) {
+        convsEl.innerHTML = `<div class="chat-empty" style="font-size:12px;">Belum ada pesan masuk.</div>`;
+        return;
+      }
+      convsEl.innerHTML = list.map(c => {
+        const isAct = c.tenant_id === activeTenantId;
+        const timeStr = c.last_at ? new Date(c.last_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+        return `
+          <button type="button" class="adm-chat-conv-item ${isAct ? "is-active" : ""}" data-chat-tenant="${esc(c.tenant_id)}" data-chat-name="${esc(c.tenant_name)}">
+            <div class="adm-chat-conv-top">
+              <strong>${esc(c.tenant_name)}</strong>
+              <span>${esc(timeStr)}</span>
+            </div>
+            <div class="adm-chat-conv-preview">${c.last_role === "ADMIN" ? "Anda: " : ""}${esc(c.last_message || "")}</div>
+          </button>
+        `;
+      }).join("");
+    } catch (_) {}
+  }
+
+  async function loadThread(tenantId) {
+    if (!tenantId) return;
+    try {
+      const { ok, data } = await apiFetch(`/api/saas/admin/chat/messages?tenant_id=${encodeURIComponent(tenantId)}`);
+      if (!ok || !data?.success) return;
+      const rows = data.data || [];
+      const atBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 100;
+      msgsEl.innerHTML = rows.length
+        ? rows.map(m => {
+            const isAdmin = String(m.sender_role || "").toUpperCase() === "ADMIN";
+            const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+            return `
+              <div class="chat-bubble-row ${isAdmin ? "is-user" : "is-admin"}">
+                <div class="chat-bubble ${isAdmin ? "chat-bubble--user" : "chat-bubble--admin"}">
+                  <div class="chat-bubble-sender" style="color:${isAdmin ? "rgba(255,255,255,0.85)" : "#38bdf8"};">${esc(m.sender_name || (isAdmin ? "Admin" : activeTenantName))}</div>
+                  <div class="chat-bubble-text">${esc(m.message || "").replace(/\n/g, "<br/>")}</div>
+                  <div class="chat-bubble-time">${esc(timeStr)}</div>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="chat-empty">Belum ada pesan di percakapan ini.</div>`;
+      if (atBottom) msgsEl.scrollTop = msgsEl.scrollHeight;
+    } catch (_) {}
+  }
+
+  function setOpen(open) {
+    widget.hidden = !open;
+    fab.classList.toggle("is-open", open);
+    if (iconOpen) iconOpen.hidden = open;
+    if (iconClose) iconClose.hidden = !open;
+    if (open) {
+      loadConvs();
+      if (activeTenantId) loadThread(activeTenantId);
+      if (!pollTimer) pollTimer = setInterval(() => {
+        if (!widget.hidden && document.visibilityState === "visible") {
+          loadConvs();
+          if (activeTenantId) loadThread(activeTenantId);
+        }
+      }, 5000);
+    } else if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  convsEl.addEventListener("click", e => {
+    const item = e.target.closest("[data-chat-tenant]");
+    if (!item) return;
+    activeTenantId = item.dataset.chatTenant;
+    activeTenantName = item.dataset.chatName || "Puskesmas";
+    if (threadHeadEl) threadHeadEl.textContent = activeTenantName;
+    input.disabled = false;
+    if (sendBtn) sendBtn.disabled = false;
+    convsEl.querySelectorAll(".adm-chat-conv-item").forEach(el => el.classList.toggle("is-active", el === item));
+    loadThread(activeTenantId);
+    input.focus();
+  });
+
+  fab.addEventListener("click", () => setOpen(widget.hidden));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!activeTenantId || !text) return;
+    if (sendBtn) sendBtn.disabled = true;
+    try {
+      const { ok, data } = await apiFetch("/api/saas/admin/chat/send", {
+        method: "POST",
+        body: JSON.stringify({ tenant_id: activeTenantId, message: text })
+      });
+      if (ok && data?.success) {
+        input.value = "";
+        await loadThread(activeTenantId);
+        await loadConvs();
+      } else {
+        window.notifyError?.("Gagal Membalas", data?.error || "Balasan tidak dapat dikirim.");
+      }
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      input.focus();
+    }
+  });
+})();

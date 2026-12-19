@@ -1337,6 +1337,105 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, { ok: true, saved: true });
   }
 
+  // ── 7d. Superadmin Live Chat Inbox (Sinkron dengan Telegram) ────────────
+  if (method === "GET" && pathname === "/api/saas/admin/chat/conversations") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const rows = await db.prepare(`
+      SELECT cm.tenant_id,
+             COALESCE(t.name, cm.tenant_id) AS tenant_name,
+             COALESCE(t.faskes_code, '') AS faskes_code,
+             COUNT(*) AS total_messages,
+             MAX(cm.created_at) AS last_at
+      FROM chat_messages cm
+      LEFT JOIN tenants t ON t.id = cm.tenant_id
+      GROUP BY cm.tenant_id, t.name, t.faskes_code
+      ORDER BY last_at DESC
+      LIMIT 50
+    `).all();
+    const convs = [];
+    for (const r of rows) {
+      const lastMsg = await db.prepare(`
+        SELECT message, sender_role, sender_name, created_at
+        FROM chat_messages
+        WHERE tenant_id = ?
+        ORDER BY created_at DESC LIMIT 1
+      `).get(r.tenant_id);
+      convs.push({
+        tenant_id: r.tenant_id,
+        tenant_name: r.tenant_name,
+        faskes_code: r.faskes_code,
+        total_messages: Number(r.total_messages || 0),
+        last_at: r.last_at,
+        last_message: lastMsg?.message || "",
+        last_role: lastMsg?.sender_role || "USER"
+      });
+    }
+    return sendJson(res, 200, { success: true, data: convs });
+  }
+
+  if (method === "GET" && pathname === "/api/saas/admin/chat/messages") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const tenantId = String(urlObj.searchParams.get("tenant_id") || "").trim();
+    if (!tenantId) return sendJson(res, 400, { success: false, error: "tenant_id wajib diisi." });
+    const rows = await db.prepare(`
+      SELECT id, tenant_id, sender_role, sender_name, message, created_at
+      FROM chat_messages
+      WHERE tenant_id = ?
+      ORDER BY created_at DESC
+      LIMIT 80
+    `).all(tenantId);
+    return sendJson(res, 200, { success: true, data: rows.reverse() });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/chat/send") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const tenantId = String(body?.tenant_id || "").trim();
+    const text = String(body?.message || "").trim();
+    if (!tenantId || !text) {
+      return sendJson(res, 400, { success: false, error: "Tujuan dan pesan wajib diisi." });
+    }
+    if (text.length > 1500) {
+      return sendJson(res, 400, { success: false, error: "Pesan maksimal 1500 karakter." });
+    }
+    const tenant = await db.prepare("SELECT id, name FROM tenants WHERE id = ?").get(tenantId);
+    if (!tenant) return sendJson(res, 404, { success: false, error: "Akun Puskesmas tidak ditemukan." });
+
+    const adminName = String(ctx.user.full_name || "Admin ENCO").trim();
+    const msgId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    await db.prepare(`
+      INSERT INTO chat_messages (id, tenant_id, sender_role, sender_name, message, tg_message_id, created_at)
+      VALUES (?, ?, 'ADMIN', ?, ?, NULL, ?)
+    `).run(msgId, tenantId, adminName, text, nowIso);
+
+    const botToken = String(telegramConfig.botToken || "").trim();
+    const targetChatId = String(telegramConfig.chatId || "").trim();
+    if (botToken && targetChatId) {
+      try {
+        const tgNote = `↩️ <b>Balasan dari Superadmin (${escapeTgHtml(adminName)})</b>\n🏥 <b>${escapeTgHtml(tenant.name)}</b>\n\n${escapeTgHtml(text)}`;
+        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({
+            chat_id: targetChatId,
+            text: tgNote,
+            parse_mode: "HTML",
+            disable_web_page_preview: true
+          })
+        });
+      } catch (_) {}
+    }
+
+    return sendJson(res, 200, {
+      success: true,
+      message: { id: msgId, tenant_id: tenantId, sender_role: "ADMIN", sender_name: adminName, message: text, created_at: nowIso }
+    });
+  }
+
   // ── 8. Auth: Cloud Sessions (Riwayat Sesi Ekstensi) ──────────────────────
   if (method === "GET" && pathname === "/api/saas/sessions") {
     const ctx = await requireAuth(req, res);
