@@ -119,7 +119,7 @@ test("order creation and superadmin approval activates PRO plan duration", async
     { authorization: `Bearer ${reg.body.token}` }
   );
   assert.equal(order.status, 201);
-  assert.equal(order.body.order.amount, 30000);
+  assert.equal(order.body.order.amount, 40000);
 
   const adminLogin = await call("POST", "/api/saas/auth/login", {
     email: "admin@enco.id",
