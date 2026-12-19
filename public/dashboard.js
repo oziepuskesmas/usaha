@@ -858,7 +858,7 @@ document.getElementById("btn-delete-all-entries")?.addEventListener("click", asy
   });
   if (!result.isConfirmed) return;
 
-  const { ok, data } = await apiFetch("/api/saas/entries", {
+  const { ok, data } = await apiFetch(`/api/saas/entries?confirm=${encodeURIComponent(result.value)}`, {
     method: "DELETE",
     body: JSON.stringify({ confirm_text: result.value })
   });

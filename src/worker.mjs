@@ -28,7 +28,7 @@ export default {
 
     if (urlObj.pathname.startsWith("/api/")) {
       let body = {};
-      if (method === "POST" || method === "PATCH" || method === "PUT") {
+      if (method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE") {
         const MAX_BODY_BYTES = 2 * 1024 * 1024;
         const contentLen = Number(request.headers.get("content-length") || 0);
         if (contentLen > MAX_BODY_BYTES) {
