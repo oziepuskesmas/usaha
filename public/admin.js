@@ -999,6 +999,14 @@ document.getElementById("btn-adm-all-tenants")?.addEventListener("click", () => 
 });
 document.getElementById("adm-entry-search")?.addEventListener("input", () => loadAdminEntries());
 
+function csvCell(val, forceText = false) {
+  let s = String(val ?? "");
+  if (forceText || /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 document.getElementById("btn-adm-export-entries")?.addEventListener("click", () => {
   if (!adminEntriesCache.length) {
     window.notifyError?.("Data Kosong", "Tidak ada data entrian untuk diexport.");
@@ -1006,17 +1014,17 @@ document.getElementById("btn-adm-export-entries")?.addEventListener("click", () 
   }
   const header = ["Tgl Pelayanan", "Waktu Sync", "Puskesmas", "Kode Faskes", "Nama", "NIK", "Kategori", "No Tiket", "Status Pendaftaran", "Status Pelayanan", "Petugas"];
   const rows = adminEntriesCache.map(r => [
-    r.tanggal_pelayanan || r.tanggal_daftar || "",
-    r.created_at || "",
-    `"${String(r.tenant_name || "").replace(/"/g, '""')}"`,
-    r.faskes_code || "",
-    `"${String(r.nama || "").replace(/"/g, '""')}"`,
-    `"'${r.nik || ""}"`,
-    r.kategori || "",
-    r.no_tiket || "",
-    r.status_pendaftaran || "",
-    r.status_pelayanan || "",
-    `"${String(r.petugas_name || "").replace(/"/g, '""')}"`
+    csvCell(r.tanggal_pelayanan || r.tanggal_daftar || ""),
+    csvCell(r.created_at || ""),
+    csvCell(r.tenant_name || ""),
+    csvCell(r.faskes_code || ""),
+    csvCell(r.nama || ""),
+    csvCell(r.nik || "", true),
+    csvCell(r.kategori || ""),
+    csvCell(r.no_tiket || ""),
+    csvCell(r.status_pendaftaran || ""),
+    csvCell(r.status_pelayanan || ""),
+    csvCell(r.petugas_name || "")
   ]);
   const csv = [header.join(","), ...rows.map(r => r.join(","))].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

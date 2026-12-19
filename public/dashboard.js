@@ -492,6 +492,14 @@ document.getElementById("entry-search")?.addEventListener("input", e => {
   });
 });
 
+function csvCell(val, forceText = false) {
+  let s = String(val ?? "");
+  if (forceText || /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 document.getElementById("btn-export-csv")?.addEventListener("click", () => {
   if (!currentEntries.length) {
     window.notifyError?.("Data Kosong", "Belum ada data untuk diexport.");
@@ -499,14 +507,14 @@ document.getElementById("btn-export-csv")?.addEventListener("click", () => {
   }
   const header = ["Waktu", "Nama", "NIK", "Kategori", "No Tiket", "Status Pendaftaran", "Status Pelayanan", "Petugas"];
   const rows = currentEntries.map(r => [
-    r.created_at,
-    `"${String(r.nama || "").replace(/"/g, '""')}"`,
-    `"'${r.nik || ""}"`,
-    r.kategori || "",
-    r.no_tiket || "",
-    r.status_pendaftaran || "",
-    r.status_pelayanan || "",
-    `"${String(r.petugas_name || "").replace(/"/g, '""')}"`
+    csvCell(r.created_at || ""),
+    csvCell(r.nama || ""),
+    csvCell(r.nik || "", true),
+    csvCell(r.kategori || ""),
+    csvCell(r.no_tiket || ""),
+    csvCell(r.status_pendaftaran || ""),
+    csvCell(r.status_pelayanan || ""),
+    csvCell(r.petugas_name || "")
   ]);
   const csv = [header.join(","), ...rows.map(r => r.join(","))].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

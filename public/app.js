@@ -252,6 +252,15 @@ function resetSelect(selectEl, fieldEl, placeholder) {
   syncSearchableSelect(selectEl);
 }
 
+function escHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function ensureProvincesLoaded() {
   if (provincesLoaded || !regProvinceEl) return;
   try {
@@ -259,11 +268,11 @@ async function ensureProvincesLoaded() {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat provinsi");
     regProvinceEl.innerHTML = `<option value="">-- Pilih Provinsi --</option>` +
-      data.items.map(p => `<option value="${p.id}" data-name="${p.name}">${p.name}</option>`).join("");
+      data.items.map(p => `<option value="${escHtml(p.id)}" data-name="${escHtml(p.name)}">${escHtml(p.name)}</option>`).join("");
     provincesLoaded = true;
     syncSearchableSelect(regProvinceEl);
   } catch (err) {
-    regProvinceEl.innerHTML = `<option value="">Gagal memuat provinsi (${err.message})</option>`;
+    regProvinceEl.innerHTML = `<option value="">Gagal memuat provinsi (${escHtml(err.message)})</option>`;
     syncSearchableSelect(regProvinceEl);
   }
 }
@@ -283,7 +292,7 @@ regProvinceEl?.addEventListener("change", async () => {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat Kab/Kota");
     regRegencyEl.innerHTML = `<option value="">-- Pilih Kab / Kota --</option>` +
-      data.items.map(r => `<option value="${r.id}" data-name="${r.name}">${r.name}</option>`).join("");
+      data.items.map(r => `<option value="${escHtml(r.id)}" data-name="${escHtml(r.name)}">${escHtml(r.name)}</option>`).join("");
     regRegencyEl.disabled = false;
     syncSearchableSelect(regRegencyEl);
   } catch (err) {
@@ -306,7 +315,7 @@ regRegencyEl?.addEventListener("change", async () => {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || "Gagal memuat Kecamatan");
     regDistrictEl.innerHTML = `<option value="">-- Pilih Kecamatan --</option>` +
-      data.items.map(d => `<option value="${d.id}" data-name="${d.name}">${d.name}</option>`).join("");
+      data.items.map(d => `<option value="${escHtml(d.id)}" data-name="${escHtml(d.name)}">${escHtml(d.name)}</option>`).join("");
     regDistrictEl.disabled = false;
     syncSearchableSelect(regDistrictEl);
   } catch (err) {
@@ -346,13 +355,13 @@ regDistrictEl?.addEventListener("change", async () => {
     const others = data.items.filter(i => !i.is_district_match);
     let html = `<option value="">-- Pilih Instansi / Puskesmas --</option>`;
     if (matched.length) {
-      html += `<optgroup label="Kecamatan ${distName}">` +
-        matched.map(p => `<option value="${p.unit_kerja}" data-code="${p.kode_instansi}">${p.unit_kerja} (${p.kode_instansi})</option>`).join("") +
+      html += `<optgroup label="Kecamatan ${escHtml(distName)}">` +
+        matched.map(p => `<option value="${escHtml(p.unit_kerja)}" data-code="${escHtml(p.kode_instansi)}">${escHtml(p.unit_kerja)} (${escHtml(p.kode_instansi)})</option>`).join("") +
         `</optgroup>`;
     }
     if (others.length) {
-      html += `<optgroup label="Puskesmas Lainnya di ${regName}">` +
-        others.map(p => `<option value="${p.unit_kerja}" data-code="${p.kode_instansi}">${p.unit_kerja} (${p.kode_instansi})</option>`).join("") +
+      html += `<optgroup label="Puskesmas Lainnya di ${escHtml(regName)}">` +
+        others.map(p => `<option value="${escHtml(p.unit_kerja)}" data-code="${escHtml(p.kode_instansi)}">${escHtml(p.unit_kerja)} (${escHtml(p.kode_instansi)})</option>`).join("") +
         `</optgroup>`;
     }
     regPkmEl.innerHTML = html;

@@ -423,10 +423,10 @@ test("device detection, login history, ban/unban (account, IP, HWID), and global
       hwid: "AND-11223344556677889900",
       client_type: "APK"
     },
-    { "x-client-ipv4": "36.80.10.22" }
+    { "cf-connecting-ip": "36.80.10.22" }
   );
   assert.equal(apkLogin.status, 200);
-  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "36.80.10.22", "x-device-hwid": "AND-11223344556677889900" };
+  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "cf-connecting-ip": "36.80.10.22", "x-device-hwid": "AND-11223344556677889900" };
 
   // Superadmin login & cek detail riwayat login
   const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "Admin#Test1234" });
@@ -445,7 +445,7 @@ test("device detection, login history, ban/unban (account, IP, HWID), and global
   assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 403);
   assert.equal((await call("POST", "/api/saas/auth/login", {
     email: "clienta@mail.com", password: "Password!1", device_id: "apk-dev-1", hwid: "AND-11223344556677889900"
-  }, { "x-client-ipv4": "36.80.10.22" })).status, 403);
+  }, { "cf-connecting-ip": "36.80.10.22" })).status, 403);
   await call("POST", "/api/saas/admin/bans/unban", { ban_type: "HWID", ban_value: "AND-11223344556677889900" }, adminAuth);
   assert.equal((await call("GET", "/api/saas/entitlement", {}, apkAuth)).status, 200);
 
@@ -494,10 +494,10 @@ test("live online status, force kick with actor notification, and ban reason for
       hwid: "AND-LIVE-998877",
       client_type: "APK"
     },
-    { "x-client-ipv4": "103.22.10.5" }
+    { "cf-connecting-ip": "103.22.10.5" }
   );
   assert.equal(apkLogin.status, 200);
-  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "x-client-ipv4": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
+  const apkAuth = { authorization: `Bearer ${apkLogin.body.token}`, "cf-connecting-ip": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
 
   const adminLogin = await call("POST", "/api/saas/auth/login", { email: "admin@enco.id", password: "Admin#Test1234" });
   const adminAuth = { authorization: `Bearer ${adminLogin.body.token}` };
@@ -537,10 +537,10 @@ test("live online status, force kick with actor notification, and ban reason for
       hwid: "AND-LIVE-998877",
       client_type: "APK"
     },
-    { "x-client-ipv4": "103.22.10.5" }
+    { "cf-connecting-ip": "103.22.10.5" }
   );
   assert.equal(relogin.status, 200);
-  const reloginAuth = { authorization: `Bearer ${relogin.body.token}`, "x-client-ipv4": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
+  const reloginAuth = { authorization: `Bearer ${relogin.body.token}`, "cf-connecting-ip": "103.22.10.5", "x-device-hwid": "AND-LIVE-998877" };
   assert.equal((await call("GET", "/api/saas/entitlement", {}, reloginAuth)).status, 200);
 
   // Ban dengan Reason custom -> klien dapat format "Akun Anda di Banned Oleh ...\nReason: ..."

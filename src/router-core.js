@@ -6,7 +6,10 @@ async function verifyTurnstileToken(token, remoteIp) {
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) {
     return false;
   }
-  const secret = process.env.TURNSTILE_SECRET || "1x0000000000000000000000000000000AA";
+  const secret = String(process.env.TURNSTILE_SECRET || "").trim();
+  if (!secret) {
+    return false;
+  }
   try {
     const body = new URLSearchParams({
       secret,
@@ -214,12 +217,10 @@ async function recordLoginHistory({
   }
 }
 
-function getClientMeta(req, body) {
+function getClientMeta(req) {
   const candidates = [
-    body?.client_ipv4,
-    req.headers["x-client-ipv4"],
-    req.headers["cf-pseudo-ipv4"],
     req.headers["cf-connecting-ip"],
+    req.headers["cf-pseudo-ipv4"],
     req.headers["x-forwarded-for"],
     req.socket?.remoteAddress
   ];
@@ -285,9 +286,9 @@ async function getAuthContext(req) {
       return { revokedDevice: true, kickedBy: dev.kicked_by || tenant.last_kicked_by || "Super Admin" };
     }
     if (dev) {
-      if (!effectiveHwid && dev.hwid) effectiveHwid = dev.hwid;
+      effectiveHwid = dev.hwid || hdrHwid;
       const nextDevName = hdrDevName || dev.device_name || "Browser Extension";
-      const nextHwid = hdrHwid || dev.hwid || "";
+      const nextHwid = dev.hwid || hdrHwid || "";
       const nextClientType = hdrClientType || dev.client_type || detectClientType({ deviceId: decoded.deviceId, deviceName: nextDevName, hwid: nextHwid });
       await db.prepare("UPDATE devices SET last_seen_at = ?, ip_address = ?, location = ?, device_name = ?, hwid = ?, client_type = ? WHERE id = ?")
         .run(nowIso, ip, location, nextDevName, nextHwid, nextClientType, dev.id);
@@ -613,7 +614,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const entitlement = computeEntitlement(tenant, usedToday, user.role);
     const { ip, location } = getClientMeta(req, body);
 
-    const loginBan = await checkAccessBans({ tenantId: tenant.id, ip, hwid, role: user.role });
+    const existingDevForBan = deviceId && !isWebDevice(deviceId, deviceName)
+      ? await db.prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?").get(tenant.id, deviceId)
+      : null;
+    const effectiveLoginHwid = existingDevForBan?.hwid || hwid;
+    const loginBan = await checkAccessBans({ tenantId: tenant.id, ip, hwid: effectiveLoginHwid, role: user.role });
     if (loginBan) {
       return sendJson(res, 403, {
         success: false,
@@ -622,6 +627,18 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         reason: loginBan.reason,
         error: loginBan.error
       });
+    }
+    if (hwid && hwid !== effectiveLoginHwid) {
+      const hwidBan = await checkAccessBans({ tenantId: tenant.id, ip, hwid, role: user.role });
+      if (hwidBan) {
+        return sendJson(res, 403, {
+          success: false,
+          code: hwidBan.code,
+          banned_by: hwidBan.banned_by,
+          reason: hwidBan.reason,
+          error: hwidBan.error
+        });
+      }
     }
 
     if (entitlement.isSuspended) {
@@ -642,7 +659,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
       if (existingDev) {
         await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, hwid = ?, client_type = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1, kicked_by = '', kicked_at = NULL WHERE id = ?")
-          .run(user.id, deviceName, hwid || existingDev.hwid || "", clientType, ip, location, now, existingDev.id);
+          .run(user.id, deviceName, existingDev.hwid || hwid || "", clientType, ip, location, now, existingDev.id);
       } else {
         const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
         if (!isSuper && entitlement.maxDevices !== null) {
@@ -824,10 +841,23 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && (pathname === "/api/saas/sync-patient" || pathname === "/api/saas/sync-patients-batch")) {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
+    if (!ctx.entitlement.canOperate) {
+      return sendJson(res, 403, {
+        success: false,
+        code: "SUBSCRIPTION_EXPIRED",
+        error: "Masa aktif paket telah habis. Silakan perpanjang paket terlebih dahulu."
+      });
+    }
 
     const list = pathname.endsWith("-batch")
       ? (Array.isArray(body.patients) ? body.patients : [])
       : [body];
+    if (list.length > 500) {
+      return sendJson(res, 400, {
+        success: false,
+        error: "Maksimal 500 data pasien per batch."
+      });
+    }
 
     const insertStmt = db.prepare(`
       INSERT INTO entry_logs (
@@ -1021,7 +1051,18 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/sessions") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
+    if (!ctx.entitlement.canOperate) {
+      return sendJson(res, 403, {
+        success: false,
+        code: "SUBSCRIPTION_EXPIRED",
+        error: "Masa aktif paket telah habis. Silakan perpanjang paket terlebih dahulu."
+      });
+    }
     const id = String(body.id || crypto.randomUUID());
+    const existingOwner = await db.prepare("SELECT tenant_id FROM sessions WHERE id = ?").get(id);
+    if (existingOwner && existingOwner.tenant_id !== ctx.tenant.id) {
+      return sendJson(res, 403, { success: false, error: "Akses sesi ditolak." });
+    }
     const menu = String(body.menu || "pasien");
     const ts = Number(body.timestamp) || Date.now();
     const dataJson = JSON.stringify(Array.isArray(body.data) ? body.data : []);
@@ -1037,6 +1078,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         status = excluded.status,
         data_json = excluded.data_json,
         timestamp = excluded.timestamp
+      WHERE sessions.tenant_id = excluded.tenant_id
     `).run(
       id,
       ctx.tenant.id,

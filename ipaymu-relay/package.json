@@ -1,0 +1,12 @@
+{
+  "name": "enco-ipaymu-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight HTTPS relay for iPaymu API requests from enco.web.id",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
