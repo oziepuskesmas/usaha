@@ -6,7 +6,7 @@
   <title>Control Panel Puskesmas — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
-  <link rel="stylesheet" href="/panel.css?v=10" />
+  <link rel="stylesheet" href="/panel.css?v=11" />
 </head>
 <body>
   <div class="app-shell is-collapsed">
@@ -51,10 +51,13 @@
           </span>
           <span class="nav-count" id="nav-devices-count">0</span>
         </button>
-        <button class="tab-btn" data-tab="download" type="button" title="Download Aplikasi">
+        <button class="tab-btn" id="btn-tab-download" data-tab="download" type="button" title="Download Aplikasi">
           <span class="tab-btn-main">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span class="tab-btn-label">Download</span>
+          </span>
+          <span class="nav-count" id="nav-download-lock" hidden title="Khusus ENCO Pro Aktif" aria-label="Terkunci">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </span>
         </button>
       </nav>
@@ -386,7 +389,7 @@
                 </div>
               </div>
               <p class="dl-desc">Aplikasi mobile Android untuk HP &amp; tablet dengan dukungan proses latar belakang, notifikasi real-time, dan pembaruan otomatis.</p>
-              <a id="dl-apk-link" href="https://apk.enco.web.id/apk/ENCO-Android-v1.0.0.apk" download class="btn btn-success" style="width: 100%; color: #ffffff;">
+              <a id="dl-apk-link" href="#" data-fallback-href="https://apk.enco.web.id/apk/ENCO-Android-v1.0.0.apk" download class="btn btn-success" style="width: 100%; color: #ffffff;">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Download APK Android</span>
               </a>
@@ -406,7 +409,7 @@
                 </div>
               </div>
               <p class="dl-desc">Aplikasi native Windows ringan tanpa browser tambahan, dilengkapi installer resmi dan notifikasi pembaruan otomatis.</p>
-              <a id="dl-desktop-link" href="https://apk.enco.web.id/desktop/ENCO-Desktop-v1.0.0-Setup.exe" download class="btn btn-primary" style="width: 100%;">
+              <a id="dl-desktop-link" href="#" data-fallback-href="https://apk.enco.web.id/desktop/ENCO-Desktop-v1.0.0-Setup.exe" download class="btn btn-primary" style="width: 100%;">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Download Installer Desktop</span>
               </a>
@@ -522,6 +525,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/dashboard.js?v=19"></script>
+  <script src="/dashboard.js?v=20"></script>
 </body>
 </html>

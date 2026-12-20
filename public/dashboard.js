@@ -24,6 +24,8 @@ let entriesPage = 1;
 let forcedNoticeShown = false;
 let latestAnnouncements = [];
 let currentUserRole = "";
+let isDownloadAllowed = false;
+let lastActiveDownloadStatus = null;
 const READ_ANNS_KEY = "enco_read_announcements_v1";
 
 function getReadAnnIds() {
@@ -149,8 +151,65 @@ async function apiFetch(url, opts = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
+function showDownloadLockedPrompt() {
+  if (typeof window.Swal?.fire === "function") {
+    window.Swal.fire({
+      icon: "warning",
+      title: "Menu Download Terkunci",
+      text: "Menu Download hanya dapat diakses oleh akun ENCO Pro yang sedang aktif. Aktifkan atau perpanjang paket terlebih dahulu untuk mengunduh aplikasi Android & Desktop.",
+      showCancelButton: true,
+      confirmButtonText: "Aktifkan Sekarang",
+      cancelButtonText: "Tutup",
+      reverseButtons: true,
+      background: "#131822",
+      color: "#f1f5f9",
+      confirmButtonColor: "#059669"
+    }).then(res => {
+      if (res.isConfirmed) openPackagesModal();
+    });
+  } else {
+    alert("Menu Download hanya tersedia untuk akun ENCO Pro aktif. Silakan aktifkan/perpanjang paket terlebih dahulu.");
+    openPackagesModal();
+  }
+}
+
+function syncDownloadAccessUI(allowed) {
+  isDownloadAllowed = Boolean(allowed);
+  const btn = document.getElementById("btn-tab-download");
+  const lockEl = document.getElementById("nav-download-lock");
+  if (btn) {
+    btn.classList.toggle("is-locked", !isDownloadAllowed);
+    btn.title = isDownloadAllowed ? "Download Aplikasi" : "Download Aplikasi (Khusus ENCO Pro Aktif)";
+    btn.setAttribute("aria-disabled", String(!isDownloadAllowed));
+  }
+  if (lockEl) lockEl.hidden = isDownloadAllowed;
+
+  const apkLink = document.getElementById("dl-apk-link");
+  const deskLink = document.getElementById("dl-desktop-link");
+  if (!isDownloadAllowed) {
+    if (apkLink) { apkLink.removeAttribute("href"); apkLink.setAttribute("aria-disabled", "true"); }
+    if (deskLink) { deskLink.removeAttribute("href"); deskLink.setAttribute("aria-disabled", "true"); }
+    const dlTab = document.getElementById("tab-download");
+    if (dlTab && !dlTab.hidden) switchTab("account");
+  } else {
+    if (apkLink && (!apkLink.getAttribute("href") || apkLink.getAttribute("href") === "#")) {
+      apkLink.href = apkLink.dataset.resolvedHref || apkLink.dataset.fallbackHref || "#";
+      apkLink.removeAttribute("aria-disabled");
+    }
+    if (deskLink && (!deskLink.getAttribute("href") || deskLink.getAttribute("href") === "#")) {
+      deskLink.href = deskLink.dataset.resolvedHref || deskLink.dataset.fallbackHref || "#";
+      deskLink.removeAttribute("aria-disabled");
+    }
+  }
+  lastActiveDownloadStatus = isDownloadAllowed;
+}
+
 function switchTab(target) {
   const normalized = target === "upgrade" ? "account" : target;
+  if (normalized === "download" && !isDownloadAllowed) {
+    showDownloadLockedPrompt();
+    return;
+  }
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === normalized);
   });
@@ -242,6 +301,13 @@ async function loadOverview() {
 
   const adminBtn = document.getElementById("btn-go-admin");
   if (adminBtn) adminBtn.hidden = !isSuper;
+
+  const isExpiredOrSuspended = Boolean(
+    entitlement.isExpired ||
+    entitlement.isSuspended ||
+    (entitlement.expiresAt && new Date(entitlement.expiresAt).getTime() <= Date.now())
+  );
+  syncDownloadAccessUI(isSuper || (Boolean(entitlement.canOperate) && !isExpiredOrSuspended));
 
   const annList = Array.isArray(announcements) && announcements.length
     ? announcements
@@ -1102,6 +1168,7 @@ setInterval(refreshDashboardLive, 30000);
 window.addEventListener("focus", refreshDashboardLive);
 let downloadMetaLoaded = false;
 async function loadDownloadMeta() {
+  if (!isDownloadAllowed) return;
   if (downloadMetaLoaded) return;
   downloadMetaLoaded = true;
   try {
@@ -1114,14 +1181,20 @@ async function loadDownloadMeta() {
       const verEl = document.getElementById("dl-apk-ver");
       const linkEl = document.getElementById("dl-apk-link");
       if (verEl && apk?.versionName) verEl.textContent = `v${apk.versionName}`;
-      if (linkEl && apk?.apkUrl) linkEl.href = apk.apkUrl;
+      if (linkEl && apk?.apkUrl) {
+        linkEl.dataset.resolvedHref = apk.apkUrl;
+        if (isDownloadAllowed) linkEl.href = apk.apkUrl;
+      }
     }
     if (deskRes.status === "fulfilled" && deskRes.value.ok) {
       const desk = await deskRes.value.json();
       const verEl = document.getElementById("dl-desktop-ver");
       const linkEl = document.getElementById("dl-desktop-link");
       if (verEl && desk?.version) verEl.textContent = `v${desk.version}`;
-      if (linkEl && desk?.exeUrl) linkEl.href = desk.exeUrl;
+      if (linkEl && desk?.exeUrl) {
+        linkEl.dataset.resolvedHref = desk.exeUrl;
+        if (isDownloadAllowed) linkEl.href = desk.exeUrl;
+      }
     }
   } catch (_) {}
 }
