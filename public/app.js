@@ -324,6 +324,41 @@ regRegencyEl?.addEventListener("change", async () => {
   }
 });
 
+const regAccountTypeEl = document.getElementById("reg-account-type");
+const regInstansiTypeEl = document.getElementById("reg-instansi-type");
+const fieldInstansiType = document.getElementById("field-instansi-type");
+const fieldPersonalName = document.getElementById("field-personal-name");
+const fieldHospital = document.getElementById("field-hospital");
+const fieldPersonalAddress = document.getElementById("field-personal-address");
+const regFullnameEl = document.getElementById("reg-fullname");
+const regHospitalNameEl = document.getElementById("reg-hospital-name");
+const regAddressEl = document.getElementById("reg-address");
+
+function syncRegisterAccountTypeUI() {
+  const accType = regAccountTypeEl?.value || "INSTANSI";
+  const instType = regInstansiTypeEl?.value || "PUSKESMAS";
+  const isPersonal = accType === "PERSONAL";
+  const isHospital = !isPersonal && instType === "RUMAH_SAKIT";
+  const isPuskesmas = !isPersonal && instType === "PUSKESMAS";
+
+  if (fieldInstansiType) fieldInstansiType.hidden = isPersonal;
+  if (fieldPersonalName) fieldPersonalName.hidden = !isPersonal;
+  if (fieldPersonalAddress) fieldPersonalAddress.hidden = !isPersonal;
+  if (fieldHospital) fieldHospital.hidden = !isHospital;
+  if (regPkmField) {
+    if (!isPuskesmas) regPkmField.hidden = true;
+    else if (regDistrictEl?.value) regPkmField.hidden = false;
+  }
+  if (regFullnameEl) regFullnameEl.required = isPersonal;
+  if (regAddressEl) regAddressEl.required = isPersonal;
+  if (regHospitalNameEl) regHospitalNameEl.required = isHospital;
+  if (regPkmEl) regPkmEl.required = isPuskesmas;
+}
+
+regAccountTypeEl?.addEventListener("change", syncRegisterAccountTypeUI);
+regInstansiTypeEl?.addEventListener("change", syncRegisterAccountTypeUI);
+syncRegisterAccountTypeUI();
+
 regDistrictEl?.addEventListener("change", async () => {
   const regId = regRegencyEl.value;
   const provName = regProvinceEl.options[regProvinceEl.selectedIndex]?.dataset?.name || "";
@@ -332,6 +367,9 @@ regDistrictEl?.addEventListener("change", async () => {
   const distName = distOpt?.dataset?.name || "";
   resetSelect(regPkmEl, regPkmField, "-- Pilih Instansi / Puskesmas --");
   if (!regDistrictEl.value) return;
+  const accType = regAccountTypeEl?.value || "INSTANSI";
+  const instType = regInstansiTypeEl?.value || "PUSKESMAS";
+  if (accType !== "INSTANSI" || instType !== "PUSKESMAS") return;
 
   regPkmField.hidden = false;
   regPkmEl.innerHTML = `<option value="">Memuat Instansi / Puskesmas...</option>`;
@@ -395,10 +433,11 @@ document.querySelectorAll("[data-close-modal]").forEach(btn => {
   });
 });
 
-async function loadPlansIntoModal() {
+async function loadPlansIntoModal(accountType = "INSTANSI") {
   const grid = document.getElementById("plans-grid");
   try {
-    const res = await fetch("/api/saas/plans");
+    const typeParam = String(accountType || "INSTANSI").toUpperCase() === "PERSONAL" ? "PERSONAL" : "INSTANSI";
+    const res = await fetch(`/api/saas/plans?account_type=${typeParam}`);
     const data = await res.json();
     if (!data.success) return;
     grid.innerHTML = data.plans
@@ -603,6 +642,8 @@ document.getElementById("register-form").addEventListener("submit", async e => {
   const msgEl = document.getElementById("reg-msg");
   msgEl.hidden = true;
 
+  const accountType = regAccountTypeEl?.value || "INSTANSI";
+  const instansiType = accountType === "INSTANSI" ? (regInstansiTypeEl?.value || "PUSKESMAS") : "";
   const email = document.getElementById("reg-email").value.trim();
   const password = document.getElementById("reg-pass").value;
   const repassword = document.getElementById("reg-repass").value;
@@ -610,11 +651,21 @@ document.getElementById("register-form").addEventListener("submit", async e => {
   const regName = regRegencyEl.options[regRegencyEl.selectedIndex]?.dataset?.name || "";
   const distName = regDistrictEl.options[regDistrictEl.selectedIndex]?.dataset?.name || "";
   const pkmOpt = regPkmEl.options[regPkmEl.selectedIndex];
-  const pkmName = regPkmEl.value;
-  const faskesCode = pkmOpt?.dataset?.code || "";
+  const fullNameInput = (regFullnameEl?.value || "").trim();
+  const hospitalNameInput = (regHospitalNameEl?.value || "").trim();
+  const addressInput = (regAddressEl?.value || "").trim();
+  const pkmName = accountType === "PERSONAL"
+    ? fullNameInput
+    : instansiType === "RUMAH_SAKIT"
+      ? hospitalNameInput
+      : regPkmEl.value;
+  const faskesCode = accountType === "INSTANSI" && instansiType === "PUSKESMAS" ? (pkmOpt?.dataset?.code || "") : "";
   const turnstileToken = document.querySelector('#register-form [name="cf-turnstile-response"]')?.value || "";
 
-  if (!email || !password || !repassword || !provName || !regName || !distName || !pkmName) {
+  if (
+    !email || !password || !repassword || !provName || !regName || !distName || !pkmName ||
+    (accountType === "PERSONAL" && !addressInput)
+  ) {
     const errText = "Semua kolom wajib diisi secara lengkap.";
     msgEl.textContent = errText;
     msgEl.hidden = false;
@@ -652,6 +703,9 @@ document.getElementById("register-form").addEventListener("submit", async e => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        account_type: accountType,
+        instansi_type: instansiType,
+        address: addressInput,
         email,
         password,
         repassword,
@@ -778,7 +832,7 @@ document.getElementById("register-form").addEventListener("submit", async e => {
     regStepForm.hidden = true;
     regStepPlans.hidden = false;
     regModalBox.classList.add("modal-box--wide");
-    await loadPlansIntoModal();
+    await loadPlansIntoModal(accountType);
   } catch (err) {
     msgEl.textContent = err.message;
     msgEl.hidden = false;

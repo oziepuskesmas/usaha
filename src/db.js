@@ -19,6 +19,9 @@ const SCHEMA_SQL = `
     last_active_at TEXT DEFAULT NULL,
     last_kicked_by TEXT DEFAULT '',
     last_kicked_at TEXT DEFAULT NULL,
+    account_type TEXT NOT NULL DEFAULT 'INSTANSI',
+    instansi_type TEXT NOT NULL DEFAULT 'PUSKESMAS',
+    address TEXT DEFAULT '',
     created_at TEXT NOT NULL
   );
 

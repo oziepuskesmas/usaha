@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const { PACKAGES, getPackageConfig, getLocalTodayIso, computeEntitlement } = require("./plans");
+const { PACKAGES, getPackagesForAccountType, getPackageConfig, getLocalTodayIso, computeEntitlement } = require("./plans");
 const { hashPassword, verifyPassword, signJwt, verifyJwt } = require("./security");
 
 async function verifyTurnstileToken(token, remoteIp) {
@@ -522,7 +522,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
   // ── 1. Public: Packages (Pro 3 Hari, 7 Hari, 30 Hari) ────────────────────
   if (method === "GET" && pathname === "/api/saas/plans") {
-    return sendJson(res, 200, { success: true, plans: Object.values(PACKAGES) });
+    const accountType = String(urlObj.searchParams.get("account_type") || "INSTANSI").toUpperCase() === "PERSONAL"
+      ? "PERSONAL"
+      : "INSTANSI";
+    return sendJson(res, 200, {
+      success: true,
+      accountType,
+      plans: getPackagesForAccountType(accountType)
+    });
   }
 
   // ── 1b. Public: Wilayah & Puskesmas Cascading Lookup ────────────────────
@@ -562,14 +569,20 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, { success: true, items });
   }
 
-  // ── 2. Public: Register Puskesmas Baru (Menunggu Aktivasi / Order) ──────
+  // ── 2. Public: Register Puskesmas / Rumah Sakit / Personal ──────────────
   if (method === "POST" && pathname === "/api/saas/auth/register") {
-    const puskesmasName = String(body.puskesmas_name || body.tenant_name || "").trim();
-    const faskesCode = String(body.faskes_code || "").trim();
+    const accountType = String(body.account_type || "INSTANSI").toUpperCase() === "PERSONAL" ? "PERSONAL" : "INSTANSI";
+    const instansiType = accountType === "INSTANSI"
+      ? (String(body.instansi_type || "PUSKESMAS").toUpperCase() === "RUMAH_SAKIT" ? "RUMAH_SAKIT" : "PUSKESMAS")
+      : "";
+    const address = String(body.address || "").trim();
+    const rawName = String(body.puskesmas_name || body.tenant_name || body.hospital_name || "").trim();
+    const fullName = String(body.full_name || rawName || "").trim();
+    const puskesmasName = accountType === "PERSONAL" ? fullName : rawName;
+    const faskesCode = accountType === "INSTANSI" && instansiType === "PUSKESMAS" ? String(body.faskes_code || "").trim() : "";
     const province = String(body.province || "").trim();
     const regency = String(body.regency || "").trim();
     const district = String(body.district || "").trim();
-    const fullName = String(body.full_name || puskesmasName).trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
     const repassword = String(body.repassword ?? password);
@@ -585,10 +598,19 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       userAgent: body.user_agent || req.headers["user-agent"]
     });
 
-    if (!email || !password || !repassword || !province || !regency || !district || !puskesmasName) {
+    if (accountType === "PERSONAL") {
+      if (!email || !password || !repassword || !fullName || !province || !regency || !district || !address) {
+        return sendJson(res, 400, {
+          success: false,
+          error: "Semua field wajib diisi (Nama Lengkap, Email, Password, Re-Password, Provinsi, Kab/Kota, Kecamatan, dan Alamat Lengkap)."
+        });
+      }
+    } else if (!email || !password || !repassword || !province || !regency || !district || !puskesmasName) {
       return sendJson(res, 400, {
         success: false,
-        error: "Semua field wajib diisi (Email, Password, Re-Password, Provinsi, Kab/Kota, Kecamatan, dan Instansi/Puskesmas)."
+        error: instansiType === "RUMAH_SAKIT"
+          ? "Semua field wajib diisi (Email, Password, Re-Password, Provinsi, Kab/Kota, Kecamatan, dan Nama Rumah Sakit)."
+          : "Semua field wajib diisi (Email, Password, Re-Password, Provinsi, Kab/Kota, Kecamatan, dan Instansi/Puskesmas)."
       });
     }
 
@@ -638,6 +660,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       const otpCode = generateOtpCode();
       const otpHash = hashOtpCode(email, otpCode);
       const pendingPayload = JSON.stringify({
+        accountType,
+        instansiType,
+        address,
         puskesmasName,
         faskesCode,
         province,
@@ -683,11 +708,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const tenantId = crypto.randomUUID();
     const userId = crypto.randomUUID();
 
-    // Akun baru langsung berstatus EXPIRED sampai memilih & mengaktifkan paket 1/7/30 hari
+    // Akun baru langsung berstatus EXPIRED sampai memilih & mengaktifkan paket 3/7/30 hari
     await db.prepare(`
-      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, created_at)
-      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?)
-    `).run(tenantId, puskesmasName, faskesCode, nowIso, province, regency, district, nowIso);
+      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, account_type, instansi_type, address, created_at)
+      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?, ?, ?, ?)
+    `).run(tenantId, puskesmasName, faskesCode, nowIso, province, regency, district, accountType, instansiType, address, nowIso);
 
     await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
@@ -723,7 +748,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       success: true,
       token,
       user: { id: userId, email, full_name: fullName, role: "CLIENT" },
-      tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
+      tenant: {
+        id: tenant.id,
+        name: tenant.name,
+        faskes_code: tenant.faskes_code,
+        account_type: tenant.account_type || "INSTANSI",
+        instansi_type: tenant.instansi_type || "PUSKESMAS",
+        address: tenant.address || ""
+      },
       entitlement,
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
@@ -776,9 +808,21 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const userId = crypto.randomUUID();
 
     await db.prepare(`
-      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, created_at)
-      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?)
-    `).run(tenantId, pending.puskesmasName, pending.faskesCode || "", nowIso, pending.province, pending.regency, pending.district, nowIso);
+      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, account_type, instansi_type, address, created_at)
+      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      tenantId,
+      pending.puskesmasName,
+      pending.faskesCode || "",
+      nowIso,
+      pending.province,
+      pending.regency,
+      pending.district,
+      pending.accountType || "INSTANSI",
+      pending.instansiType || (pending.accountType === "PERSONAL" ? "" : "PUSKESMAS"),
+      pending.address || "",
+      nowIso
+    );
 
     await db.prepare(`
       INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
@@ -814,7 +858,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       success: true,
       token,
       user: { id: userId, email: pending.email, full_name: pending.fullName || pending.puskesmasName, role: "CLIENT" },
-      tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
+      tenant: {
+        id: tenant.id,
+        name: tenant.name,
+        faskes_code: tenant.faskes_code,
+        account_type: tenant.account_type || "INSTANSI",
+        instansi_type: tenant.instansi_type || "PUSKESMAS",
+        address: tenant.address || ""
+      },
       entitlement,
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
@@ -1008,7 +1059,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, {
       success: true,
       user: { id: ctx.user.id, email: ctx.user.email, full_name: ctx.user.full_name, role: ctx.user.role },
-      tenant: { id: ctx.tenant.id, name: ctx.tenant.name, faskes_code: ctx.tenant.faskes_code },
+      tenant: {
+        id: ctx.tenant.id,
+        name: ctx.tenant.name,
+        faskes_code: ctx.tenant.faskes_code,
+        account_type: ctx.tenant.account_type || "INSTANSI",
+        instansi_type: ctx.tenant.instansi_type || "PUSKESMAS",
+        address: ctx.tenant.address || ""
+      },
       entitlement: ctx.entitlement,
       devices,
       announcement: annBundle.announcement,
@@ -1793,7 +1851,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/orders") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI");
+    const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI", ctx.tenant.account_type || "INSTANSI");
     const orderId = `INV-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
     await db.prepare(`

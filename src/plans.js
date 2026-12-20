@@ -57,13 +57,58 @@ const PACKAGES = {
   }
 };
 
-function getPackageConfig(codeOrDays) {
+const PERSONAL_PACKAGES = {
+  "3_HARI": {
+    code: "3_HARI",
+    plan: "PRO",
+    name: "Pro 3 Hari",
+    days: 3,
+    price: 24000,
+    maxDevices: 1,
+    maxParallel: 5,
+    badge: "3 HARI",
+    features: PRO_FEATURES
+  },
+  "7_HARI": {
+    code: "7_HARI",
+    plan: "PRO",
+    name: "Pro 7 Hari",
+    days: 7,
+    price: 53000,
+    maxDevices: 1,
+    maxParallel: 5,
+    badge: "MINGGUAN",
+    features: PRO_FEATURES
+  },
+  "30_HARI": {
+    code: "30_HARI",
+    plan: "PRO",
+    name: "Pro 30 Hari",
+    days: 30,
+    price: 225000,
+    maxDevices: 1,
+    maxParallel: 5,
+    badge: "PALING POPULER",
+    features: PRO_FEATURES
+  }
+};
+
+function getPackagesMap(accountType = "INSTANSI") {
+  return String(accountType || "").toUpperCase() === "PERSONAL" ? PERSONAL_PACKAGES : PACKAGES;
+}
+
+function getPackagesForAccountType(accountType = "INSTANSI") {
+  return Object.values(getPackagesMap(accountType));
+}
+
+function getPackageConfig(codeOrDays, accountType = "INSTANSI") {
+  const map = getPackagesMap(accountType);
   const raw = String(codeOrDays || "30_HARI").toUpperCase().trim();
-  if (PACKAGES[raw]) return PACKAGES[raw];
+  if (map[raw]) return map[raw];
   const days = parseInt(raw, 10);
-  if (days === 3) return PACKAGES["3_HARI"];
-  if (days === 7) return PACKAGES["7_HARI"];
-  return PACKAGES["30_HARI"];
+  if (days === 3) return map["3_HARI"];
+  if (days === 7) return map["7_HARI"];
+  return map["30_HARI"];
 }
 
 function getLocalTodayIso(dateObj = new Date()) {
@@ -103,7 +148,9 @@ function computeEntitlement(tenant, usedToday = 0, userRole = "CLIENT") {
 
 module.exports = {
   PACKAGES,
+  PERSONAL_PACKAGES,
   PRO_MENUS,
+  getPackagesForAccountType,
   getPackageConfig,
   getLocalTodayIso,
   computeEntitlement

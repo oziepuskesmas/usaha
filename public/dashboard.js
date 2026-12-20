@@ -307,12 +307,34 @@ async function loadOverview() {
   const devNavCount = document.getElementById("nav-devices-count");
   if (devNavCount) devNavCount.textContent = devices.length;
 
+  const isPersonal = String(tenant.account_type || "").toUpperCase() === "PERSONAL";
   const pkmHero = document.getElementById("acc-pkm-hero");
-  if (pkmHero) pkmHero.textContent = tenant.name;
-  document.getElementById("acc-pkm").textContent = tenant.name;
-  document.getElementById("acc-faskes").textContent = tenant.faskes_code || "-";
-  document.getElementById("acc-user").textContent = `${user.full_name} (${user.role})`;
+  if (pkmHero) pkmHero.textContent = isPersonal ? (user.full_name || tenant.name) : tenant.name;
+  document.getElementById("acc-pkm").textContent = isPersonal ? (user.full_name || tenant.name) : tenant.name;
+  const faskesEl = document.getElementById("acc-faskes");
+  if (faskesEl) faskesEl.textContent = isPersonal ? (tenant.address || "-") : (tenant.faskes_code || "-");
+  const faskesLabel = faskesEl?.closest(".acc-info-item")?.querySelector(".acc-info-label");
+  if (faskesLabel) faskesLabel.textContent = isPersonal ? "Alamat Lengkap" : (tenant.instansi_type === "RUMAH_SAKIT" ? "Jenis Instansi" : "Kode Faskes");
+  if (!isPersonal && tenant.instansi_type === "RUMAH_SAKIT" && faskesEl) {
+    faskesEl.textContent = "Rumah Sakit";
+  }
+  const pkmLabel = document.getElementById("acc-pkm")?.closest(".acc-info-item")?.querySelector(".acc-info-label");
+  if (pkmLabel) pkmLabel.textContent = isPersonal ? "Nama Pengguna" : (tenant.instansi_type === "RUMAH_SAKIT" ? "Rumah Sakit" : "Puskesmas");
+  document.getElementById("acc-user").textContent = isPersonal ? (user.full_name || tenant.name) : `${user.full_name} (${user.role})`;
   document.getElementById("acc-email").textContent = user.email;
+
+  // Sesuaikan harga paket di popup berdasarkan tipe akun (INSTANSI / PERSONAL)
+  const priceMap = isPersonal
+    ? { "3_HARI": "Rp 24.000", "7_HARI": "Rp 53.000", "30_HARI": "Rp 225.000" }
+    : { "3_HARI": "Rp 18.000", "7_HARI": "Rp 40.000", "30_HARI": "Rp 145.000" };
+  document.querySelectorAll("#upgrade-plans-grid .price-card").forEach(card => {
+    const btn = card.querySelector(".btn-order-pkg");
+    const pkgCode = btn?.dataset?.pkg;
+    const priceEl = card.querySelector(".price-amount");
+    if (pkgCode && priceMap[pkgCode] && priceEl) {
+      priceEl.textContent = priceMap[pkgCode];
+    }
+  });
 
   const nowMs = Date.now();
   const gridEl = document.getElementById("devices-grid");

@@ -204,8 +204,29 @@
         </div>
         <div id="reg-msg" class="alert alert-err" hidden></div>
         <form id="register-form">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <div class="field" style="flex:1;min-width:180px;margin-bottom:0;">
+              <label for="reg-account-type">Tipe Akun</label>
+              <select id="reg-account-type" class="select">
+                <option value="INSTANSI">Instansi (Puskesmas / Rumah Sakit)</option>
+                <option value="PERSONAL">Personal (Pengguna Pribadi)</option>
+              </select>
+            </div>
+            <div class="field" id="field-instansi-type" style="flex:1;min-width:180px;margin-bottom:0;">
+              <label for="reg-instansi-type">Jenis Instansi</label>
+              <select id="reg-instansi-type" class="select">
+                <option value="PUSKESMAS">Puskesmas</option>
+                <option value="RUMAH_SAKIT">Rumah Sakit</option>
+              </select>
+            </div>
+          </div>
+
           <div class="reg-landscape-grid">
             <div class="reg-col">
+              <div class="field" id="field-personal-name" hidden>
+                <label for="reg-fullname">Nama Pengguna</label>
+                <input id="reg-fullname" class="input" type="text" placeholder="Nama lengkap Anda" />
+              </div>
               <div class="field">
                 <label for="reg-email">Email</label>
                 <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" />
@@ -266,6 +287,16 @@
                   <option value="">-- Pilih Instansi / Puskesmas --</option>
                 </select>
               </div>
+
+              <div class="field" id="field-hospital" hidden>
+                <label for="reg-hospital-name">Nama Rumah Sakit</label>
+                <input id="reg-hospital-name" class="input" type="text" placeholder="Contoh: RSUD Soreang" />
+              </div>
+
+              <div class="field" id="field-personal-address" hidden>
+                <label for="reg-address">Alamat Lengkap</label>
+                <textarea id="reg-address" class="input" rows="2" placeholder="Jalan, RT/RW, Desa/Kelurahan"></textarea>
+              </div>
             </div>
           </div>
 
@@ -300,6 +331,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="/notify.js?v=8"></script>
-  <script src="/app.js?v=10"></script>
+  <script src="/app.js?v=11"></script>
 </body>
 </html>
