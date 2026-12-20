@@ -678,10 +678,101 @@ document.getElementById("register-form").addEventListener("submit", async e => {
       return;
     }
 
+    if (data.requiresOtp) {
+      if (typeof window.Swal?.fire !== "function") {
+        msgEl.textContent = data.message || "Kode OTP dikirim ke email Anda.";
+        msgEl.hidden = false;
+        return;
+      }
+      const otpRes = await window.Swal.fire({
+        title: "Verifikasi Kode OTP",
+        html: `
+          <div style="font-size:13px;line-height:1.5;margin-bottom:12px;color:#cbd5e1;">
+            Masukkan <strong>6 digit kode OTP</strong> yang telah dikirim ke<br/>
+            <strong style="color:#38bdf8;">${escapeHtml(data.email || email)}</strong>
+          </div>
+          <input id="swal-otp-input" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"
+            style="text-align:center;font-size:24px;font-weight:800;letter-spacing:8px;margin-bottom:10px;" autocomplete="one-time-code" />
+          <button type="button" id="swal-otp-resend" class="btn btn-secondary btn-sm" style="width:100%;">Kirim Ulang Kode OTP</button>
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Verifikasi & Aktifkan",
+        cancelButtonText: "Batal",
+        reverseButtons: true,
+        focusConfirm: false,
+        allowOutsideClick: false,
+        background: "#131822",
+        color: "#f1f5f9",
+        didOpen: () => {
+          document.getElementById("swal-otp-input")?.focus();
+          const resendBtn = document.getElementById("swal-otp-resend");
+          resendBtn?.addEventListener("click", async () => {
+            resendBtn.disabled = true;
+            resendBtn.textContent = "Mengirim...";
+            try {
+              const rr = await fetch("/api/saas/auth/register/resend-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: data.email || email })
+              });
+              const rd = await rr.json().catch(() => ({}));
+              if (rr.ok && rd.success) {
+                window.notifyToast?.("success", rd.message || "Kode OTP baru dikirim.");
+                let left = 60;
+                const timer = setInterval(() => {
+                  left--;
+                  if (!document.body.contains(resendBtn)) return clearInterval(timer);
+                  if (left <= 0) {
+                    clearInterval(timer);
+                    resendBtn.disabled = false;
+                    resendBtn.textContent = "Kirim Ulang Kode OTP";
+                  } else {
+                    resendBtn.textContent = `Kirim ulang dalam ${left}d`;
+                  }
+                }, 1000);
+              } else {
+                window.Swal.showValidationMessage(rd.error || "Gagal kirim ulang OTP.");
+                resendBtn.disabled = false;
+                resendBtn.textContent = "Kirim Ulang Kode OTP";
+              }
+            } catch (_) {
+              resendBtn.disabled = false;
+              resendBtn.textContent = "Kirim Ulang Kode OTP";
+            }
+          });
+        },
+        preConfirm: async () => {
+          const code = (document.getElementById("swal-otp-input")?.value || "").trim();
+          if (!/^\d{6}$/.test(code)) {
+            window.Swal.showValidationMessage("Masukkan 6 digit angka OTP.");
+            return false;
+          }
+          const vr = await fetch("/api/saas/auth/register/verify-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: data.email || email, otp: code })
+          });
+          const vd = await vr.json().catch(() => ({}));
+          if (!vr.ok || !vd.success) {
+            window.Swal.showValidationMessage(vd.error || "Kode OTP tidak valid.");
+            return false;
+          }
+          return vd;
+        }
+      });
+
+      if (!otpRes.isConfirmed || !otpRes.value) {
+        if (window.turnstile) window.turnstile.reset("#reg-turnstile");
+        return;
+      }
+      data.token = otpRes.value.token;
+      data.user = otpRes.value.user;
+    }
+
     localStorage.setItem("enco_saas_token", data.token);
     localStorage.setItem("enco_saas_user", JSON.stringify(data.user));
     localStorage.setItem("enco_last_activity", String(Date.now()));
-    window.notifyToast?.("success", "Akun berhasil dibuat! Silakan pilih durasi aktif.");
+    window.notifyToast?.("success", "Akun berhasil diverifikasi! Silakan pilih durasi aktif.");
 
     // Lanjut ke langkah 2: tampilkan pilihan paket harga di popup
     regStepForm.hidden = true;

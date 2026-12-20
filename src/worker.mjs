@@ -70,6 +70,10 @@ export default {
           chatId: env.TELEGRAM_CHAT_ID || "",
           webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || ""
         },
+        emailConfig: {
+          resendApiKey: env.RESEND_API_KEY || "",
+          fromEmail: env.RESEND_FROM_EMAIL || "ENCO <noreply@enco.web.id>"
+        },
         paymentGateway: createIpaymuGateway({
           va: env.IPAYMU_VA,
           apiKey: env.IPAYMU_API_KEY,

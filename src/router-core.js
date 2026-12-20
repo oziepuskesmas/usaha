@@ -70,6 +70,61 @@ function createRouter(deps = {}) {
   const paymentGateway = deps.paymentGateway || null;
   const entryStore = deps.entryStore || null;
   const telegramConfig = deps.telegramConfig || {};
+  const emailConfig = deps.emailConfig || {};
+  const sendOtpEmail = deps.sendOtpEmail || null;
+
+  function hashOtpCode(email, code) {
+    return crypto.createHash("sha256").update(`${String(email).toLowerCase()}:${String(code)}`).digest("hex");
+  }
+
+  function generateOtpCode() {
+    return String(crypto.randomInt(100000, 1000000));
+  }
+
+  async function dispatchOtpEmail({ toEmail, otpCode, puskesmasName }) {
+    if (typeof sendOtpEmail === "function") {
+      return sendOtpEmail({ toEmail, otpCode, puskesmasName });
+    }
+    const apiKey = String(emailConfig.resendApiKey || "").trim();
+    const fromEmail = String(emailConfig.fromEmail || "ENCO <noreply@enco.web.id>").trim();
+    if (!apiKey) return { ok: false, error: "RESEND_API_KEY belum dikonfigurasi." };
+
+    const safeName = String(puskesmasName || "Pengguna ENCO")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `
+      <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f1f5f9;border-radius:14px;">
+        <h2 style="margin:0 0 8px;font-size:20px;color:#38bdf8;">Kode Verifikasi ENCO</h2>
+        <p style="margin:0 0 18px;font-size:14px;color:#cbd5e1;line-height:1.5;">
+          Halo <strong>${safeName}</strong>, masukkan kode OTP berikut untuk menyelesaikan pendaftaran akun ENCO Anda:
+        </p>
+        <div style="text-align:center;padding:16px;background:#1e293b;border-radius:10px;border:1px solid #334155;margin-bottom:18px;">
+          <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#facc15;">${otpCode}</span>
+        </div>
+        <p style="margin:0;font-size:12px;color:#94a3b8;">
+          Kode ini berlaku selama <strong>10 menit</strong>. Jangan bagikan kode ini kepada siapa pun.
+        </p>
+      </div>
+    `;
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [toEmail],
+        subject: `Kode OTP Pendaftaran ENCO: ${otpCode}`,
+        html
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      return { ok: false, error: d?.message || `Resend HTTP ${r.status}` };
+    }
+    return { ok: true, id: d?.id || null };
+  }
 
   async function getTodayUsageCount(tenantId) {
   const today = getLocalTodayIso();
@@ -572,6 +627,58 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 409, { success: false, error: "Email sudah terdaftar." });
     }
 
+    const otpEnabled = Boolean(sendOtpEmail || String(emailConfig.resendApiKey || "").trim());
+    if (otpEnabled) {
+      const nowMs = Date.now();
+      const prevOtp = await db.prepare("SELECT last_sent_at FROM email_otps WHERE email = ?").get(email);
+      if (prevOtp && (nowMs - Number(prevOtp.last_sent_at || 0)) < 60000) {
+        const waitSec = Math.max(1, Math.ceil((60000 - (nowMs - Number(prevOtp.last_sent_at))) / 1000));
+        return sendJson(res, 429, { success: false, error: `Tunggu ${waitSec} detik sebelum meminta kode OTP baru.` });
+      }
+      const otpCode = generateOtpCode();
+      const otpHash = hashOtpCode(email, otpCode);
+      const pendingPayload = JSON.stringify({
+        puskesmasName,
+        faskesCode,
+        province,
+        regency,
+        district,
+        fullName,
+        email,
+        passwordHash: hashPassword(password),
+        deviceId,
+        deviceName,
+        hwid,
+        clientLabel,
+        clientType,
+        regIp,
+        regLocation,
+        userAgent: body.user_agent || req.headers["user-agent"] || ""
+      });
+      const mailRes = await dispatchOtpEmail({ toEmail: email, otpCode, puskesmasName });
+      if (!mailRes.ok) {
+        return sendJson(res, 502, { success: false, error: `Gagal mengirim email OTP: ${mailRes.error || "coba lagi."}` });
+      }
+      await db.prepare(`
+        INSERT INTO email_otps (email, otp_hash, payload_json, attempts, last_sent_at, expires_at)
+        VALUES (?, ?, ?, 0, ?, ?)
+        ON CONFLICT(email) DO UPDATE SET
+          otp_hash = excluded.otp_hash,
+          payload_json = excluded.payload_json,
+          attempts = 0,
+          last_sent_at = excluded.last_sent_at,
+          expires_at = excluded.expires_at
+      `).run(email, otpHash, pendingPayload, nowMs, nowMs + 10 * 60 * 1000);
+
+      return sendJson(res, 200, {
+        success: true,
+        requiresOtp: true,
+        email,
+        expiresInSec: 600,
+        message: `Kode OTP 6 digit telah dikirim ke ${email}.`
+      });
+    }
+
     const nowIso = new Date().toISOString();
     const tenantId = crypto.randomUUID();
     const userId = crypto.randomUUID();
@@ -621,6 +728,122 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
     });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/auth/register/verify-otp") {
+    const email = String(body?.email || "").trim().toLowerCase();
+    const otp = String(body?.otp || "").trim();
+    if (!email || !/^\d{6}$/.test(otp)) {
+      return sendJson(res, 400, { success: false, error: "Masukkan 6 digit kode OTP yang valid." });
+    }
+    const row = await db.prepare("SELECT * FROM email_otps WHERE email = ?").get(email);
+    if (!row) {
+      return sendJson(res, 400, { success: false, error: "Kode OTP tidak ditemukan atau sudah digunakan. Silakan daftar ulang." });
+    }
+    if (Date.now() > Number(row.expires_at || 0)) {
+      await db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
+      return sendJson(res, 400, { success: false, error: "Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode." });
+    }
+    if (Number(row.attempts || 0) >= 5) {
+      await db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
+      return sendJson(res, 429, { success: false, error: "Terlalu banyak percobaan salah. Silakan daftar ulang." });
+    }
+    const expectedHash = String(row.otp_hash || "");
+    const actualHash = hashOtpCode(email, otp);
+    const a = Buffer.from(actualHash);
+    const b = Buffer.from(expectedHash);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      await db.prepare("UPDATE email_otps SET attempts = attempts + 1 WHERE email = ?").run(email);
+      return sendJson(res, 400, { success: false, error: "Kode OTP salah. Periksa kembali email Anda." });
+    }
+
+    let pending = null;
+    try { pending = JSON.parse(row.payload_json || "{}"); } catch (_) {}
+    if (!pending || !pending.email || !pending.passwordHash) {
+      await db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
+      return sendJson(res, 400, { success: false, error: "Data pendaftaran tidak valid. Silakan ulangi." });
+    }
+
+    const exists = await db.prepare("SELECT id FROM users WHERE email = ?").get(pending.email);
+    if (exists) {
+      await db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
+      return sendJson(res, 409, { success: false, error: "Email sudah terdaftar." });
+    }
+
+    await db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
+    const nowIso = new Date().toISOString();
+    const tenantId = crypto.randomUUID();
+    const userId = crypto.randomUUID();
+
+    await db.prepare(`
+      INSERT INTO tenants (id, name, faskes_code, plan, status, expires_at, max_devices, province, regency, district, created_at)
+      VALUES (?, ?, ?, 'PRO', 'ACTIVE', ?, 5, ?, ?, ?, ?)
+    `).run(tenantId, pending.puskesmasName, pending.faskesCode || "", nowIso, pending.province, pending.regency, pending.district, nowIso);
+
+    await db.prepare(`
+      INSERT INTO users (id, tenant_id, email, password_hash, full_name, role, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, 'CLIENT', 1, ?)
+    `).run(userId, tenantId, pending.email, pending.passwordHash, pending.fullName || pending.puskesmasName, nowIso);
+
+    const webRegister = isWebDevice(pending.deviceId, pending.deviceName);
+    if (pending.deviceId && !webRegister) {
+      await db.prepare(`
+        INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(crypto.randomUUID(), tenantId, userId, pending.deviceId, pending.deviceName, pending.hwid || "", pending.clientType || "WEB", pending.regIp || "", pending.regLocation || "", nowIso);
+    }
+    await recordLoginHistory({
+      tenantId,
+      userId,
+      email: pending.email,
+      deviceId: pending.deviceId || "",
+      deviceName: webRegister ? (pending.clientLabel || pending.deviceName) : pending.deviceName,
+      hwid: pending.hwid || "",
+      ip: pending.regIp || "",
+      location: pending.regLocation || "",
+      clientType: pending.clientType || "WEB",
+      userAgent: pending.userAgent || ""
+    });
+
+    const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(tenantId);
+    const entitlement = computeEntitlement(tenant, 0, "CLIENT");
+    const token = signJwt({ userId, tenantId, role: "CLIENT", deviceId: (!webRegister && pending.deviceId) ? pending.deviceId : null });
+    const annBundle = await getAnnouncementsForTenant(tenantId);
+
+    return sendJson(res, 201, {
+      success: true,
+      token,
+      user: { id: userId, email: pending.email, full_name: pending.fullName || pending.puskesmasName, role: "CLIENT" },
+      tenant: { id: tenant.id, name: tenant.name, faskes_code: tenant.faskes_code },
+      entitlement,
+      announcement: annBundle.announcement,
+      announcements: annBundle.announcements
+    });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/auth/register/resend-otp") {
+    const email = String(body?.email || "").trim().toLowerCase();
+    if (!email) return sendJson(res, 400, { success: false, error: "Email wajib diisi." });
+    const row = await db.prepare("SELECT * FROM email_otps WHERE email = ?").get(email);
+    if (!row) return sendJson(res, 400, { success: false, error: "Sesi pendaftaran tidak ditemukan. Silakan daftar ulang." });
+    const nowMs = Date.now();
+    const elapsed = nowMs - Number(row.last_sent_at || 0);
+    if (elapsed < 60000) {
+      const waitSec = Math.max(1, Math.ceil((60000 - elapsed) / 1000));
+      return sendJson(res, 429, { success: false, error: `Tunggu ${waitSec} detik sebelum kirim ulang OTP.` });
+    }
+    let pending = {};
+    try { pending = JSON.parse(row.payload_json || "{}"); } catch (_) {}
+    const otpCode = generateOtpCode();
+    const mailRes = await dispatchOtpEmail({ toEmail: email, otpCode, puskesmasName: pending.puskesmasName });
+    if (!mailRes.ok) {
+      return sendJson(res, 502, { success: false, error: `Gagal mengirim ulang OTP: ${mailRes.error || "coba lagi."}` });
+    }
+    await db.prepare(`
+      UPDATE email_otps SET otp_hash = ?, attempts = 0, last_sent_at = ?, expires_at = ?
+      WHERE email = ?
+    `).run(hashOtpCode(email, otpCode), nowMs, nowMs + 10 * 60 * 1000, email);
+    return sendJson(res, 200, { success: true, message: `Kode OTP baru telah dikirim ke ${email}.` });
   }
 
   // ── 3. Public: Login (Web & Ekstensi) ────────────────────────────────────
