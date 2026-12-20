@@ -690,9 +690,6 @@ function closeTenantModal() {
 }
 
 document.getElementById("btn-close-tenant-modal")?.addEventListener("click", closeTenantModal);
-modalTenant?.addEventListener("click", e => {
-  if (e.target === modalTenant) closeTenantModal();
-});
 
 document.getElementById("btn-add-tenant")?.addEventListener("click", () => {
   document.getElementById("tenant-modal-title").textContent = "Tambah Puskesmas";
@@ -1568,9 +1565,6 @@ function closeRedeemCreateModal() {
 document.getElementById("btn-open-redeem-modal")?.addEventListener("click", openRedeemCreateModal);
 document.getElementById("btn-close-redeem-modal")?.addEventListener("click", closeRedeemCreateModal);
 document.getElementById("btn-cancel-redeem-modal")?.addEventListener("click", closeRedeemCreateModal);
-rdmModalEl?.addEventListener("click", e => {
-  if (e.target === rdmModalEl) closeRedeemCreateModal();
-});
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && rdmModalEl && !rdmModalEl.hidden) closeRedeemCreateModal();
 });
@@ -1592,8 +1586,8 @@ async function loadRedeemCodes() {
   const codesBody = document.getElementById("redeem-codes-tbody");
   const claimsBody = document.getElementById("redeem-claims-tbody");
   if (!codesBody || !claimsBody) return;
-  codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">Memuat daftar kode redeem...</td></tr>`;
-  claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">Memuat riwayat claim...</td></tr>`;
+  codesBody.innerHTML = `<tr><td colspan="8" class="empty-state">Memuat daftar kode redeem...</td></tr>`;
+  claimsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Memuat riwayat claim...</td></tr>`;
   try {
     const { ok, data } = await apiFetch("/api/saas/admin/redeem");
     if (!ok || !data?.success) throw new Error(data?.error || "Gagal memuat data kode redeem.");
