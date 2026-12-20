@@ -799,7 +799,7 @@ async function loadOrders() {
             <td>${esc(o.tenant_name)}</td>
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
-            <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
+            <td>Rp ${Number(o.amount).toLocaleString("id-ID")}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">Rp ${Number(o.original_amount).toLocaleString("id-ID")}</span>` : ""}</div>` : ""}</td>
             <td><span class="badge ${o.status === "PAID" ? "badge-pro" : (o.status === "CANCELLED" || o.status === "EXPIRED" || o.status === "FAILED") ? "badge-err" : "badge-warn"}">${o.status === "PAID" ? "LUNAS" : o.status === "PENDING" ? "MENUNGGU" : o.status === "CANCELLED" || o.status === "EXPIRED" ? "BATAL" : esc(o.status)}</span></td>
             <td>${o.status === "PENDING" ? `<div class="action-row"><button class="btn btn-success btn-sm" data-approve-order="${esc(o.id)}">Konfirmasi &amp; Aktifkan</button><button class="btn btn-danger btn-sm" data-cancel-order="${esc(o.id)}">Batal</button></div>` : "-"}</td>
           </tr>
@@ -1149,7 +1149,7 @@ function renderRevTable() {
         <td>${fmtDateTime(o.paid_at || o.created_at)}</td>
         <td><strong>${esc(o.tenant_name)}</strong></td>
         <td><span class="badge badge-plus">PRO · ${Number(o.duration_days || 30)} Hari</span></td>
-        <td style="font-weight:700;color:var(--p-green);">${fmtRupiah(o.amount)}</td>
+        <td style="font-weight:700;color:var(--p-green);">${fmtRupiah(o.amount)}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;font-weight:500;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">${fmtRupiah(o.original_amount)}</span>` : ""}</div>` : ""}</td>
         <td><span class="badge badge-pro">LUNAS</span></td>
       </tr>
     `).join("")

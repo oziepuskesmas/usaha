@@ -799,12 +799,18 @@ async function loadOrders() {
           const actions = o.status === "PENDING"
             ? `${o.payment_url ? `<a class="btn btn-primary btn-sm" href="${escHtml(o.payment_url)}">Bayar</a> ` : ""}<button class="btn btn-secondary btn-sm" type="button" onclick="checkOrderStatus('${escHtml(o.id)}')">Cek Status</button>${cancelBtn}`
             : "-";
+          const voucherHtml = o.voucher_code
+            ? `<div style="margin-top:4px;font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${escHtml(o.voucher_code)}</span>
+                ${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">Rp ${Number(o.original_amount).toLocaleString("id-ID")}</span>` : ""}
+              </div>`
+            : "";
           return `
           <tr>
             <td><code>${escHtml(o.id)}</code></td>
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
-            <td>Rp ${Number(o.amount).toLocaleString("id-ID")}</td>
+            <td>Rp ${Number(o.amount).toLocaleString("id-ID")}${voucherHtml}</td>
             <td><span class="badge ${STATUS_CLS[o.status] || "badge-warn"}">${STATUS_LABEL[o.status] || escHtml(o.status)}</span></td>
             <td>${formatDateTime24(o.created_at)}${remText}</td>
             <td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${actions}</div></td>
