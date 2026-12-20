@@ -262,8 +262,161 @@ document.addEventListener("keydown", e => {
 });
 
 document.getElementById("lh-cta")?.addEventListener("click", openPackagesModal);
+document.getElementById("lh-redeem-btn")?.addEventListener("click", openRedeemClaimFlow);
 document.getElementById("kpi-card-devices")?.addEventListener("click", () => switchTab("devices"));
 document.getElementById("kpi-card-upgrade")?.addEventListener("click", () => switchTab("account"));
+
+async function openRedeemClaimFlow() {
+  if (typeof window.Swal?.fire !== "function") {
+    const code = prompt("Masukkan kode redeem:")?.trim();
+    if (!code) return;
+    const prev = await apiFetch("/api/saas/redeem/preview", { method: "POST", body: JSON.stringify({ code }) });
+    if (!prev.ok || !prev.data.success) return alert(prev.data.error || "Kode redeem tidak valid.");
+    const r = prev.data.redeem;
+    if (!confirm(`Konfirmasi claim kode ${r.code}?\n${r.title}\nTambahan masa aktif: +${r.duration_days} hari`)) return;
+    const clm = await apiFetch("/api/saas/redeem/claim", { method: "POST", body: JSON.stringify({ code: r.code }) });
+    if (!clm.ok || !clm.data.success) return alert(clm.data.error || "Gagal klaim kode redeem.");
+    alert(`Berhasil! Masa aktif ditambah +${clm.data.claim.duration_days} hari.`);
+    loadOverview();
+    return;
+  }
+
+  // Popup 1: Masukkan kode redeem
+  const step1 = await window.Swal.fire({
+    title: "Claim Kode Redeem",
+    html: `
+      <div style="font-size:13px;color:#94a3b8;margin-bottom:12px;line-height:1.5;">
+        Masukkan kode redeem dari Admin ENCO untuk menambah masa aktif paket <strong>ENCO Pro</strong> Anda.
+      </div>
+      <input id="swal-redeem-code" class="input" type="text" maxlength="40" placeholder="CONTOH: ENCO-ABCD1234"
+        style="text-align:center;font-weight:800;letter-spacing:2px;text-transform:uppercase;font-size:15px;" autocomplete="off" />
+    `,
+    showCancelButton: true,
+    confirmButtonText: "Claim",
+    cancelButtonText: "Batal",
+    reverseButtons: true,
+    focusConfirm: false,
+    allowOutsideClick: false,
+    background: "#131822",
+    color: "#f1f5f9",
+    confirmButtonColor: "#059669",
+    didOpen: () => {
+      const inp = document.getElementById("swal-redeem-code");
+      inp?.focus();
+      inp?.addEventListener("input", () => {
+        inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        if (window.Swal.getValidationMessage()) window.Swal.resetValidationMessage();
+      });
+      inp?.addEventListener("keydown", ev => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          window.Swal.clickConfirm();
+        }
+      });
+    },
+    preConfirm: async () => {
+      const code = (document.getElementById("swal-redeem-code")?.value || "").trim().toUpperCase();
+      if (!code || code.length < 3) {
+        window.Swal.showValidationMessage("Masukkan kode redeem terlebih dahulu.");
+        return false;
+      }
+      try {
+        const res = await apiFetch("/api/saas/redeem/preview", {
+          method: "POST",
+          body: JSON.stringify({ code })
+        });
+        if (!res.ok || !res.data.success) {
+          window.Swal.showValidationMessage(res.data.error || "Kode redeem tidak valid.");
+          return false;
+        }
+        return res.data.redeem;
+      } catch (err) {
+        window.Swal.showValidationMessage(err?.message || "Gagal memeriksa kode redeem.");
+        return false;
+      }
+    }
+  });
+
+  if (!step1.isConfirmed || !step1.value) return;
+  const r = step1.value;
+  const escText = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const expText = r.expires_at
+    ? new Date(r.expires_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+    : "Tidak dibatasi";
+
+  // Popup 2: Detail kode redeem + Konfirmasi / Batal
+  const step2 = await window.Swal.fire({
+    icon: "info",
+    title: "Konfirmasi Claim Redeem",
+    html: `
+      <div style="text-align:left;background:#0b0f17;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.65;color:#e2e8f0;">
+        <div style="display:flex;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.14);margin-bottom:8px;">
+          <span style="color:#94a3b8;">Kode Redeem</span>
+          <strong style="color:#38bdf8;font-family:monospace;letter-spacing:1px;">${escText(r.code)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;">
+          <span style="color:#94a3b8;">Keterangan</span>
+          <strong style="text-align:right;">${escText(r.title)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;">
+          <span style="color:#94a3b8;">Hadiah / Benefit</span>
+          <strong style="color:#34d399;">ENCO Pro +${Number(r.duration_days)} Hari</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;">
+          <span style="color:#94a3b8;">Sisa Kuota Kode</span>
+          <strong>${Number(r.remaining_uses)} / ${Number(r.max_uses)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:12px;">
+          <span style="color:#94a3b8;">Batas Klaim Kode</span>
+          <strong>${escText(expText)}</strong>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:#94a3b8;">
+        Setiap akun hanya dapat mengklaim kode yang sama 1 kali.
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: "Konfirmasi",
+    cancelButtonText: "Batal",
+    reverseButtons: true,
+    allowOutsideClick: false,
+    background: "#131822",
+    color: "#f1f5f9",
+    confirmButtonColor: "#059669",
+    showLoaderOnConfirm: true,
+    preConfirm: async () => {
+      try {
+        const res = await apiFetch("/api/saas/redeem/claim", {
+          method: "POST",
+          body: JSON.stringify({ code: r.code })
+        });
+        if (!res.ok || !res.data.success) {
+          window.Swal.showValidationMessage(res.data.error || "Gagal mengklaim kode redeem.");
+          return false;
+        }
+        return res.data.claim;
+      } catch (err) {
+        window.Swal.showValidationMessage(err?.message || "Gagal mengklaim kode redeem.");
+        return false;
+      }
+    }
+  });
+
+  if (!step2.isConfirmed || !step2.value) return;
+  const claim = step2.value;
+  await loadOverview();
+  const newExp = claim.new_expires_at
+    ? new Date(claim.new_expires_at).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
+    : "Permanen";
+  await window.Swal.fire({
+    icon: "success",
+    title: "Berhasil Diklaim!",
+    html: `Kode <strong>${escText(claim.code)}</strong> berhasil digunakan.<br/>Masa aktif ENCO Pro Anda bertambah <strong>+${Number(claim.duration_days)} hari</strong> (berlaku s/d <strong>${escText(newExp)}</strong>).`,
+    background: "#131822",
+    color: "#f1f5f9",
+    confirmButtonColor: "#059669"
+  });
+}
 
 window.setupSessionGuard?.({ logoutBtnId: "btn-logout", idleTimeoutMs: 60 * 60 * 1000 });
 

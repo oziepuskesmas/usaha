@@ -61,6 +61,12 @@
           </span>
           <span class="nav-count" id="nav-bans-count" hidden>0</span>
         </button>
+        <button class="tab-btn" data-tab="redeem" type="button">
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+            <span>Kode Redeem</span>
+          </span>
+        </button>
         <button class="tab-btn" data-tab="announce" type="button">
           <span class="tab-btn-main">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -538,6 +544,95 @@
             </div>
           </div>
         </section>
+
+        <!-- Tab: Kode Redeem -->
+        <section id="tab-redeem" class="panel-card" hidden>
+          <div class="cp-toolbar" style="margin-bottom: 16px;">
+            <div>
+              <h3>Manajemen Kode Redeem</h3>
+              <p class="cp-toolbar-sub">Buat kode promo / bonus masa aktif ENCO Pro, atur batas pemakaian, aktif/nonaktifkan, dan pantau riwayat klaim.</p>
+            </div>
+            <button type="button" id="btn-refresh-redeem" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+
+          <div class="section-subcard" style="margin-bottom: 18px;">
+            <h4 style="margin: 0 0 12px; font-size: 14.5px;">Buat Kode Redeem Baru</h4>
+            <form id="redeem-create-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;">
+              <div class="field" style="margin:0;">
+                <label for="rdm-code">Kode Redeem (kosong = acak)</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="rdm-code" class="input" type="text" maxlength="40" placeholder="ENCO-PROMO" style="text-transform:uppercase;font-family:monospace;" />
+                  <button type="button" id="btn-rdm-gen" class="btn btn-secondary btn-sm" title="Buat kode acak">Acak</button>
+                </div>
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="rdm-title">Keterangan / Untuk Claim Apa</label>
+                <input id="rdm-title" class="input" type="text" maxlength="120" placeholder="Contoh: Bonus Event Puskesmas" required />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="rdm-days-preset">Pilihan Masa Aktif</label>
+                <select id="rdm-days-preset" class="select">
+                  <option value="1">1 Hari</option>
+                  <option value="3" selected>3 Hari</option>
+                  <option value="7">7 Hari</option>
+                  <option value="14">14 Hari</option>
+                  <option value="30">30 Hari</option>
+                  <option value="custom">Custom Hari...</option>
+                </select>
+              </div>
+              <div class="field" id="rdm-days-custom-wrap" style="margin:0;" hidden>
+                <label for="rdm-days-custom">Jumlah Hari Custom</label>
+                <input id="rdm-days-custom" class="input" type="number" min="1" max="3650" value="3" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="rdm-max-uses">Maks. Pemakaian (Kuota)</label>
+                <input id="rdm-max-uses" class="input" type="number" min="1" max="100000" value="1" required />
+              </div>
+              <div class="field" style="margin:0;">
+                <label for="rdm-expires">Batas Klaim Kode (Opsional)</label>
+                <input id="rdm-expires" class="input" type="date" />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-success" style="width:100%;color:#fff;">Buat Kode Redeem</button>
+              </div>
+            </form>
+          </div>
+
+          <h4 style="margin: 0 0 10px; font-size: 14.5px;">Daftar Kode Redeem</h4>
+          <div class="table-wrap" style="margin-bottom: 22px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Keterangan</th>
+                  <th>Masa Aktif</th>
+                  <th>Pemakaian</th>
+                  <th>Batas Klaim</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="redeem-codes-tbody"></tbody>
+            </table>
+          </div>
+
+          <h4 style="margin: 0 0 10px; font-size: 14.5px;">Riwayat Claim Kode Redeem</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu Claim</th>
+                  <th>Kode</th>
+                  <th>Akun / Instansi</th>
+                  <th>Email</th>
+                  <th>Tambahan</th>
+                  <th>Masa Aktif Baru</th>
+                </tr>
+              </thead>
+              <tbody id="redeem-claims-tbody"></tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -665,6 +760,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/admin.js?v=12"></script>
+  <script src="/admin.js?v=13"></script>
 </body>
 </html>

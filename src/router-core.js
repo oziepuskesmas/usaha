@@ -2674,6 +2674,199 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return sendJson(res, 200, { success: true });
   }
 
+  // ── Redeem Codes (User Claim & Superadmin CRUD) ─────────────────────────
+  async function validateRedeemCodeForTenant(rawCode, tenantId) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code || code.length < 3 || code.length > 40) {
+      return { ok: false, status: 400, error: "Masukkan kode redeem yang valid." };
+    }
+    const row = await db.prepare("SELECT * FROM redeem_codes WHERE UPPER(code) = ?").get(code);
+    if (!row) {
+      return { ok: false, status: 404, error: "Kode redeem tidak ditemukan." };
+    }
+    if (!row.is_active) {
+      return { ok: false, status: 400, error: "Kode redeem sedang dinonaktifkan." };
+    }
+    if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) {
+      return { ok: false, status: 400, error: "Kode redeem sudah kadaluarsa." };
+    }
+    if (Number(row.used_count) >= Number(row.max_uses)) {
+      return { ok: false, status: 400, error: "Kuota pemakaian kode redeem sudah habis." };
+    }
+    const existingClaim = await db
+      .prepare("SELECT id FROM redeem_claims WHERE redeem_code_id = ? AND tenant_id = ?")
+      .get(row.id, tenantId);
+    if (existingClaim) {
+      return { ok: false, status: 400, error: "Akun Anda sudah pernah mengklaim kode redeem ini." };
+    }
+    return { ok: true, row };
+  }
+
+  if (method === "POST" && pathname === "/api/saas/redeem/preview") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id);
+    if (!check.ok) {
+      return sendJson(res, check.status, { success: false, error: check.error });
+    }
+    const r = check.row;
+    return sendJson(res, 200, {
+      success: true,
+      redeem: {
+        id: r.id,
+        code: r.code,
+        title: r.title || `Bonus ENCO Pro ${r.duration_days} Hari`,
+        duration_days: Number(r.duration_days),
+        max_uses: Number(r.max_uses),
+        used_count: Number(r.used_count),
+        remaining_uses: Math.max(0, Number(r.max_uses) - Number(r.used_count)),
+        expires_at: r.expires_at || null
+      }
+    });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/redeem/claim") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id);
+    if (!check.ok) {
+      return sendJson(res, check.status, { success: false, error: check.error });
+    }
+    const r = check.row;
+    const nowIso = new Date().toISOString();
+
+    // Atomic quota decrement guard
+    const upd = await db
+      .prepare(`
+        UPDATE redeem_codes
+        SET used_count = used_count + 1
+        WHERE id = ?
+          AND is_active = 1
+          AND used_count < max_uses
+          AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)
+      `)
+      .run(r.id, nowIso);
+    if (affectedRows(upd) !== 1) {
+      return sendJson(res, 409, { success: false, error: "Kode redeem sudah tidak dapat diklaim (kuota habis atau dinonaktifkan)." });
+    }
+
+    const days = Math.max(1, Number(r.duration_days) || 1);
+    const tenantFresh = await db.prepare("SELECT expires_at FROM tenants WHERE id = ?").get(ctx.tenant.id);
+    const isPermanent = tenantFresh && tenantFresh.expires_at === null && ctx.user.role === "SUPERADMIN";
+    const now = new Date();
+    const baseDate = tenantFresh?.expires_at && new Date(tenantFresh.expires_at) > now
+      ? new Date(tenantFresh.expires_at)
+      : now;
+    const newExpiresAt = isPermanent
+      ? null
+      : new Date(baseDate.getTime() + days * 86400000).toISOString();
+
+    try {
+      await db.prepare(`
+        INSERT INTO redeem_claims (id, redeem_code_id, code, tenant_id, user_id, duration_days, new_expires_at, claimed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(crypto.randomUUID(), r.id, r.code, ctx.tenant.id, ctx.user.id, days, newExpiresAt || "PERMANENT", nowIso);
+    } catch (_) {
+      // Roll back quota increment if unique constraint triggered
+      await db.prepare("UPDATE redeem_codes SET used_count = CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END WHERE id = ?").run(r.id);
+      return sendJson(res, 400, { success: false, error: "Akun Anda sudah pernah mengklaim kode redeem ini." });
+    }
+
+    if (!isPermanent) {
+      await db.prepare(`
+        UPDATE tenants
+        SET plan = 'PRO', status = 'ACTIVE', expires_at = ?, max_devices = 1
+        WHERE id = ?
+      `).run(newExpiresAt, ctx.tenant.id);
+    }
+
+    return sendJson(res, 200, {
+      success: true,
+      claim: {
+        code: r.code,
+        title: r.title || `Bonus ENCO Pro ${days} Hari`,
+        duration_days: days,
+        new_expires_at: newExpiresAt
+      }
+    });
+  }
+
+  if (method === "GET" && pathname === "/api/saas/admin/redeem") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const codes = await db.prepare("SELECT * FROM redeem_codes ORDER BY created_at DESC").all();
+    const claims = await db.prepare(`
+      SELECT c.*, t.name AS tenant_name, u.email AS user_email
+      FROM redeem_claims c
+      LEFT JOIN tenants t ON t.id = c.tenant_id
+      LEFT JOIN users u ON u.id = c.user_id
+      ORDER BY c.claimed_at DESC
+      LIMIT 300
+    `).all();
+    return sendJson(res, 200, { success: true, codes, claims });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/redeem") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    let code = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!code) {
+      const rand = crypto.randomBytes(4).toString("hex").toUpperCase();
+      code = `ENCO-${rand}`;
+    }
+    if (code.length < 3 || code.length > 40) {
+      return sendJson(res, 400, { success: false, error: "Kode redeem harus 3–40 karakter (huruf/angka/-/_)." });
+    }
+    const title = String(body.title || "").trim().slice(0, 120) || `Bonus ENCO Pro`;
+    const durationDays = Math.min(3650, Math.max(1, parseInt(body.duration_days, 10) || 3));
+    const maxUses = Math.min(100000, Math.max(1, parseInt(body.max_uses, 10) || 1));
+    let expiresAt = null;
+    if (body.expires_at) {
+      const rawExp = String(body.expires_at).trim();
+      const parsed = rawExp.length === 10 ? new Date(`${rawExp}T23:59:59+07:00`) : new Date(rawExp);
+      if (Number.isNaN(parsed.getTime())) {
+        return sendJson(res, 400, { success: false, error: "Tanggal batas kadaluarsa kode tidak valid." });
+      }
+      expiresAt = parsed.toISOString();
+    }
+    const exists = await db.prepare("SELECT id FROM redeem_codes WHERE UPPER(code) = ?").get(code);
+    if (exists) {
+      return sendJson(res, 409, { success: false, error: `Kode "${code}" sudah ada. Gunakan kode lain.` });
+    }
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    await db.prepare(`
+      INSERT INTO redeem_codes (id, code, title, duration_days, max_uses, used_count, expires_at, is_active, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
+    `).run(id, code, title, durationDays, maxUses, expiresAt, ctx.user.email || ctx.user.id, createdAt);
+    return sendJson(res, 201, {
+      success: true,
+      data: {
+        id, code, title, duration_days: durationDays, max_uses: maxUses, used_count: 0, expires_at: expiresAt, is_active: 1, created_at: createdAt
+      }
+    });
+  }
+
+  if (method === "PATCH" && pathname.startsWith("/api/saas/admin/redeem/")) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = decodeURIComponent(pathname.split("/")[5]);
+    const row = await db.prepare("SELECT * FROM redeem_codes WHERE id = ?").get(id);
+    if (!row) return sendJson(res, 404, { success: false, error: "Kode redeem tidak ditemukan." });
+    const nextActive = body.is_active !== undefined ? (body.is_active ? 1 : 0) : (row.is_active ? 0 : 1);
+    await db.prepare("UPDATE redeem_codes SET is_active = ? WHERE id = ?").run(nextActive, id);
+    return sendJson(res, 200, { success: true, is_active: nextActive });
+  }
+
+  if (method === "DELETE" && pathname.startsWith("/api/saas/admin/redeem/")) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const id = decodeURIComponent(pathname.split("/")[5]);
+    const del = await db.prepare("DELETE FROM redeem_codes WHERE id = ?").run(id);
+    if (affectedRows(del) === 0) return sendJson(res, 404, { success: false, error: "Kode redeem tidak ditemukan." });
+    return sendJson(res, 200, { success: true });
+  }
+
   return sendJson(res, 404, { success: false, error: `Endpoint ${method} ${pathname} tidak ditemukan.` });
   };
 }

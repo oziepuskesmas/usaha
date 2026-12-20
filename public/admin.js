@@ -7,6 +7,7 @@ const ADMIN_TAB_TITLES = {
   orders: "Persetujuan Order",
   revenue: "Laporan Pendapatan",
   bans: "Blokir & Ban",
+  redeem: "Kode Redeem",
   announce: "Pengumuman Global & Personal"
 };
 
@@ -62,7 +63,7 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "entries", "orders", "revenue", "bans", "announce"].forEach(t => {
+  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
@@ -77,6 +78,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     if (target === "entries") loadAdminEntries();
     if (target === "revenue") loadRevenue();
     if (target === "bans") loadBans();
+    if (target === "redeem") loadRedeemCodes();
     if (target === "announce") loadAnnouncements();
   });
 });
@@ -1511,3 +1513,194 @@ setInterval(() => {
     }
   });
 })();
+
+/* ── Kode Redeem (Superadmin CRUD & Riwayat Claim) ─────────────────────── */
+function generateRandomRedeemCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "ENCO-";
+  for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+const rdmPresetEl = document.getElementById("rdm-days-preset");
+const rdmCustomWrap = document.getElementById("rdm-days-custom-wrap");
+const rdmCustomEl = document.getElementById("rdm-days-custom");
+
+rdmPresetEl?.addEventListener("change", () => {
+  const isCustom = rdmPresetEl.value === "custom";
+  if (rdmCustomWrap) rdmCustomWrap.hidden = !isCustom;
+  if (!isCustom && rdmCustomEl) rdmCustomEl.value = rdmPresetEl.value;
+});
+
+document.getElementById("btn-rdm-gen")?.addEventListener("click", () => {
+  const el = document.getElementById("rdm-code");
+  if (el) el.value = generateRandomRedeemCode();
+});
+
+document.getElementById("btn-refresh-redeem")?.addEventListener("click", () => loadRedeemCodes());
+
+async function loadRedeemCodes() {
+  const codesBody = document.getElementById("redeem-codes-tbody");
+  const claimsBody = document.getElementById("redeem-claims-tbody");
+  if (!codesBody || !claimsBody) return;
+  codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">Memuat daftar kode redeem...</td></tr>`;
+  claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">Memuat riwayat claim...</td></tr>`;
+  try {
+    const { ok, data } = await apiFetch("/api/saas/admin/redeem");
+    if (!ok || !data?.success) throw new Error(data?.error || "Gagal memuat data kode redeem.");
+    const codes = Array.isArray(data.codes) ? data.codes : [];
+    const claims = Array.isArray(data.claims) ? data.claims : [];
+
+    if (!codes.length) {
+      codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">Belum ada kode redeem yang dibuat.</td></tr>`;
+    } else {
+      codesBody.innerHTML = codes.map(c => {
+        const isExpired = c.expires_at && new Date(c.expires_at).getTime() <= Date.now();
+        const isDepleted = Number(c.used_count) >= Number(c.max_uses);
+        let statusBadge = `<span class="badge badge-pro">AKTIF</span>`;
+        if (!c.is_active) statusBadge = `<span class="badge badge-err">NONAKTIF</span>`;
+        else if (isExpired) statusBadge = `<span class="badge badge-warn">KADALUARSA</span>`;
+        else if (isDepleted) statusBadge = `<span class="badge badge-warn">HABIS</span>`;
+
+        const expText = c.expires_at ? new Date(c.expires_at).toLocaleDateString("id-ID") : "∞";
+        const toggleLabel = c.is_active ? "Nonaktifkan" : "Aktifkan";
+        const toggleCls = c.is_active ? "btn-warning" : "btn-success";
+        return `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <code style="font-weight:800;letter-spacing:0.5px;">${esc(c.code)}</code>
+                <button type="button" class="btn btn-secondary btn-sm btn-rdm-copy" data-code="${esc(c.code)}" style="padding:2px 7px;font-size:11px;">Salin</button>
+              </div>
+            </td>
+            <td>${esc(c.title || "-")}</td>
+            <td><strong>+${Number(c.duration_days)} Hari</strong></td>
+            <td>${Number(c.used_count)} / ${Number(c.max_uses)}</td>
+            <td>${esc(expText)}</td>
+            <td>${statusBadge}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn ${toggleCls} btn-sm btn-rdm-toggle" data-id="${esc(c.id)}" data-active="${c.is_active ? 1 : 0}">${toggleLabel}</button>
+                <button type="button" class="btn btn-danger btn-sm btn-rdm-del" data-id="${esc(c.id)}" data-code="${esc(c.code)}">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      codesBody.querySelectorAll(".btn-rdm-copy").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.code || "");
+            window.notifyToast?.("success", `Kode ${btn.dataset.code} disalin.`);
+          } catch (_) {}
+        });
+      });
+
+      codesBody.querySelectorAll(".btn-rdm-toggle").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.id;
+          const nextActive = btn.dataset.active === "1" ? 0 : 1;
+          btn.disabled = true;
+          const { ok: tOk, data: tData } = await apiFetch(`/api/saas/admin/redeem/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ is_active: nextActive })
+          });
+          if (tOk && tData?.success) {
+            window.notifyToast?.("success", nextActive ? "Kode redeem diaktifkan kembali." : "Kode redeem dinonaktifkan.");
+            loadRedeemCodes();
+          } else {
+            window.notifyError?.("Gagal", tData?.error || "Tidak dapat mengubah status kode.");
+            btn.disabled = false;
+          }
+        });
+      });
+
+      codesBody.querySelectorAll(".btn-rdm-del").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.id;
+          const code = btn.dataset.code;
+          const okConfirm = typeof window.Swal?.fire === "function"
+            ? (await window.Swal.fire({
+                icon: "warning",
+                title: "Hapus Kode Redeem?",
+                text: `Kode "${code}" akan dihapus permanen. Riwayat claim tetap tersimpan.`,
+                showCancelButton: true,
+                confirmButtonText: "Hapus",
+                cancelButtonText: "Batal",
+                reverseButtons: true,
+                background: "#131822",
+                color: "#f1f5f9",
+                confirmButtonColor: "#dc2626"
+              })).isConfirmed
+            : confirm(`Hapus kode redeem "${code}"?`);
+          if (!okConfirm) return;
+          const { ok: dOk, data: dData } = await apiFetch(`/api/saas/admin/redeem/${encodeURIComponent(id)}`, {
+            method: "DELETE"
+          });
+          if (dOk && dData?.success) {
+            window.notifyToast?.("success", `Kode ${code} dihapus.`);
+            loadRedeemCodes();
+          } else {
+            window.notifyError?.("Gagal Menghapus", dData?.error || "Tidak dapat menghapus kode.");
+          }
+        });
+      });
+    }
+
+    if (!claims.length) {
+      claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada riwayat claim kode redeem.</td></tr>`;
+    } else {
+      claimsBody.innerHTML = claims.map(cl => {
+        const expText = cl.new_expires_at === "PERMANENT"
+          ? "Permanen"
+          : (cl.new_expires_at ? new Date(cl.new_expires_at).toLocaleDateString("id-ID") : "-");
+        return `
+          <tr>
+            <td>${esc(fmtDateTime(cl.claimed_at))}</td>
+            <td><code style="font-weight:700;">${esc(cl.code)}</code></td>
+            <td>${esc(cl.tenant_name || cl.tenant_id)}</td>
+            <td>${esc(cl.user_email || "-")}</td>
+            <td><span class="badge badge-pro">+${Number(cl.duration_days)} Hari</span></td>
+            <td>${esc(expText)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+  } catch (err) {
+    codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(err.message)}</td></tr>`;
+    claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">-</td></tr>`;
+  }
+}
+
+document.getElementById("redeem-create-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const code = (document.getElementById("rdm-code")?.value || "").trim().toUpperCase();
+  const title = (document.getElementById("rdm-title")?.value || "").trim();
+  const preset = rdmPresetEl?.value || "3";
+  const durationDays = preset === "custom"
+    ? Math.max(1, parseInt(rdmCustomEl?.value || "3", 10) || 3)
+    : Math.max(1, parseInt(preset, 10) || 3);
+  const maxUses = Math.max(1, parseInt(document.getElementById("rdm-max-uses")?.value || "1", 10) || 1);
+  const expiresAt = (document.getElementById("rdm-expires")?.value || "").trim();
+
+  const { ok, data } = await apiFetch("/api/saas/admin/redeem", {
+    method: "POST",
+    body: JSON.stringify({
+      code,
+      title,
+      duration_days: durationDays,
+      max_uses: maxUses,
+      expires_at: expiresAt || null
+    })
+  });
+  if (!ok || !data?.success) {
+    window.notifyError?.("Gagal Membuat Kode", data?.error || "Periksa kembali input Anda.");
+    return;
+  }
+  window.notifyToast?.("success", `Kode redeem ${data.data.code} berhasil dibuat!`);
+  e.target.reset();
+  if (rdmCustomWrap) rdmCustomWrap.hidden = true;
+  if (rdmPresetEl) rdmPresetEl.value = "3";
+  loadRedeemCodes();
+});
