@@ -17,7 +17,7 @@ const PRO_FEATURES = [
   "Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)",
   "Entry tanpa batas (Unlimited data/hari)",
   "Paralel maksimal 5 proses sekaligus",
-  "Hingga 5 perangkat browser aktif",
+  "Maksimal 1 perangkat aktif",
   "VPN / Proxy Anti-429 & Rekam Hasil Entry"
 ];
 
