@@ -485,7 +485,7 @@ document.getElementById("btn-reg-voucher-apply")?.addEventListener("click", asyn
   const input = document.getElementById("reg-voucher-input");
   const msgEl = document.getElementById("reg-voucher-msg");
   const clearBtn = document.getElementById("btn-reg-voucher-clear");
-  const code = (input?.value || "").trim().toUpperCase();
+  const code = (input?.value || "").trim();
   const token = localStorage.getItem("enco_saas_token");
   if (!code) {
     if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Masukkan kode voucher terlebih dahulu."; msgEl.hidden = false; }

@@ -288,8 +288,8 @@ async function openRedeemClaimFlow() {
       <div style="font-size:13px;color:#94a3b8;margin-bottom:12px;line-height:1.5;">
         Masukkan kode redeem Anda.
       </div>
-      <input id="swal-redeem-code" class="input" type="text" maxlength="40" placeholder="CONTOH: ENCO-ABCD1234"
-        style="text-align:center;font-weight:800;letter-spacing:2px;text-transform:uppercase;font-size:15px;" autocomplete="off" />
+      <input id="swal-redeem-code" class="input" type="text" maxlength="40"
+        style="text-align:center;font-weight:800;letter-spacing:1.5px;font-size:15px;" autocomplete="off" />
     `,
     showCancelButton: true,
     confirmButtonText: "Claim",
@@ -304,7 +304,6 @@ async function openRedeemClaimFlow() {
       const inp = document.getElementById("swal-redeem-code");
       inp?.focus();
       inp?.addEventListener("input", () => {
-        inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
         if (window.Swal.getValidationMessage()) window.Swal.resetValidationMessage();
       });
       inp?.addEventListener("keydown", ev => {
@@ -315,7 +314,7 @@ async function openRedeemClaimFlow() {
       });
     },
     preConfirm: async () => {
-      const code = (document.getElementById("swal-redeem-code")?.value || "").trim().toUpperCase();
+      const code = (document.getElementById("swal-redeem-code")?.value || "").trim();
       if (!code || code.length < 3) {
         window.Swal.showValidationMessage("Masukkan kode redeem terlebih dahulu.");
         return false;
@@ -1201,7 +1200,7 @@ document.getElementById("btn-dash-voucher-apply")?.addEventListener("click", asy
   const input = document.getElementById("dash-voucher-input");
   const msgEl = document.getElementById("dash-voucher-msg");
   const clearBtn = document.getElementById("btn-dash-voucher-clear");
-  const code = (input?.value || "").trim().toUpperCase();
+  const code = (input?.value || "").trim();
   if (!code) {
     if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Masukkan kode voucher terlebih dahulu."; msgEl.hidden = false; }
     return;

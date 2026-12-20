@@ -1854,7 +1854,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const accType = ctx.tenant.account_type || "INSTANSI";
     const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI", accType);
     const orderId = `INV-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-    const rawVoucher = String(body.voucher_code || "").trim().toUpperCase();
+    const rawVoucher = String(body.voucher_code || "").trim();
     const nowIso = new Date().toISOString();
 
     let originalAmount = pkg.price;
@@ -2747,11 +2747,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   }
 
   async function validateRedeemCodeForTenant(rawCode, tenantId, expectedType = "DURATION") {
-    const code = String(rawCode || "").trim().toUpperCase();
+    const code = String(rawCode || "").trim();
     if (!code || code.length < 3 || code.length > 40) {
       return { ok: false, status: 400, error: "Masukkan kode redeem yang valid." };
     }
-    const row = await db.prepare("SELECT * FROM redeem_codes WHERE UPPER(code) = ?").get(code);
+    const row = await db.prepare("SELECT * FROM redeem_codes WHERE code = ?").get(code);
     if (!row) {
       return { ok: false, status: 404, error: "Kode redeem / voucher tidak ditemukan." };
     }
@@ -2901,13 +2901,13 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/admin/redeem") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;
-    let code = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    let code = String(body.code || "").trim();
     if (!code) {
       const rand = crypto.randomBytes(4).toString("hex").toUpperCase();
       code = `ENCO-${rand}`;
     }
     if (code.length < 3 || code.length > 40) {
-      return sendJson(res, 400, { success: false, error: "Kode redeem harus 3–40 karakter (huruf/angka/-/_)." });
+      return sendJson(res, 400, { success: false, error: "Kode redeem harus 3–40 karakter." });
     }
     const redeemType = String(body.redeem_type || "DURATION").toUpperCase() === "DISCOUNT" ? "DISCOUNT" : "DURATION";
     const title = String(body.title || "").trim().slice(0, 120) || (redeemType === "DISCOUNT" ? "Voucher Diskon Pembelian" : "Bonus ENCO Pro");
@@ -2933,7 +2933,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       }
       expiresAt = parsed.toISOString();
     }
-    const exists = await db.prepare("SELECT id FROM redeem_codes WHERE UPPER(code) = ?").get(code);
+    const exists = await db.prepare("SELECT id FROM redeem_codes WHERE code = ?").get(code);
     if (exists) {
       return sendJson(res, 409, { success: false, error: `Kode "${code}" sudah ada. Gunakan kode lain.` });
     }

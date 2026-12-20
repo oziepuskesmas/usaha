@@ -1739,7 +1739,7 @@ async function loadRedeemCodes() {
 
 document.getElementById("redeem-create-form")?.addEventListener("submit", async e => {
   e.preventDefault();
-  const code = (document.getElementById("rdm-code")?.value || "").trim().toUpperCase();
+  const code = (document.getElementById("rdm-code")?.value || "").trim();
   const redeemType = (rdmTypeEl?.value || "DURATION").toUpperCase();
   const title = (document.getElementById("rdm-title")?.value || "").trim();
   const preset = rdmPresetEl?.value || "3";
