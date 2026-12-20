@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -192,11 +192,67 @@
   <!-- Modal: Daftar & Pilih Paket Harga (2 Langkah) -->
   <div id="modal-register" class="modal-backdrop" hidden>
     <div id="register-modal-box" class="modal-box modal-box--landscape" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
-      <!-- Step 1: Form Pendaftaran -->
-      <div id="reg-step-form">
+      <!-- Step 0: Pilih Tipe Akun (2 Kotak: Instansi / Personal) -->
+      <div id="reg-step-type">
         <div class="modal-header">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <h2 id="reg-modal-title" style="margin: 0; font-size: 19px;">Daftar Akun Enco</h2>
+          <div>
+            <h2 id="reg-modal-title" style="margin: 0; font-size: 20px;">Daftar Akun Enco</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Pilih tipe akun yang sesuai dengan kebutuhan Anda.
+            </p>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="reg-type-grid">
+          <button type="button" class="reg-type-card reg-type-card--instansi" data-pick-account="INSTANSI">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--desktop">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h6"/><path d="M12 6v6"/><path d="M9 21v-4h6v4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Instansi</div>
+                <div class="reg-type-sub">Puskesmas / Rumah Sakit</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk akun resmi Puskesmas atau Rumah Sakit dengan tarif khusus instansi.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Mulai Rp 18.000 / 3 hari</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
+          </button>
+
+          <button type="button" class="reg-type-card reg-type-card--personal" data-pick-account="PERSONAL">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--apk">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Personal</div>
+                <div class="reg-type-sub">Pengguna Pribadi</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk penggunaan pribadi menggunakan nama pengguna dan alamat lengkap.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Mulai Rp 24.000 / 3 hari</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1: Form Pendaftaran -->
+      <div id="reg-step-form" hidden>
+        <div class="modal-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="btn-reg-back-type" class="btn btn-secondary btn-sm" style="padding:5px 10px; font-size:12px;">← Ganti Tipe</button>
+            <h2 style="margin: 0; font-size: 19px;">Daftar Akun Enco</h2>
+            <span id="reg-selected-type-badge" class="badge badge-plus" style="font-size:11px;">Instansi</span>
           </div>
           <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -204,14 +260,8 @@
         </div>
         <div id="reg-msg" class="alert alert-err" hidden></div>
         <form id="register-form">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            <div class="field" style="flex:1;min-width:180px;margin-bottom:0;">
-              <label for="reg-account-type">Tipe Akun</label>
-              <select id="reg-account-type" class="select">
-                <option value="INSTANSI">Instansi (Puskesmas / Rumah Sakit)</option>
-                <option value="PERSONAL">Personal (Pengguna Pribadi)</option>
-              </select>
-            </div>
+          <input type="hidden" id="reg-account-type" value="INSTANSI" />
+          <div id="row-instansi-type" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <div class="field" id="field-instansi-type" style="flex:1;min-width:180px;margin-bottom:0;">
               <label for="reg-instansi-type">Jenis Instansi</label>
               <select id="reg-instansi-type" class="select">
@@ -331,6 +381,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="/notify.js?v=8"></script>
-  <script src="/app.js?v=11"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>

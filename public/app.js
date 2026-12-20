@@ -324,6 +324,9 @@ regRegencyEl?.addEventListener("change", async () => {
   }
 });
 
+const regStepType = document.getElementById("reg-step-type");
+const regSelectedTypeBadge = document.getElementById("reg-selected-type-badge");
+const rowInstansiType = document.getElementById("row-instansi-type");
 const regAccountTypeEl = document.getElementById("reg-account-type");
 const regInstansiTypeEl = document.getElementById("reg-instansi-type");
 const fieldInstansiType = document.getElementById("field-instansi-type");
@@ -341,7 +344,12 @@ function syncRegisterAccountTypeUI() {
   const isHospital = !isPersonal && instType === "RUMAH_SAKIT";
   const isPuskesmas = !isPersonal && instType === "PUSKESMAS";
 
+  if (rowInstansiType) rowInstansiType.hidden = isPersonal;
   if (fieldInstansiType) fieldInstansiType.hidden = isPersonal;
+  if (regSelectedTypeBadge) {
+    regSelectedTypeBadge.textContent = isPersonal ? "Personal" : "Instansi";
+    regSelectedTypeBadge.className = isPersonal ? "badge badge-pro" : "badge badge-plus";
+  }
   if (fieldPersonalName) fieldPersonalName.hidden = !isPersonal;
   if (fieldPersonalAddress) fieldPersonalAddress.hidden = !isPersonal;
   if (fieldHospital) fieldHospital.hidden = !isHospital;
@@ -358,6 +366,27 @@ function syncRegisterAccountTypeUI() {
 regAccountTypeEl?.addEventListener("change", syncRegisterAccountTypeUI);
 regInstansiTypeEl?.addEventListener("change", syncRegisterAccountTypeUI);
 syncRegisterAccountTypeUI();
+
+document.querySelectorAll("[data-pick-account]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const chosen = btn.dataset.pickAccount === "PERSONAL" ? "PERSONAL" : "INSTANSI";
+    if (regAccountTypeEl) regAccountTypeEl.value = chosen;
+    syncRegisterAccountTypeUI();
+    document.getElementById("reg-msg").hidden = true;
+    if (regStepType) regStepType.hidden = true;
+    regStepForm.hidden = false;
+    regStepPlans.hidden = true;
+    ensureProvincesLoaded();
+    if (window.turnstile) window.turnstile.reset("#reg-turnstile");
+  });
+});
+
+document.getElementById("btn-reg-back-type")?.addEventListener("click", () => {
+  document.getElementById("reg-msg").hidden = true;
+  regStepForm.hidden = true;
+  regStepPlans.hidden = true;
+  if (regStepType) regStepType.hidden = false;
+});
 
 regDistrictEl?.addEventListener("change", async () => {
   const regId = regRegencyEl.value;
@@ -413,7 +442,8 @@ regDistrictEl?.addEventListener("change", async () => {
 
 function openRegisterFlow() {
   regModalBox.classList.remove("modal-box--wide");
-  regStepForm.hidden = false;
+  if (regStepType) regStepType.hidden = false;
+  regStepForm.hidden = true;
   regStepPlans.hidden = true;
   document.getElementById("reg-msg").hidden = true;
   ensureProvincesLoaded();
