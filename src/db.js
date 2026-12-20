@@ -177,6 +177,9 @@ const SCHEMA_SQL = `
     external_ref TEXT DEFAULT '',
     created_at TEXT NOT NULL,
     paid_at TEXT DEFAULT NULL,
+    voucher_code TEXT DEFAULT '',
+    original_amount INTEGER DEFAULT 0,
+    discount_amount INTEGER DEFAULT 0,
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
   );
 
@@ -195,7 +198,10 @@ const SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL DEFAULT '',
+    redeem_type TEXT NOT NULL DEFAULT 'DURATION',
     duration_days INTEGER NOT NULL DEFAULT 3,
+    discount_type TEXT NOT NULL DEFAULT 'PERCENT',
+    discount_value INTEGER NOT NULL DEFAULT 0,
     max_uses INTEGER NOT NULL DEFAULT 1,
     used_count INTEGER NOT NULL DEFAULT 0,
     expires_at TEXT DEFAULT NULL,
@@ -208,9 +214,12 @@ const SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     redeem_code_id TEXT NOT NULL,
     code TEXT NOT NULL,
+    redeem_type TEXT NOT NULL DEFAULT 'DURATION',
     tenant_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
     duration_days INTEGER NOT NULL,
+    discount_amount INTEGER NOT NULL DEFAULT 0,
+    order_id TEXT DEFAULT '',
     new_expires_at TEXT NOT NULL,
     claimed_at TEXT NOT NULL,
     UNIQUE(redeem_code_id, tenant_id)

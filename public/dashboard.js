@@ -546,14 +546,8 @@ async function loadOverview() {
   const priceMap = isPersonal
     ? { "3_HARI": "Rp 24.000", "7_HARI": "Rp 53.000", "30_HARI": "Rp 225.000" }
     : { "3_HARI": "Rp 18.000", "7_HARI": "Rp 40.000", "30_HARI": "Rp 145.000" };
-  document.querySelectorAll("#upgrade-plans-grid .price-card").forEach(card => {
-    const btn = card.querySelector(".btn-order-pkg");
-    const pkgCode = btn?.dataset?.pkg;
-    const priceEl = card.querySelector(".price-amount");
-    if (pkgCode && priceMap[pkgCode] && priceEl) {
-      priceEl.textContent = priceMap[pkgCode];
-    }
-  });
+  lastDashPriceMap = priceMap;
+  renderDashPackagePrices(appliedDashVoucher);
 
   const nowMs = Date.now();
   const gridEl = document.getElementById("devices-grid");
@@ -1185,6 +1179,64 @@ document.getElementById("btn-open-change-password")?.addEventListener("click", a
   }
 });
 
+let appliedDashVoucher = null;
+let lastDashPriceMap = { "3_HARI": "Rp 18.000", "7_HARI": "Rp 40.000", "30_HARI": "Rp 145.000" };
+
+function renderDashPackagePrices(voucher) {
+  document.querySelectorAll("#upgrade-plans-grid .price-card").forEach(card => {
+    const btn = card.querySelector(".btn-order-pkg");
+    const pkgCode = btn?.dataset?.pkg;
+    const priceEl = card.querySelector(".price-amount");
+    if (!pkgCode || !priceEl) return;
+    const disc = voucher?.pricing?.[pkgCode];
+    if (disc && disc.discountAmount > 0) {
+      priceEl.innerHTML = `<div style="font-size:13px;color:var(--p-muted);text-decoration:line-through;font-weight:600;">Rp ${Number(disc.originalAmount).toLocaleString("id-ID")}</div>Rp ${Number(disc.finalAmount).toLocaleString("id-ID")}`;
+    } else if (lastDashPriceMap[pkgCode]) {
+      priceEl.textContent = lastDashPriceMap[pkgCode];
+    }
+  });
+}
+
+document.getElementById("btn-dash-voucher-apply")?.addEventListener("click", async () => {
+  const input = document.getElementById("dash-voucher-input");
+  const msgEl = document.getElementById("dash-voucher-msg");
+  const clearBtn = document.getElementById("btn-dash-voucher-clear");
+  const code = (input?.value || "").trim().toUpperCase();
+  if (!code) {
+    if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Masukkan kode voucher terlebih dahulu."; msgEl.hidden = false; }
+    return;
+  }
+  const { ok, data } = await apiFetch("/api/saas/redeem/preview", {
+    method: "POST",
+    body: JSON.stringify({ code, mode: "DISCOUNT" })
+  });
+  if (!ok || !data?.success) {
+    appliedDashVoucher = null;
+    renderDashPackagePrices(null);
+    if (clearBtn) clearBtn.hidden = true;
+    if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = data?.error || "Voucher tidak valid."; msgEl.hidden = false; }
+    return;
+  }
+  appliedDashVoucher = data.redeem;
+  const label = data.redeem.discount_type === "FIXED"
+    ? `Diskon Rp ${Number(data.redeem.discount_value).toLocaleString("id-ID")}`
+    : `Diskon ${Number(data.redeem.discount_value)}%`;
+  if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} — ${data.redeem.title})`; msgEl.hidden = false; }
+  if (clearBtn) clearBtn.hidden = false;
+  renderDashPackagePrices(appliedDashVoucher);
+});
+
+document.getElementById("btn-dash-voucher-clear")?.addEventListener("click", () => {
+  appliedDashVoucher = null;
+  const input = document.getElementById("dash-voucher-input");
+  const msgEl = document.getElementById("dash-voucher-msg");
+  const clearBtn = document.getElementById("btn-dash-voucher-clear");
+  if (input) input.value = "";
+  if (msgEl) msgEl.hidden = true;
+  if (clearBtn) clearBtn.hidden = true;
+  renderDashPackagePrices(null);
+});
+
 document.querySelectorAll(".btn-order-pkg").forEach(btn => {
   btn.addEventListener("click", async () => {
     const pkgCode = btn.dataset.pkg;
@@ -1196,7 +1248,10 @@ document.querySelectorAll(".btn-order-pkg").forEach(btn => {
     try {
       const { ok, data } = await apiFetch("/api/saas/orders", {
         method: "POST",
-        body: JSON.stringify({ package_code: pkgCode })
+        body: JSON.stringify({
+          package_code: pkgCode,
+          voucher_code: appliedDashVoucher?.code || ""
+        })
       });
       msgEl.className = ok ? "alert" : "alert alert-err";
       const text = ok

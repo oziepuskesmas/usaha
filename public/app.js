@@ -463,6 +463,75 @@ document.querySelectorAll("[data-close-modal]").forEach(btn => {
   });
 });
 
+let appliedRegVoucher = null;
+let lastLoadedModalPlans = [];
+
+function renderPlansGridPrices(voucher) {
+  const grid = document.getElementById("plans-grid");
+  if (!grid || !lastLoadedModalPlans.length) return;
+  lastLoadedModalPlans.forEach(p => {
+    const tag = grid.querySelector(`.price-tag[data-pkg-price="${p.code}"]`);
+    if (!tag) return;
+    const disc = voucher?.pricing?.[p.code];
+    if (disc && disc.discountAmount > 0) {
+      tag.innerHTML = `<div style="font-size:13px;color:var(--muted);text-decoration:line-through;font-weight:600;margin-bottom:2px;">${formatRupiah(disc.originalAmount)}</div>${formatRupiah(disc.finalAmount)}<span class="price-sub"> / ${p.days} hari</span>`;
+    } else {
+      tag.innerHTML = `${formatRupiah(p.price)}<span class="price-sub"> / ${p.days} hari</span>`;
+    }
+  });
+}
+
+document.getElementById("btn-reg-voucher-apply")?.addEventListener("click", async () => {
+  const input = document.getElementById("reg-voucher-input");
+  const msgEl = document.getElementById("reg-voucher-msg");
+  const clearBtn = document.getElementById("btn-reg-voucher-clear");
+  const code = (input?.value || "").trim().toUpperCase();
+  const token = localStorage.getItem("enco_saas_token");
+  if (!code) {
+    if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Masukkan kode voucher terlebih dahulu."; msgEl.hidden = false; }
+    return;
+  }
+  if (!token) {
+    if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Sesi belum aktif. Silakan lanjut ke Control Panel."; msgEl.hidden = false; }
+    return;
+  }
+  try {
+    const res = await fetch("/api/saas/redeem/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code, mode: "DISCOUNT" })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      appliedRegVoucher = null;
+      renderPlansGridPrices(null);
+      if (clearBtn) clearBtn.hidden = true;
+      if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = data.error || "Voucher tidak valid."; msgEl.hidden = false; }
+      return;
+    }
+    appliedRegVoucher = data.redeem;
+    const label = data.redeem.discount_type === "FIXED"
+      ? `Diskon Rp ${Number(data.redeem.discount_value).toLocaleString("id-ID")}`
+      : `Diskon ${Number(data.redeem.discount_value)}%`;
+    if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} — ${data.redeem.title})`; msgEl.hidden = false; }
+    if (clearBtn) clearBtn.hidden = false;
+    renderPlansGridPrices(appliedRegVoucher);
+  } catch (err) {
+    if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = err.message; msgEl.hidden = false; }
+  }
+});
+
+document.getElementById("btn-reg-voucher-clear")?.addEventListener("click", () => {
+  appliedRegVoucher = null;
+  const input = document.getElementById("reg-voucher-input");
+  const msgEl = document.getElementById("reg-voucher-msg");
+  const clearBtn = document.getElementById("btn-reg-voucher-clear");
+  if (input) input.value = "";
+  if (msgEl) msgEl.hidden = true;
+  if (clearBtn) clearBtn.hidden = true;
+  renderPlansGridPrices(null);
+});
+
 async function loadPlansIntoModal(accountType = "INSTANSI") {
   const grid = document.getElementById("plans-grid");
   try {
@@ -470,6 +539,15 @@ async function loadPlansIntoModal(accountType = "INSTANSI") {
     const res = await fetch(`/api/saas/plans?account_type=${typeParam}`);
     const data = await res.json();
     if (!data.success) return;
+    lastLoadedModalPlans = data.plans || [];
+    appliedRegVoucher = null;
+    const vInput = document.getElementById("reg-voucher-input");
+    const vMsg = document.getElementById("reg-voucher-msg");
+    const vClear = document.getElementById("btn-reg-voucher-clear");
+    if (vInput) vInput.value = "";
+    if (vMsg) vMsg.hidden = true;
+    if (vClear) vClear.hidden = true;
+
     grid.innerHTML = data.plans
       .map(p => {
         const isPopular = p.code === "30_HARI";
@@ -481,7 +559,7 @@ async function loadPlansIntoModal(accountType = "INSTANSI") {
                 <span class="badge badge-pro">${p.name.toUpperCase()}</span>
                 <span class="badge ${isPopular ? "badge-pro" : "badge-plus"}" style="font-size:10px;">${p.badge || `${p.days} HARI`}</span>
               </div>
-              <div class="price-tag">${formatRupiah(p.price)}<span class="price-sub"> / ${p.days} hari</span></div>
+              <div class="price-tag" data-pkg-price="${p.code}">${formatRupiah(p.price)}<span class="price-sub"> / ${p.days} hari</span></div>
               <ul class="feature-list">
                 ${p.features.map(f => `<li>${CHECK_SVG}<span>${f}</span></li>`).join("")}
               </ul>
@@ -510,7 +588,10 @@ async function loadPlansIntoModal(accountType = "INSTANSI") {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`
             },
-            body: JSON.stringify({ package_code: btn.dataset.pkg })
+            body: JSON.stringify({
+              package_code: btn.dataset.pkg,
+              voucher_code: appliedRegVoucher?.code || ""
+            })
           });
           const orderData = await res.json();
           if (res.ok && orderData.success) {

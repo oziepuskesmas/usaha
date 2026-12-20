@@ -1522,9 +1522,58 @@ function generateRandomRedeemCode() {
   return out;
 }
 
+const rdmModalEl = document.getElementById("modal-redeem-create");
+const rdmTypeEl = document.getElementById("rdm-type");
+const rdmDurationFields = document.getElementById("rdm-duration-fields");
+const rdmDiscountFields = document.getElementById("rdm-discount-fields");
+const rdmDiscTypeEl = document.getElementById("rdm-disc-type");
+const rdmDiscValEl = document.getElementById("rdm-disc-val");
+const rdmDiscValLabel = document.getElementById("rdm-disc-val-label");
 const rdmPresetEl = document.getElementById("rdm-days-preset");
 const rdmCustomWrap = document.getElementById("rdm-days-custom-wrap");
 const rdmCustomEl = document.getElementById("rdm-days-custom");
+
+function syncRedeemFormType() {
+  const isDiscount = (rdmTypeEl?.value || "DURATION") === "DISCOUNT";
+  if (rdmDurationFields) rdmDurationFields.hidden = isDiscount;
+  if (rdmDiscountFields) rdmDiscountFields.hidden = !isDiscount;
+  const isFixed = (rdmDiscTypeEl?.value || "PERCENT") === "FIXED";
+  if (rdmDiscValLabel) rdmDiscValLabel.textContent = isFixed ? "Nilai Diskon (Rp)" : "Nilai Diskon (%)";
+  if (rdmDiscValEl) {
+    rdmDiscValEl.min = isFixed ? "1000" : "1";
+    rdmDiscValEl.max = isFixed ? "10000000" : "99";
+    rdmDiscValEl.placeholder = isFixed ? "10000" : "10";
+  }
+}
+
+rdmTypeEl?.addEventListener("change", syncRedeemFormType);
+rdmDiscTypeEl?.addEventListener("change", syncRedeemFormType);
+syncRedeemFormType();
+
+function openRedeemCreateModal() {
+  if (!rdmModalEl) return;
+  rdmModalEl.hidden = false;
+  requestAnimationFrame(() => rdmModalEl.classList.add("is-open"));
+  setTimeout(() => document.getElementById("rdm-title")?.focus(), 80);
+}
+
+function closeRedeemCreateModal() {
+  if (!rdmModalEl) return;
+  rdmModalEl.classList.remove("is-open");
+  setTimeout(() => {
+    if (!rdmModalEl.classList.contains("is-open")) rdmModalEl.hidden = true;
+  }, 180);
+}
+
+document.getElementById("btn-open-redeem-modal")?.addEventListener("click", openRedeemCreateModal);
+document.getElementById("btn-close-redeem-modal")?.addEventListener("click", closeRedeemCreateModal);
+document.getElementById("btn-cancel-redeem-modal")?.addEventListener("click", closeRedeemCreateModal);
+rdmModalEl?.addEventListener("click", e => {
+  if (e.target === rdmModalEl) closeRedeemCreateModal();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && rdmModalEl && !rdmModalEl.hidden) closeRedeemCreateModal();
+});
 
 rdmPresetEl?.addEventListener("change", () => {
   const isCustom = rdmPresetEl.value === "custom";
@@ -1552,15 +1601,25 @@ async function loadRedeemCodes() {
     const claims = Array.isArray(data.claims) ? data.claims : [];
 
     if (!codes.length) {
-      codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">Belum ada kode redeem yang dibuat.</td></tr>`;
+      codesBody.innerHTML = `<tr><td colspan="8" class="empty-state">Belum ada kode redeem yang dibuat.</td></tr>`;
     } else {
       codesBody.innerHTML = codes.map(c => {
+        const isDiscount = String(c.redeem_type || "DURATION").toUpperCase() === "DISCOUNT";
         const isExpired = c.expires_at && new Date(c.expires_at).getTime() <= Date.now();
         const isDepleted = Number(c.used_count) >= Number(c.max_uses);
         let statusBadge = `<span class="badge badge-pro">AKTIF</span>`;
         if (!c.is_active) statusBadge = `<span class="badge badge-err">NONAKTIF</span>`;
         else if (isExpired) statusBadge = `<span class="badge badge-warn">KADALUARSA</span>`;
         else if (isDepleted) statusBadge = `<span class="badge badge-warn">HABIS</span>`;
+
+        const typeBadge = isDiscount
+          ? `<span class="badge badge-plus">DISKON</span>`
+          : `<span class="badge badge-pro">DURASI</span>`;
+        const benefitText = isDiscount
+          ? (String(c.discount_type || "PERCENT").toUpperCase() === "FIXED"
+              ? `Diskon Rp ${Number(c.discount_value || 0).toLocaleString("id-ID")}`
+              : `Diskon ${Number(c.discount_value || 0)}%`)
+          : `+${Number(c.duration_days)} Hari`;
 
         const expText = c.expires_at ? new Date(c.expires_at).toLocaleDateString("id-ID") : "∞";
         const toggleLabel = c.is_active ? "Nonaktifkan" : "Aktifkan";
@@ -1573,8 +1632,9 @@ async function loadRedeemCodes() {
                 <button type="button" class="btn btn-secondary btn-sm btn-rdm-copy" data-code="${esc(c.code)}" style="padding:2px 7px;font-size:11px;">Salin</button>
               </div>
             </td>
+            <td>${typeBadge}</td>
             <td>${esc(c.title || "-")}</td>
-            <td><strong>+${Number(c.duration_days)} Hari</strong></td>
+            <td><strong>${esc(benefitText)}</strong></td>
             <td>${Number(c.used_count)} / ${Number(c.max_uses)}</td>
             <td>${esc(expText)}</td>
             <td>${statusBadge}</td>
@@ -1649,38 +1709,51 @@ async function loadRedeemCodes() {
     }
 
     if (!claims.length) {
-      claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada riwayat claim kode redeem.</td></tr>`;
+      claimsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Belum ada riwayat claim kode redeem.</td></tr>`;
     } else {
       claimsBody.innerHTML = claims.map(cl => {
-        const expText = cl.new_expires_at === "PERMANENT"
-          ? "Permanen"
-          : (cl.new_expires_at ? new Date(cl.new_expires_at).toLocaleDateString("id-ID") : "-");
+        const isDiscount = String(cl.redeem_type || "DURATION").toUpperCase() === "DISCOUNT";
+        const typeBadge = isDiscount
+          ? `<span class="badge badge-plus">DISKON</span>`
+          : `<span class="badge badge-pro">DURASI</span>`;
+        const benefitBadge = isDiscount
+          ? `<span class="badge badge-plus">-Rp ${Number(cl.discount_amount || 0).toLocaleString("id-ID")}</span>`
+          : `<span class="badge badge-pro">+${Number(cl.duration_days)} Hari</span>`;
+        const detailText = isDiscount
+          ? (cl.order_id ? `Invoice ${cl.order_id}` : "Voucher Pembelian")
+          : (cl.new_expires_at === "PERMANENT"
+              ? "Permanen"
+              : (cl.new_expires_at ? `Aktif s/d ${new Date(cl.new_expires_at).toLocaleDateString("id-ID")}` : "-"));
         return `
           <tr>
             <td>${esc(fmtDateTime(cl.claimed_at))}</td>
             <td><code style="font-weight:700;">${esc(cl.code)}</code></td>
+            <td>${typeBadge}</td>
             <td>${esc(cl.tenant_name || cl.tenant_id)}</td>
             <td>${esc(cl.user_email || "-")}</td>
-            <td><span class="badge badge-pro">+${Number(cl.duration_days)} Hari</span></td>
-            <td>${esc(expText)}</td>
+            <td>${benefitBadge}</td>
+            <td>${esc(detailText)}</td>
           </tr>
         `;
       }).join("");
     }
   } catch (err) {
-    codesBody.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(err.message)}</td></tr>`;
-    claimsBody.innerHTML = `<tr><td colspan="6" class="empty-state">-</td></tr>`;
+    codesBody.innerHTML = `<tr><td colspan="8" class="empty-state">${esc(err.message)}</td></tr>`;
+    claimsBody.innerHTML = `<tr><td colspan="7" class="empty-state">-</td></tr>`;
   }
 }
 
 document.getElementById("redeem-create-form")?.addEventListener("submit", async e => {
   e.preventDefault();
   const code = (document.getElementById("rdm-code")?.value || "").trim().toUpperCase();
+  const redeemType = (rdmTypeEl?.value || "DURATION").toUpperCase();
   const title = (document.getElementById("rdm-title")?.value || "").trim();
   const preset = rdmPresetEl?.value || "3";
   const durationDays = preset === "custom"
     ? Math.max(1, parseInt(rdmCustomEl?.value || "3", 10) || 3)
     : Math.max(1, parseInt(preset, 10) || 3);
+  const discountType = (rdmDiscTypeEl?.value || "PERCENT").toUpperCase();
+  const discountValue = parseInt(rdmDiscValEl?.value || "0", 10) || 0;
   const maxUses = Math.max(1, parseInt(document.getElementById("rdm-max-uses")?.value || "1", 10) || 1);
   const expiresAt = (document.getElementById("rdm-expires")?.value || "").trim();
 
@@ -1688,8 +1761,11 @@ document.getElementById("redeem-create-form")?.addEventListener("submit", async 
     method: "POST",
     body: JSON.stringify({
       code,
+      redeem_type: redeemType,
       title,
       duration_days: durationDays,
+      discount_type: discountType,
+      discount_value: discountValue,
       max_uses: maxUses,
       expires_at: expiresAt || null
     })
@@ -1698,9 +1774,12 @@ document.getElementById("redeem-create-form")?.addEventListener("submit", async 
     window.notifyError?.("Gagal Membuat Kode", data?.error || "Periksa kembali input Anda.");
     return;
   }
-  window.notifyToast?.("success", `Kode redeem ${data.data.code} berhasil dibuat!`);
+  window.notifyToast?.("success", `Kode ${data.data.code} berhasil dibuat!`);
   e.target.reset();
   if (rdmCustomWrap) rdmCustomWrap.hidden = true;
   if (rdmPresetEl) rdmPresetEl.value = "3";
+  if (rdmTypeEl) rdmTypeEl.value = "DURATION";
+  syncRedeemFormType();
+  closeRedeemCreateModal();
   loadRedeemCodes();
 });

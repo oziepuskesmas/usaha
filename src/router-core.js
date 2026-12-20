@@ -1851,26 +1851,74 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/orders") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI", ctx.tenant.account_type || "INSTANSI");
+    const accType = ctx.tenant.account_type || "INSTANSI";
+    const pkg = getPackageConfig(body.package_code || body.duration_days || "30_HARI", accType);
     const orderId = `INV-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+    const rawVoucher = String(body.voucher_code || "").trim().toUpperCase();
+    const nowIso = new Date().toISOString();
+
+    let originalAmount = pkg.price;
+    let discountAmount = 0;
+    let finalAmount = pkg.price;
+    let appliedVoucher = null;
+
+    if (rawVoucher) {
+      const check = await validateRedeemCodeForTenant(rawVoucher, ctx.tenant.id, "DISCOUNT");
+      if (!check.ok) {
+        return sendJson(res, check.status, { success: false, error: check.error });
+      }
+      const r = check.row;
+      const calc = computeVoucherDiscount(originalAmount, r);
+      discountAmount = calc.discountAmount;
+      finalAmount = calc.finalAmount;
+
+      const upd = await db
+        .prepare(`
+          UPDATE redeem_codes
+          SET used_count = used_count + 1
+          WHERE id = ?
+            AND is_active = 1
+            AND redeem_type = 'DISCOUNT'
+            AND used_count < max_uses
+            AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)
+        `)
+        .run(r.id, nowIso);
+      if (affectedRows(upd) !== 1) {
+        return sendJson(res, 409, { success: false, error: "Voucher diskon sudah tidak dapat digunakan (kuota habis atau dinonaktifkan)." });
+      }
+      try {
+        await db.prepare(`
+          INSERT INTO redeem_claims (id, redeem_code_id, code, redeem_type, tenant_id, user_id, duration_days, discount_amount, order_id, new_expires_at, claimed_at)
+          VALUES (?, ?, ?, 'DISCOUNT', ?, ?, 0, ?, ?, ?, ?)
+        `).run(crypto.randomUUID(), r.id, r.code, ctx.tenant.id, ctx.user.id, discountAmount, orderId, "-", nowIso);
+      } catch (_) {
+        await db.prepare("UPDATE redeem_codes SET used_count = CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END WHERE id = ?").run(r.id);
+        return sendJson(res, 400, { success: false, error: "Akun Anda sudah pernah menggunakan voucher diskon ini." });
+      }
+      appliedVoucher = r;
+    }
 
     await db.prepare(`
-      INSERT INTO orders (id, tenant_id, user_id, package_code, plan, duration_days, duration_months, amount, status, payment_method, created_at)
-      VALUES (?, ?, ?, ?, 'PRO', ?, 1, ?, 'PENDING', ?, ?)
-    `).run(orderId, ctx.tenant.id, ctx.user.id, pkg.code, pkg.days, pkg.price, String(body.payment_method || "QRIS"), new Date().toISOString());
+      INSERT INTO orders (id, tenant_id, user_id, package_code, plan, duration_days, duration_months, amount, status, payment_method, voucher_code, original_amount, discount_amount, created_at)
+      VALUES (?, ?, ?, ?, 'PRO', ?, 1, ?, 'PENDING', ?, ?, ?, ?, ?)
+    `).run(
+      orderId, ctx.tenant.id, ctx.user.id, pkg.code, pkg.days, finalAmount,
+      String(body.payment_method || "QRIS"),
+      appliedVoucher ? appliedVoucher.code : "",
+      originalAmount, discountAmount, nowIso
+    );
 
     let payment = null;
     if (paymentGateway && paymentGateway.isConfigured) {
       try {
-        const host = String(req.headers.host || "enco.web.id");
         const rawHost = String(req.headers.host || "").trim().toLowerCase();
         const isLocal = rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1");
         const configuredBase = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
         const origin = configuredBase || (isLocal ? `http://${rawHost}` : "https://enco.web.id");
         payment = await paymentGateway.createRedirectPayment({
           orderId,
-          amount: pkg.price,
-          productName: `ENCO ${pkg.name}`,
+          amount: finalAmount,
+          productName: appliedVoucher ? `ENCO ${pkg.name} (Voucher ${appliedVoucher.code})` : `ENCO ${pkg.name}`,
           buyerName: ctx.tenant.name,
           buyerEmail: ctx.user.email,
           notifyUrl: `${origin}/api/saas/webhooks/ipaymu`,
@@ -1882,6 +1930,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           .run(payment.url, payment.sessionId || "", orderId);
       } catch (err) {
         await db.prepare("UPDATE orders SET status = 'FAILED' WHERE id = ?").run(orderId);
+        if (appliedVoucher) {
+          await db.prepare("DELETE FROM redeem_claims WHERE redeem_code_id = ? AND order_id = ?").run(appliedVoucher.id, orderId);
+          await db.prepare("UPDATE redeem_codes SET used_count = CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END WHERE id = ?").run(appliedVoucher.id);
+        }
         return sendJson(res, 502, { success: false, error: err.message });
       }
     }
@@ -2675,29 +2727,55 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   }
 
   // ── Redeem Codes (User Claim & Superadmin CRUD) ─────────────────────────
-  async function validateRedeemCodeForTenant(rawCode, tenantId) {
+  function computeVoucherDiscount(originalPrice, row) {
+    const orig = Math.max(0, Number(originalPrice) || 0);
+    const dType = String(row?.discount_type || "PERCENT").toUpperCase();
+    const dVal = Math.max(0, Number(row?.discount_value) || 0);
+    let discountAmount = 0;
+    if (dType === "PERCENT") {
+      const pct = Math.min(99, Math.max(0, dVal));
+      discountAmount = Math.floor((orig * pct) / 100);
+    } else {
+      discountAmount = Math.min(Math.max(0, orig - 1000), dVal);
+    }
+    const finalAmount = Math.max(1000, orig - discountAmount);
+    return {
+      originalAmount: orig,
+      discountAmount: Math.max(0, orig - finalAmount),
+      finalAmount
+    };
+  }
+
+  async function validateRedeemCodeForTenant(rawCode, tenantId, expectedType = "DURATION") {
     const code = String(rawCode || "").trim().toUpperCase();
     if (!code || code.length < 3 || code.length > 40) {
       return { ok: false, status: 400, error: "Masukkan kode redeem yang valid." };
     }
     const row = await db.prepare("SELECT * FROM redeem_codes WHERE UPPER(code) = ?").get(code);
     if (!row) {
-      return { ok: false, status: 404, error: "Kode redeem tidak ditemukan." };
+      return { ok: false, status: 404, error: "Kode redeem / voucher tidak ditemukan." };
+    }
+    const rowType = String(row.redeem_type || "DURATION").toUpperCase();
+    if (expectedType && rowType !== expectedType) {
+      if (rowType === "DISCOUNT") {
+        return { ok: false, status: 400, error: "Kode ini adalah voucher diskon pembelian. Gunakan saat memilih paket pembayaran." };
+      }
+      return { ok: false, status: 400, error: "Kode ini adalah kode tambah durasi. Gunakan melalui tombol Claim Redeem di kotak masa aktif." };
     }
     if (!row.is_active) {
-      return { ok: false, status: 400, error: "Kode redeem sedang dinonaktifkan." };
+      return { ok: false, status: 400, error: "Kode redeem / voucher sedang dinonaktifkan." };
     }
     if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) {
-      return { ok: false, status: 400, error: "Kode redeem sudah kadaluarsa." };
+      return { ok: false, status: 400, error: "Kode redeem / voucher sudah kadaluarsa." };
     }
     if (Number(row.used_count) >= Number(row.max_uses)) {
-      return { ok: false, status: 400, error: "Kuota pemakaian kode redeem sudah habis." };
+      return { ok: false, status: 400, error: "Kuota pemakaian kode sudah habis." };
     }
     const existingClaim = await db
       .prepare("SELECT id FROM redeem_claims WHERE redeem_code_id = ? AND tenant_id = ?")
       .get(row.id, tenantId);
     if (existingClaim) {
-      return { ok: false, status: 400, error: "Akun Anda sudah pernah mengklaim kode redeem ini." };
+      return { ok: false, status: 400, error: "Akun Anda sudah pernah menggunakan kode ini." };
     }
     return { ok: true, row };
   }
@@ -2705,22 +2783,35 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/redeem/preview") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id);
+    const mode = String(body.mode || "DURATION").toUpperCase() === "DISCOUNT" ? "DISCOUNT" : "DURATION";
+    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id, mode);
     if (!check.ok) {
       return sendJson(res, check.status, { success: false, error: check.error });
     }
     const r = check.row;
+    const accType = ctx.tenant.account_type || "INSTANSI";
+    const pricing = mode === "DISCOUNT"
+      ? ["3_HARI", "7_HARI", "30_HARI"].reduce((acc, pkgCode) => {
+          const pkg = getPackageConfig(pkgCode, accType);
+          acc[pkgCode] = computeVoucherDiscount(pkg.price, r);
+          return acc;
+        }, {})
+      : null;
     return sendJson(res, 200, {
       success: true,
       redeem: {
         id: r.id,
         code: r.code,
-        title: r.title || `Bonus ENCO Pro ${r.duration_days} Hari`,
-        duration_days: Number(r.duration_days),
+        redeem_type: String(r.redeem_type || "DURATION").toUpperCase(),
+        title: r.title || (mode === "DISCOUNT" ? "Voucher Diskon Pembelian" : `Bonus ENCO Pro ${r.duration_days} Hari`),
+        duration_days: Number(r.duration_days || 0),
+        discount_type: String(r.discount_type || "PERCENT").toUpperCase(),
+        discount_value: Number(r.discount_value || 0),
         max_uses: Number(r.max_uses),
         used_count: Number(r.used_count),
         remaining_uses: Math.max(0, Number(r.max_uses) - Number(r.used_count)),
-        expires_at: r.expires_at || null
+        expires_at: r.expires_at || null,
+        pricing
       }
     });
   }
@@ -2728,7 +2819,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   if (method === "POST" && pathname === "/api/saas/redeem/claim") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
-    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id);
+    const check = await validateRedeemCodeForTenant(body.code, ctx.tenant.id, "DURATION");
     if (!check.ok) {
       return sendJson(res, check.status, { success: false, error: check.error });
     }
@@ -2742,6 +2833,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         SET used_count = used_count + 1
         WHERE id = ?
           AND is_active = 1
+          AND redeem_type = 'DURATION'
           AND used_count < max_uses
           AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)
       `)
@@ -2763,8 +2855,8 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
     try {
       await db.prepare(`
-        INSERT INTO redeem_claims (id, redeem_code_id, code, tenant_id, user_id, duration_days, new_expires_at, claimed_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO redeem_claims (id, redeem_code_id, code, redeem_type, tenant_id, user_id, duration_days, discount_amount, order_id, new_expires_at, claimed_at)
+        VALUES (?, ?, ?, 'DURATION', ?, ?, ?, 0, '', ?, ?)
       `).run(crypto.randomUUID(), r.id, r.code, ctx.tenant.id, ctx.user.id, days, newExpiresAt || "PERMANENT", nowIso);
     } catch (_) {
       // Roll back quota increment if unique constraint triggered
@@ -2817,8 +2909,20 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (code.length < 3 || code.length > 40) {
       return sendJson(res, 400, { success: false, error: "Kode redeem harus 3–40 karakter (huruf/angka/-/_)." });
     }
-    const title = String(body.title || "").trim().slice(0, 120) || `Bonus ENCO Pro`;
-    const durationDays = Math.min(3650, Math.max(1, parseInt(body.duration_days, 10) || 3));
+    const redeemType = String(body.redeem_type || "DURATION").toUpperCase() === "DISCOUNT" ? "DISCOUNT" : "DURATION";
+    const title = String(body.title || "").trim().slice(0, 120) || (redeemType === "DISCOUNT" ? "Voucher Diskon Pembelian" : "Bonus ENCO Pro");
+    const durationDays = redeemType === "DURATION" ? Math.min(3650, Math.max(1, parseInt(body.duration_days, 10) || 3)) : 0;
+    const discountType = String(body.discount_type || "PERCENT").toUpperCase() === "FIXED" ? "FIXED" : "PERCENT";
+    let discountValue = 0;
+    if (redeemType === "DISCOUNT") {
+      discountValue = Math.max(0, parseInt(body.discount_value, 10) || 0);
+      if (discountType === "PERCENT" && (discountValue < 1 || discountValue > 99)) {
+        return sendJson(res, 400, { success: false, error: "Diskon persen harus antara 1% sampai 99%." });
+      }
+      if (discountType === "FIXED" && discountValue < 1000) {
+        return sendJson(res, 400, { success: false, error: "Diskon nominal minimal Rp 1.000." });
+      }
+    }
     const maxUses = Math.min(100000, Math.max(1, parseInt(body.max_uses, 10) || 1));
     let expiresAt = null;
     if (body.expires_at) {
@@ -2836,13 +2940,15 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
     await db.prepare(`
-      INSERT INTO redeem_codes (id, code, title, duration_days, max_uses, used_count, expires_at, is_active, created_by, created_at)
-      VALUES (?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
-    `).run(id, code, title, durationDays, maxUses, expiresAt, ctx.user.email || ctx.user.id, createdAt);
+      INSERT INTO redeem_codes (id, code, title, redeem_type, duration_days, discount_type, discount_value, max_uses, used_count, expires_at, is_active, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
+    `).run(id, code, title, redeemType, durationDays, discountType, discountValue, maxUses, expiresAt, ctx.user.email || ctx.user.id, createdAt);
     return sendJson(res, 201, {
       success: true,
       data: {
-        id, code, title, duration_days: durationDays, max_uses: maxUses, used_count: 0, expires_at: expiresAt, is_active: 1, created_at: createdAt
+        id, code, title, redeem_type: redeemType, duration_days: durationDays,
+        discount_type: discountType, discount_value: discountValue,
+        max_uses: maxUses, used_count: 0, expires_at: expiresAt, is_active: 1, created_at: createdAt
       }
     });
   }

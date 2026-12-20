@@ -552,50 +552,10 @@
               <h3>Manajemen Kode Redeem</h3>
               <p class="cp-toolbar-sub">Buat kode promo / bonus masa aktif ENCO Pro, atur batas pemakaian, aktif/nonaktifkan, dan pantau riwayat klaim.</p>
             </div>
-            <button type="button" id="btn-refresh-redeem" class="btn btn-secondary btn-sm">Refresh</button>
-          </div>
-
-          <div class="section-subcard" style="margin-bottom: 18px;">
-            <h4 style="margin: 0 0 12px; font-size: 14.5px;">Buat Kode Redeem Baru</h4>
-            <form id="redeem-create-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;">
-              <div class="field" style="margin:0;">
-                <label for="rdm-code">Kode Redeem (kosong = acak)</label>
-                <div style="display:flex;gap:6px;">
-                  <input id="rdm-code" class="input" type="text" maxlength="40" placeholder="ENCO-PROMO" style="text-transform:uppercase;font-family:monospace;" />
-                  <button type="button" id="btn-rdm-gen" class="btn btn-secondary btn-sm" title="Buat kode acak">Acak</button>
-                </div>
-              </div>
-              <div class="field" style="margin:0;">
-                <label for="rdm-title">Keterangan / Untuk Claim Apa</label>
-                <input id="rdm-title" class="input" type="text" maxlength="120" placeholder="Contoh: Bonus Event Puskesmas" required />
-              </div>
-              <div class="field" style="margin:0;">
-                <label for="rdm-days-preset">Pilihan Masa Aktif</label>
-                <select id="rdm-days-preset" class="select">
-                  <option value="1">1 Hari</option>
-                  <option value="3" selected>3 Hari</option>
-                  <option value="7">7 Hari</option>
-                  <option value="14">14 Hari</option>
-                  <option value="30">30 Hari</option>
-                  <option value="custom">Custom Hari...</option>
-                </select>
-              </div>
-              <div class="field" id="rdm-days-custom-wrap" style="margin:0;" hidden>
-                <label for="rdm-days-custom">Jumlah Hari Custom</label>
-                <input id="rdm-days-custom" class="input" type="number" min="1" max="3650" value="3" />
-              </div>
-              <div class="field" style="margin:0;">
-                <label for="rdm-max-uses">Maks. Pemakaian (Kuota)</label>
-                <input id="rdm-max-uses" class="input" type="number" min="1" max="100000" value="1" required />
-              </div>
-              <div class="field" style="margin:0;">
-                <label for="rdm-expires">Batas Klaim Kode (Opsional)</label>
-                <input id="rdm-expires" class="input" type="date" />
-              </div>
-              <div>
-                <button type="submit" class="btn btn-success" style="width:100%;color:#fff;">Buat Kode Redeem</button>
-              </div>
-            </form>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-refresh-redeem" class="btn btn-secondary btn-sm">Refresh</button>
+              <button type="button" id="btn-open-redeem-modal" class="btn btn-success btn-sm" style="color:#fff;">+ Buat Kode Redeem</button>
+            </div>
           </div>
 
           <h4 style="margin: 0 0 10px; font-size: 14.5px;">Daftar Kode Redeem</h4>
@@ -604,8 +564,9 @@
               <thead>
                 <tr>
                   <th>Kode</th>
+                  <th>Tipe</th>
                   <th>Keterangan</th>
-                  <th>Masa Aktif</th>
+                  <th>Benefit</th>
                   <th>Pemakaian</th>
                   <th>Batas Klaim</th>
                   <th>Status</th>
@@ -623,10 +584,11 @@
                 <tr>
                   <th>Waktu Claim</th>
                   <th>Kode</th>
+                  <th>Tipe</th>
                   <th>Akun / Instansi</th>
                   <th>Email</th>
-                  <th>Tambahan</th>
-                  <th>Masa Aktif Baru</th>
+                  <th>Benefit</th>
+                  <th>Keterangan</th>
                 </tr>
               </thead>
               <tbody id="redeem-claims-tbody"></tbody>
@@ -650,6 +612,89 @@
         </button>
       </div>
       <div id="td-modal-body" style="display:flex;flex-direction:column;gap:14px;">Memuat detail akun...</div>
+    </div>
+  </div>
+
+  <!-- Modal Buat Kode Redeem -->
+  <div id="modal-redeem-create" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="redeem-modal-title" style="max-width: 500px;">
+      <div class="modal-header" style="margin-bottom: 14px;">
+        <div>
+          <h2 id="redeem-modal-title" style="margin: 0; font-size: 18px;">Buat Kode Redeem Baru</h2>
+          <p style="margin: 3px 0 0; font-size: 12.5px; color: var(--p-muted);">Atur kode, keterangan, masa aktif, kuota pemakaian, dan batas klaim.</p>
+        </div>
+        <button class="modal-close" type="button" id="btn-close-redeem-modal" aria-label="Tutup popup buat kode redeem">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="redeem-create-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field" style="margin:0;">
+          <label for="rdm-code">Kode Redeem (kosong = otomatis acak)</label>
+          <div style="display:flex;gap:8px;">
+            <input id="rdm-code" class="input" type="text" maxlength="40" placeholder="ENCO-PROMO" style="text-transform:uppercase;font-family:monospace;letter-spacing:1px;" />
+            <button type="button" id="btn-rdm-gen" class="btn btn-secondary btn-sm" style="flex-shrink:0;" title="Buat kode acak">Acak</button>
+          </div>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="rdm-type">Jenis Kode Redeem</label>
+          <select id="rdm-type" class="select">
+            <option value="DURATION">Nambah Durasi / Aktifkan Paket</option>
+            <option value="DISCOUNT">Diskon Pembelian (Voucher)</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="rdm-title">Keterangan / Untuk Claim Apa</label>
+          <input id="rdm-title" class="input" type="text" maxlength="120" placeholder="Contoh: Bonus Event Puskesmas" required />
+        </div>
+        <div id="rdm-duration-fields" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="grid-2" style="gap: 10px;">
+            <div class="field" style="margin:0;">
+              <label for="rdm-days-preset">Pilihan Masa Aktif</label>
+              <select id="rdm-days-preset" class="select">
+                <option value="1">1 Hari</option>
+                <option value="3" selected>3 Hari</option>
+                <option value="7">7 Hari</option>
+                <option value="14">14 Hari</option>
+                <option value="30">30 Hari</option>
+                <option value="custom">Custom Hari...</option>
+              </select>
+            </div>
+            <div class="field" id="rdm-days-custom-wrap" style="margin:0;" hidden>
+              <label for="rdm-days-custom">Jumlah Hari Custom</label>
+              <input id="rdm-days-custom" class="input" type="number" min="1" max="3650" value="3" />
+            </div>
+          </div>
+        </div>
+        <div id="rdm-discount-fields" hidden>
+          <div class="grid-2" style="gap: 10px;">
+            <div class="field" style="margin:0;">
+              <label for="rdm-disc-type">Jenis Diskon</label>
+              <select id="rdm-disc-type" class="select">
+                <option value="PERCENT">Persen (%)</option>
+                <option value="FIXED">Nominal (Rp)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="rdm-disc-val" id="rdm-disc-val-label">Nilai Diskon (%)</label>
+              <input id="rdm-disc-val" class="input" type="number" min="1" value="10" placeholder="10" />
+            </div>
+          </div>
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="field" style="margin:0;">
+            <label for="rdm-max-uses">Maks. Pemakaian (Kuota)</label>
+            <input id="rdm-max-uses" class="input" type="number" min="1" max="100000" value="1" required />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="rdm-expires">Batas Klaim Kode (Opsional)</label>
+            <input id="rdm-expires" class="input" type="date" />
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:4px;">
+          <button type="button" id="btn-cancel-redeem-modal" class="btn btn-secondary" style="flex:1;">Batal</button>
+          <button type="submit" class="btn btn-success" style="flex:1;color:#fff;">Buat Kode Redeem</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -760,6 +805,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/admin.js?v=13"></script>
+  <script src="/admin.js?v=15"></script>
 </body>
 </html>
