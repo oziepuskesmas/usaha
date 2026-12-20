@@ -286,7 +286,7 @@ async function openRedeemClaimFlow() {
     title: "Claim Kode Redeem",
     html: `
       <div style="font-size:13px;color:#94a3b8;margin-bottom:12px;line-height:1.5;">
-        Masukkan kode redeem dari Admin ENCO untuk menambah masa aktif paket <strong>ENCO Pro</strong> Anda.
+        Masukkan kode redeem Anda.
       </div>
       <input id="swal-redeem-code" class="input" type="text" maxlength="40" placeholder="CONTOH: ENCO-ABCD1234"
         style="text-align:center;font-weight:800;letter-spacing:2px;text-transform:uppercase;font-size:15px;" autocomplete="off" />
