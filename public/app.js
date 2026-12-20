@@ -769,15 +769,18 @@ document.getElementById("register-form").addEventListener("submit", async e => {
         return;
       }
       const otpRes = await window.Swal.fire({
-        title: "Verifikasi Kode OTP",
         html: `
-          <div style="font-size:13px;line-height:1.5;margin-bottom:12px;color:#cbd5e1;">
-            Masukkan <strong>6 digit kode OTP</strong> yang telah dikirim ke<br/>
-            <strong style="color:#38bdf8;">${escapeHtml(data.email || email)}</strong>
+          <div class="otp-head-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
           </div>
-          <input id="swal-otp-input" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"
-            style="text-align:center;font-size:24px;font-weight:800;letter-spacing:8px;margin-bottom:10px;" autocomplete="one-time-code" />
-          <button type="button" id="swal-otp-resend" class="btn btn-secondary btn-sm" style="width:100%;">Kirim Ulang Kode OTP</button>
+          <h3 class="otp-title">Verifikasi Email</h3>
+          <p class="otp-subtitle">Masukkan 6 digit kode OTP yang kami kirim ke</p>
+          <div class="otp-email-pill">${escHtml(data.email || email)}</div>
+          <input id="swal-otp-input" class="otp-input-box" type="text" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" aria-label="Kode OTP 6 digit" />
+          <div class="otp-meta-row">
+            <span>Cek folder Inbox atau Spam. Berlaku 10 menit.</span>
+            <button type="button" id="swal-otp-resend" class="otp-resend-btn">Kirim ulang kode OTP</button>
+          </div>
         `,
         showCancelButton: true,
         confirmButtonText: "Verifikasi & Aktifkan",
@@ -785,14 +788,31 @@ document.getElementById("register-form").addEventListener("submit", async e => {
         reverseButtons: true,
         focusConfirm: false,
         allowOutsideClick: false,
-        background: "#131822",
-        color: "#f1f5f9",
+        buttonsStyling: false,
+        customClass: {
+          popup: "enco-otp-popup",
+          confirmButton: "enco-otp-confirm",
+          cancelButton: "enco-otp-cancel",
+          actions: "enco-otp-actions",
+          validationMessage: "enco-otp-error"
+        },
         didOpen: () => {
-          document.getElementById("swal-otp-input")?.focus();
+          const otpInput = document.getElementById("swal-otp-input");
+          otpInput?.focus();
+          otpInput?.addEventListener("input", () => {
+            otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+            if (window.Swal.getValidationMessage()) window.Swal.resetValidationMessage();
+          });
+          otpInput?.addEventListener("keydown", ev => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              window.Swal.clickConfirm();
+            }
+          });
           const resendBtn = document.getElementById("swal-otp-resend");
           resendBtn?.addEventListener("click", async () => {
             resendBtn.disabled = true;
-            resendBtn.textContent = "Mengirim...";
+            resendBtn.textContent = "Mengirim kode baru...";
             try {
               const rr = await fetch("/api/saas/auth/register/resend-otp", {
                 method: "POST",
@@ -809,19 +829,19 @@ document.getElementById("register-form").addEventListener("submit", async e => {
                   if (left <= 0) {
                     clearInterval(timer);
                     resendBtn.disabled = false;
-                    resendBtn.textContent = "Kirim Ulang Kode OTP";
+                    resendBtn.textContent = "Kirim ulang kode OTP";
                   } else {
-                    resendBtn.textContent = `Kirim ulang dalam ${left}d`;
+                    resendBtn.textContent = `Kirim ulang dalam ${left} detik`;
                   }
                 }, 1000);
               } else {
                 window.Swal.showValidationMessage(rd.error || "Gagal kirim ulang OTP.");
                 resendBtn.disabled = false;
-                resendBtn.textContent = "Kirim Ulang Kode OTP";
+                resendBtn.textContent = "Kirim ulang kode OTP";
               }
             } catch (_) {
               resendBtn.disabled = false;
-              resendBtn.textContent = "Kirim Ulang Kode OTP";
+              resendBtn.textContent = "Kirim ulang kode OTP";
             }
           });
         },
