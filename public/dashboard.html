@@ -6,7 +6,7 @@
   <title>Control Panel Puskesmas — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
-  <link rel="stylesheet" href="/panel.css?v=9" />
+  <link rel="stylesheet" href="/panel.css?v=10" />
 </head>
 <body>
   <div class="app-shell is-collapsed">
@@ -50,6 +50,12 @@
             <span class="tab-btn-label">Perangkat Aktif</span>
           </span>
           <span class="nav-count" id="nav-devices-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="download" type="button" title="Download Aplikasi">
+          <span class="tab-btn-main">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="tab-btn-label">Download</span>
+          </span>
         </button>
       </nav>
     </aside>
@@ -353,6 +359,68 @@
             </table>
           </div>
         </section>
+        <!-- Tab 4: Download Aplikasi Resmi -->
+        <section id="tab-download" class="panel-card" hidden>
+          <div class="cp-toolbar" style="margin-bottom: 16px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3>Download Aplikasi ENCO</h3>
+                <span class="badge badge-pro">Resmi</span>
+              </div>
+              <p class="cp-toolbar-sub">Pilih versi aplikasi sesuai perangkat yang Anda gunakan. Keduanya sudah terhubung otomatis ke Control Panel Anda.</p>
+            </div>
+          </div>
+
+          <div class="dl-grid">
+            <div class="dl-card dl-card--apk">
+              <div class="dl-card-head">
+                <span class="dl-icon dl-icon--apk" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                </span>
+                <div>
+                  <div class="dl-title-row">
+                    <strong>ENCO Android</strong>
+                    <span id="dl-apk-ver" class="dl-ver dl-ver--apk">v1.0.0</span>
+                  </div>
+                  <div class="dl-meta">File APK · Android 8.0+</div>
+                </div>
+              </div>
+              <p class="dl-desc">Aplikasi mobile Android untuk HP &amp; tablet dengan dukungan proses latar belakang, notifikasi real-time, dan pembaruan otomatis.</p>
+              <a id="dl-apk-link" href="https://apk.enco.web.id/apk/ENCO-Android-v1.0.0.apk" download class="btn btn-success" style="width: 100%; color: #ffffff;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Download APK Android</span>
+              </a>
+            </div>
+
+            <div class="dl-card dl-card--desktop">
+              <div class="dl-card-head">
+                <span class="dl-icon dl-icon--desktop" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                </span>
+                <div>
+                  <div class="dl-title-row">
+                    <strong>ENCO Desktop</strong>
+                    <span id="dl-desktop-ver" class="dl-ver dl-ver--desktop">v1.0.0</span>
+                  </div>
+                  <div class="dl-meta">Installer Windows (.exe) · 64-bit</div>
+                </div>
+              </div>
+              <p class="dl-desc">Aplikasi native Windows ringan tanpa browser tambahan, dilengkapi installer resmi dan notifikasi pembaruan otomatis.</p>
+              <a id="dl-desktop-link" href="https://apk.enco.web.id/desktop/ENCO-Desktop-v1.0.0-Setup.exe" download class="btn btn-primary" style="width: 100%;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Download Installer Desktop</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="dl-install-note">
+            <strong>Catatan Instalasi Resmi:</strong>
+            <ul>
+              <li><strong>Android:</strong> Jika muncul peringatan <em>Google Play Protect</em>, pilih <strong>Tetap instal</strong> untuk melanjutkan.</li>
+              <li><strong>Windows / Chrome:</strong> Jika muncul peringatan unduhan, pilih <strong>Download suspicious file</strong>, lalu saat menjalankan installer klik <strong>More info &rarr; Run anyway</strong> bila muncul SmartScreen.</li>
+            </ul>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -454,6 +522,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=9"></script>
-  <script src="/dashboard.js?v=17"></script>
+  <script src="/dashboard.js?v=18"></script>
 </body>
 </html>

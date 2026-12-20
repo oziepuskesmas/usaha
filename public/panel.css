@@ -2114,6 +2114,87 @@ tbody tr:hover td { background: var(--p-table-hover); }
   }
 }
 
+/* ── Control Panel Download Tab ────────────────────────────────────────── */
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--p-subtle);
+  border: 1px solid var(--p-border);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+.dl-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--p-border-strong);
+}
+.dl-card--apk { border-color: rgba(34, 197, 94, 0.26); }
+.dl-card--desktop { border-color: rgba(59, 130, 246, 0.28); }
+.dl-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dl-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.dl-icon--apk { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+.dl-icon--desktop { background: rgba(59, 130, 246, 0.14); color: #60a5fa; }
+.dl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15.5px;
+  color: var(--p-text);
+}
+.dl-ver {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.dl-ver--apk { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+.dl-ver--desktop { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+.dl-meta {
+  font-size: 12px;
+  color: var(--p-muted);
+  margin-top: 2px;
+}
+.dl-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--p-text-soft);
+}
+.dl-install-note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--p-subtle);
+  border: 1px solid var(--p-border);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--p-text-soft);
+}
+.dl-install-note ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 .enco-swal-popup .swal2-styled:hover {
   filter: brightness(1.08) !important;
 }

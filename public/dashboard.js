@@ -14,6 +14,7 @@ const MENU_LABELS = {
 const TAB_EYEBROWS = {
   entries: "REKAM HASIL ENTRY PASIEN",
   devices: "MANAJEMEN PERANGKAT TERHUBUNG",
+  download: "DOWNLOAD APLIKASI RESMI",
   account: "AKUN, PAKET & TAGIHAN"
 };
 
@@ -153,10 +154,11 @@ function switchTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === normalized);
   });
-  ["entries", "devices", "account"].forEach(t => {
+  ["entries", "devices", "download", "account"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== normalized;
   });
+  if (normalized === "download") loadDownloadMeta();
   const eyebrow = document.getElementById("hdr-page-eyebrow");
   if (eyebrow) eyebrow.textContent = TAB_EYEBROWS[normalized] || "CONTROL PANEL PUSKESMAS";
 }
@@ -1076,6 +1078,32 @@ async function refreshDashboardLive() {
 
 setInterval(refreshDashboardLive, 30000);
 window.addEventListener("focus", refreshDashboardLive);
+let downloadMetaLoaded = false;
+async function loadDownloadMeta() {
+  if (downloadMetaLoaded) return;
+  downloadMetaLoaded = true;
+  try {
+    const [apkRes, deskRes] = await Promise.allSettled([
+      fetch("https://apk.enco.web.id/apk/latest.json", { cache: "no-store" }),
+      fetch("https://apk.enco.web.id/desktop/latest.json", { cache: "no-store" })
+    ]);
+    if (apkRes.status === "fulfilled" && apkRes.value.ok) {
+      const apk = await apkRes.value.json();
+      const verEl = document.getElementById("dl-apk-ver");
+      const linkEl = document.getElementById("dl-apk-link");
+      if (verEl && apk?.versionName) verEl.textContent = `v${apk.versionName}`;
+      if (linkEl && apk?.apkUrl) linkEl.href = apk.apkUrl;
+    }
+    if (deskRes.status === "fulfilled" && deskRes.value.ok) {
+      const desk = await deskRes.value.json();
+      const verEl = document.getElementById("dl-desktop-ver");
+      const linkEl = document.getElementById("dl-desktop-link");
+      if (verEl && desk?.version) verEl.textContent = `v${desk.version}`;
+      if (linkEl && desk?.exeUrl) linkEl.href = desk.exeUrl;
+    }
+  } catch (_) {}
+}
+
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshDashboardLive();
 });
