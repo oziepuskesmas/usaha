@@ -78,8 +78,16 @@ const modalLogin = document.getElementById("modal-login");
 const modalRegister = document.getElementById("modal-register");
 
 const regModalBox = document.getElementById("register-modal-box");
+const regStepTerms = document.getElementById("reg-step-terms");
 const regStepForm = document.getElementById("reg-step-form");
 const regStepPlans = document.getElementById("reg-step-plans");
+const regTermsScroll = document.getElementById("reg-terms-scroll");
+const regTermsHint = document.getElementById("reg-terms-hint");
+const regTermsAgreeLabel = document.getElementById("reg-terms-agree-label");
+const regTermsCheck = document.getElementById("reg-terms-check");
+const btnRegTermsDecline = document.getElementById("btn-reg-terms-decline");
+const btnRegTermsAccept = document.getElementById("btn-reg-terms-accept");
+let regTermsHasScrolledBottom = false;
 
 function openModal(el) {
   el.hidden = false;
@@ -440,14 +448,65 @@ regDistrictEl?.addEventListener("change", async () => {
   }
 });
 
+function syncRegTermsControls() {
+  if (regTermsCheck) regTermsCheck.disabled = !regTermsHasScrolledBottom;
+  if (regTermsAgreeLabel) regTermsAgreeLabel.classList.toggle("is-disabled", !regTermsHasScrolledBottom);
+  if (btnRegTermsDecline) btnRegTermsDecline.disabled = !regTermsHasScrolledBottom;
+  if (btnRegTermsAccept) btnRegTermsAccept.disabled = !regTermsHasScrolledBottom || !regTermsCheck?.checked;
+  if (regTermsHint) {
+    regTermsHint.classList.toggle("is-ready", regTermsHasScrolledBottom);
+    regTermsHint.innerHTML = regTermsHasScrolledBottom
+      ? `<span>✓ Anda sudah membaca hingga akhir. Centang kotak di bawah untuk setuju, atau klik Tolak untuk membatalkan.</span>`
+      : `<span>↓ Gulir teks di atas sampai bagian paling bawah untuk mengaktifkan kotak centang dan tombol.</span>`;
+  }
+}
+
+function checkRegTermsScrolledToBottom() {
+  if (!regTermsScroll || regTermsHasScrolledBottom) return;
+  const reachedBottom = regTermsScroll.scrollTop + regTermsScroll.clientHeight >= regTermsScroll.scrollHeight - 16;
+  if (reachedBottom) {
+    regTermsHasScrolledBottom = true;
+    syncRegTermsControls();
+  }
+}
+
+function resetRegTermsStep() {
+  regTermsHasScrolledBottom = false;
+  if (regTermsScroll) regTermsScroll.scrollTop = 0;
+  if (regTermsCheck) regTermsCheck.checked = false;
+  syncRegTermsControls();
+}
+
+regTermsScroll?.addEventListener("scroll", checkRegTermsScrolledToBottom, { passive: true });
+regTermsCheck?.addEventListener("change", syncRegTermsControls);
+
+btnRegTermsDecline?.addEventListener("click", () => {
+  if (!regTermsHasScrolledBottom) return;
+  closeModal(modalRegister);
+  window.notifyToast?.("info", "Pendaftaran dibatalkan karena Syarat & Ketentuan ditolak.");
+});
+
+btnRegTermsAccept?.addEventListener("click", () => {
+  if (!regTermsHasScrolledBottom || !regTermsCheck?.checked) return;
+  if (regStepTerms) regStepTerms.hidden = true;
+  if (regStepType) regStepType.hidden = false;
+  regStepForm.hidden = true;
+  regStepPlans.hidden = true;
+});
+
 function openRegisterFlow() {
   regModalBox.classList.remove("modal-box--wide");
-  if (regStepType) regStepType.hidden = false;
+  resetRegTermsStep();
+  if (regStepTerms) regStepTerms.hidden = false;
+  if (regStepType) regStepType.hidden = Boolean(regStepTerms);
   regStepForm.hidden = true;
   regStepPlans.hidden = true;
   document.getElementById("reg-msg").hidden = true;
   ensureProvincesLoaded();
   openModal(modalRegister);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(checkRegTermsScrolledToBottom);
+  });
 }
 
 
