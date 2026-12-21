@@ -29,10 +29,8 @@ body {
   background-color: var(--bg);
   background-image:
     radial-gradient(ellipse 65% 42% at 20% -5%, rgba(53, 110, 255, 0.22), transparent 62%),
-    radial-gradient(ellipse 55% 38% at 85% 15%, rgba(5, 223, 114, 0.14), transparent 60%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    radial-gradient(ellipse 55% 38% at 85% 15%, rgba(5, 223, 114, 0.14), transparent 60%);
+  background-size: 100% 100%, 100% 100%;
   background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
