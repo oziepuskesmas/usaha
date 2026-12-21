@@ -37,14 +37,15 @@ function createTestHarness({ turnstilePass = true } = {}) {
   async function call(method, path, body = {}, headers = {}) {
     let statusCode = 0;
     let payload = null;
+    let respHeaders = {};
     const res = {
-      writeHead(code) { statusCode = code; },
+      writeHead(code, hdrs = {}) { statusCode = code; respHeaders = { ...respHeaders, ...hdrs }; },
       end(raw) { payload = raw ? JSON.parse(raw) : null; }
     };
     const req = { method, headers, socket: { remoteAddress: "127.0.0.1" } };
     const urlObj = new URL(`http://localhost${path}`);
     await router(req, res, urlObj, body);
-    return { status: statusCode, body: payload };
+    return { status: statusCode, body: payload, headers: respHeaders };
   }
 
   return { db, call };
@@ -755,4 +756,59 @@ test("R2 entry store batches daily entries into one file per date with dedup and
   assert.equal(onlyUmum.length, 1);
   assert.equal(onlyUmum[0].nama, "Pasien Satu Updated");
   assert.equal(onlyUmum[0].status_pelayanan, "Selesai Pelayanan");
+});
+
+test("server-side admin cookie gate allows only valid SUPERADMIN session cookie", async () => {
+  const { verifyAdminCookieAccess } = require("../src/security");
+  const { db, call } = createTestHarness();
+
+  const noCookie = await verifyAdminCookieAccess(db, "");
+  assert.equal(noCookie.allowed, false);
+  assert.equal(noCookie.status, 401);
+  assert.equal(noCookie.redirect, "/");
+
+  const badCookie = await verifyAdminCookieAccess(db, "enco_saas_session=forged.jwt.token");
+  assert.equal(badCookie.allowed, false);
+  assert.equal(badCookie.status, 401);
+  assert.equal(badCookie.redirect, "/");
+
+  const reg = await call("POST", "/api/saas/auth/register", {
+    email: "client.gate@enco.id",
+    password: "Client#Password1",
+    repassword: "Client#Password1",
+    province: "JAWA BARAT",
+    regency: "KABUPATEN BANDUNG",
+    district: "BANJARAN",
+    puskesmas_name: "PUSKESMAS KIANGROKE",
+    faskes_code: "1000064628",
+    turnstile_token: "VALID_TOKEN"
+  });
+  assert.equal(reg.status, 201);
+  const clientCookie = String(reg.headers["Set-Cookie"] || "").split(";")[0];
+  assert.match(String(reg.headers["Set-Cookie"] || ""), /HttpOnly/i);
+  assert.match(String(reg.headers["Set-Cookie"] || ""), /SameSite=Lax/i);
+
+  const clientGate = await verifyAdminCookieAccess(db, clientCookie);
+  assert.equal(clientGate.allowed, false);
+  assert.equal(clientGate.status, 403);
+  assert.equal(clientGate.redirect, "/dashboard");
+
+  const admLogin = await call("POST", "/api/saas/auth/login", {
+    email: "admin@enco.id",
+    password: "Admin#Test1234"
+  }, { host: "enco.web.id", "x-forwarded-proto": "https" });
+  assert.equal(admLogin.status, 200);
+  const admSetCookie = String(admLogin.headers["Set-Cookie"] || "");
+  assert.match(admSetCookie, /HttpOnly/i);
+  assert.match(admSetCookie, /Secure/i);
+  assert.match(admSetCookie, /SameSite=Lax/i);
+  const admCookie = admSetCookie.split(";")[0];
+
+  const admGate = await verifyAdminCookieAccess(db, admCookie);
+  assert.equal(admGate.allowed, true);
+  assert.equal(String(admGate.user.role).toUpperCase(), "SUPERADMIN");
+
+  const logout = await call("POST", "/api/saas/auth/logout", {}, { host: "enco.web.id", "x-forwarded-proto": "https" });
+  assert.equal(logout.status, 200);
+  assert.match(String(logout.headers["Set-Cookie"] || ""), /Max-Age=0/i);
 });

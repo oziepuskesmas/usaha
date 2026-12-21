@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const { PACKAGES, getPackagesForAccountType, getPackageConfig, getLocalTodayIso, computeEntitlement } = require("./plans");
-const { hashPassword, verifyPassword, signJwt, verifyJwt } = require("./security");
+const { hashPassword, verifyPassword, signJwt, verifyJwt, buildSessionCookie, buildClearSessionCookie } = require("./security");
 
 async function verifyTurnstileToken(token, remoteIp) {
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) {
@@ -54,8 +54,8 @@ function checkLoginRateLimit(key, maxAttempts = 12, windowMs = 5 * 60 * 1000) {
   return true;
 }
 
-function sendJson(res, statusCode, data) {
-  res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
+function sendJson(res, statusCode, data, extraHeaders = {}) {
+  res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8", ...extraHeaders });
   res.end(JSON.stringify(data));
 }
 
@@ -771,7 +771,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       entitlement,
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
-    });
+    }, { "Set-Cookie": buildSessionCookie(token, 7 * 86400, req) });
   }
 
   if (method === "POST" && pathname === "/api/saas/auth/register/verify-otp") {
@@ -881,7 +881,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       entitlement,
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
-    });
+    }, { "Set-Cookie": buildSessionCookie(token, 7 * 86400, req) });
   }
 
   if (method === "POST" && pathname === "/api/saas/auth/register/resend-otp") {
@@ -1053,7 +1053,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       entitlement,
       announcement: annBundle.announcement,
       announcements: annBundle.announcements
-    });
+    }, { "Set-Cookie": buildSessionCookie(token, ttlSec, req) });
   }
 
   // ── 4. Auth: Live Entitlement & Info Akun ────────────────────────────────
@@ -1112,19 +1112,26 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     await db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(newPassword), ctx.user.id);
     await db.prepare("UPDATE tenants SET last_kicked_at = ?, last_kicked_by = ? WHERE id = ?")
       .run(nowIso, "Ganti Password", ctx.tenant.id);
-    return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui. Silakan login kembali." });
+    return sendJson(res, 200, { success: true, message: "Password berhasil diperbarui. Silakan login kembali." }, {
+      "Set-Cookie": buildClearSessionCookie(req)
+    });
   }
 
-  // ── 4c. Auth: Logout Perangkat Ekstensi ──────────────────────────────────
+  // ── 4c. Auth: Logout Perangkat Ekstensi & Hapus Cookie Web ───────────────
   if (method === "POST" && pathname === "/api/saas/auth/logout") {
-    const ctx = await requireAuth(req, res);
-    if (!ctx) return;
-    if (ctx.deviceId) {
-      await db.prepare("UPDATE devices SET is_active = 0, kicked_by = '', kicked_at = NULL WHERE tenant_id = ? AND device_id = ?")
-        .run(ctx.tenant.id, ctx.deviceId);
+    const authHeader = req.headers.authorization || "";
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (bearer) {
+      const ctx = await getAuthContext(req);
+      if (ctx && !ctx.revokedDevice && !ctx.banned && ctx.user && ctx.tenant) {
+        if (ctx.deviceId) {
+          await db.prepare("UPDATE devices SET is_active = 0, kicked_by = '', kicked_at = NULL WHERE tenant_id = ? AND device_id = ?")
+            .run(ctx.tenant.id, ctx.deviceId);
+        }
+        await db.prepare("UPDATE tenants SET last_active_at = NULL WHERE id = ?").run(ctx.tenant.id);
+      }
     }
-    await db.prepare("UPDATE tenants SET last_active_at = NULL WHERE id = ?").run(ctx.tenant.id);
-    return sendJson(res, 200, { success: true });
+    return sendJson(res, 200, { success: true }, { "Set-Cookie": buildClearSessionCookie(req) });
   }
 
   // ── 5. Auth: Consume Quota & Validasi Menu (Server-Side Gate) ────────────

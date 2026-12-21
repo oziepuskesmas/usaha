@@ -88,16 +88,25 @@
     const ACTIVITY_KEY = "enco_last_activity";
     let loggedOut = false;
 
-    function clearSession() {
+    async function clearSession() {
+      const currentToken = localStorage.getItem("enco_saas_token");
       localStorage.removeItem("enco_saas_token");
       localStorage.removeItem("enco_saas_user");
       localStorage.removeItem(ACTIVITY_KEY);
+      try {
+        await fetch("/api/saas/auth/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          keepalive: true,
+          headers: currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
+        });
+      } catch (_) {}
     }
 
     async function performAutoLogout() {
       if (loggedOut) return;
       loggedOut = true;
-      clearSession();
+      await clearSession();
       if (hasSwal()) {
         const tc = themeColors();
         await window.Swal.fire({
@@ -156,7 +165,7 @@
         );
         if (!res?.isConfirmed) return;
         loggedOut = true;
-        clearSession();
+        await clearSession();
         window.notifyToast?.("success", "Anda telah keluar dari akun.");
         setTimeout(() => { location.href = "/"; }, 450);
       });

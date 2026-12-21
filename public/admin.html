@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Superadmin Control Panel — ENCO SaaS</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
+  <style id="admin-auth-gate-style">html{visibility:hidden !important;}</style>
+  <script>(function(){try{var t=localStorage.getItem("enco_saas_token");var u=JSON.parse(localStorage.getItem("enco_saas_user")||"null");if(!t){location.replace("/");return;}if(!u||String(u.role||"").toUpperCase()!=="SUPERADMIN"){location.replace("/dashboard");return;}}catch(e){location.replace("/");}})();</script>
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
   <link rel="stylesheet" href="/panel.css?v=12" />
 </head>
@@ -806,7 +808,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
-  <script src="/notify.js?v=9"></script>
-  <script src="/admin.js?v=19"></script>
+  <script src="/notify.js?v=10"></script>
+  <script src="/admin.js?v=20"></script>
 </body>
 </html>

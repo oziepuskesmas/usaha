@@ -74,9 +74,81 @@ function verifyJwt(token) {
   }
 }
 
+const SESSION_COOKIE_NAME = "enco_saas_session";
+
+function parseCookies(cookieHeader = "") {
+  const out = {};
+  const raw = String(cookieHeader || "");
+  if (!raw) return out;
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function buildSessionCookie(token, maxAgeSec, req) {
+  const host = String(req?.headers?.host || "").toLowerCase();
+  const proto = String(req?.headers?.["x-forwarded-proto"] || "").toLowerCase();
+  const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.startsWith("[::1]");
+  const secure = proto === "https" || !isLocal;
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(String(token || ""))}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${Math.max(0, Math.floor(Number(maxAgeSec) || 0))}`
+  ];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+
+function buildClearSessionCookie(req) {
+  return buildSessionCookie("", 0, req);
+}
+
+async function verifyAdminCookieAccess(db, cookieHeader = "") {
+  const cookies = parseCookies(cookieHeader);
+  const token = String(cookies[SESSION_COOKIE_NAME] || "").trim();
+  if (!token) return { allowed: false, status: 401, redirect: "/" };
+
+  const decoded = verifyJwt(token);
+  if (!decoded?.userId) return { allowed: false, status: 401, redirect: "/" };
+
+  const user = await db.prepare("SELECT id, role, tenant_id, is_active FROM users WHERE id = ? AND is_active = 1").get(decoded.userId);
+  if (!user) return { allowed: false, status: 401, redirect: "/" };
+
+  const tenant = await db.prepare("SELECT id, last_kicked_at FROM tenants WHERE id = ?").get(user.tenant_id);
+  if (!tenant) return { allowed: false, status: 401, redirect: "/" };
+
+  const tokenIssuedMs = Number(decoded.iatMs || (decoded.iat ? Number(decoded.iat) * 1000 : 0));
+  const tenantKickMs = tenant.last_kicked_at ? Date.parse(tenant.last_kicked_at) : NaN;
+  if (Number.isFinite(tenantKickMs) && tokenIssuedMs > 0 && tokenIssuedMs < tenantKickMs) {
+    return { allowed: false, status: 401, redirect: "/" };
+  }
+
+  if (String(user.role || "").toUpperCase() !== "SUPERADMIN") {
+    return { allowed: false, status: 403, redirect: "/dashboard" };
+  }
+
+  return { allowed: true, user };
+}
+
 module.exports = {
+  SESSION_COOKIE_NAME,
   hashPassword,
   verifyPassword,
   signJwt,
-  verifyJwt
+  verifyJwt,
+  parseCookies,
+  buildSessionCookie,
+  buildClearSessionCookie,
+  verifyAdminCookieAccess
 };

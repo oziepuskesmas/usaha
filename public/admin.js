@@ -1,5 +1,16 @@
 const token = localStorage.getItem("enco_saas_token");
-if (!token) location.href = "/";
+if (!token) {
+  location.replace("/");
+} else {
+  try {
+    const _u = JSON.parse(localStorage.getItem("enco_saas_user") || "null");
+    if (!_u || String(_u.role || "").toUpperCase() !== "SUPERADMIN") {
+      location.replace("/dashboard");
+    }
+  } catch (_) {
+    location.replace("/");
+  }
+}
 
 const ADMIN_TAB_TITLES = {
   tenants: "Puskesmas & Paket",
@@ -52,8 +63,8 @@ async function apiFetch(url, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 || res.status === 403) {
-    if (res.status === 401) location.href = "/";
-    else location.href = "/dashboard";
+    if (res.status === 401) location.replace("/");
+    else location.replace("/dashboard");
     throw new Error(data.error || "Akses ditolak");
   }
   return { ok: res.ok, data };
@@ -101,7 +112,7 @@ window.setupSessionGuard?.({ logoutBtnId: "btn-logout", idleTimeoutMs: 60 * 60 *
 
 async function loadOverview() {
   const { ok, data } = await apiFetch("/api/saas/admin/overview");
-  if (!ok || !data.success) return;
+  if (!ok || !data.success) return false;
   const s = data.stats;
   document.getElementById("adm-tenants").textContent = s.totalTenants;
   document.getElementById("adm-paid").textContent = `${s.activeProCount} Aktif / ${s.expiredCount} Expired`;
@@ -117,6 +128,7 @@ async function loadOverview() {
     navPending.hidden = !s.pendingOrders;
     navPending.classList.toggle("is-alert", s.pendingOrders > 0);
   }
+  return true;
 }
 
 let tenantsCache = [];
@@ -1148,12 +1160,21 @@ document.addEventListener("click", e => {
   }
 });
 
-loadOverview();
-loadTenants();
-loadOrders();
-loadRevenue();
-loadBans();
-loadAnnouncements();
+(async function initAdminDashboard() {
+  if (!token) return;
+  try {
+    const allowed = await loadOverview();
+    if (!allowed) return;
+    document.getElementById("admin-auth-gate-style")?.remove();
+    loadTenants();
+    loadOrders();
+    loadRevenue();
+    loadBans();
+    loadAnnouncements();
+  } catch (_) {
+    // Redirect sudah ditangani di apiFetch saat 401/403
+  }
+})();
 
 /* ── Laporan Pendapatan (Superadmin) ───────────────────────────────────── */
 let revRows = [];

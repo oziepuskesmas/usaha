@@ -2,6 +2,8 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { handleApi } = require("./src/router");
+const { db } = require("./src/db");
+const { verifyAdminCookieAccess } = require("./src/security");
 
 const PORT = Number(process.env.PORT) || 3700;
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -107,8 +109,21 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/dashboard" || pathname === "/dashboard.html") {
     return serveStatic(res, path.join(PUBLIC_DIR, "dashboard.html"));
   }
-  if (pathname === "/admin" || pathname === "/admin.html") {
-    return serveStatic(res, path.join(PUBLIC_DIR, "admin.html"));
+  if (pathname === "/admin" || pathname === "/admin.html" || pathname === "/admin.js") {
+    const access = await verifyAdminCookieAccess(db, req.headers.cookie || "");
+    if (!access.allowed) {
+      if (pathname === "/admin.js") {
+        res.writeHead(access.status, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, private" });
+        res.end("Forbidden");
+        return;
+      }
+      res.writeHead(302, { Location: access.redirect, "Cache-Control": "no-store, private" });
+      res.end();
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store, private");
+    const targetFile = pathname === "/admin.js" ? "admin.js" : "admin.html";
+    return serveStatic(res, path.join(PUBLIC_DIR, targetFile));
   }
 
   return serveStatic(res, path.join(PUBLIC_DIR, pathname.replace(/^\/+/, "")));

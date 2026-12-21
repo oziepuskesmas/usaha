@@ -2,11 +2,13 @@ import routerCorePkg from "./router-core.js";
 import d1AdapterPkg from "./d1-adapter.js";
 import ipaymuPkg from "./ipaymu.js";
 import entryStorePkg from "./entry-store.js";
+import securityPkg from "./security.js";
 
 const { createRouter } = routerCorePkg;
 const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
 const { createIpaymuGateway } = ipaymuPkg;
 const { createR2EntryStore } = entryStorePkg;
+const { verifyAdminCookieAccess } = securityPkg;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -106,8 +108,31 @@ export default {
       return new Response(respBody, { status: statusCode, headers: respHeaders });
     }
 
+    // Server-side gate untuk halaman & script Superadmin (/admin, /admin.html, /admin.js)
+    if (urlObj.pathname === "/admin" || urlObj.pathname === "/admin.html" || urlObj.pathname === "/admin.js") {
+      const access = await verifyAdminCookieAccess(createD1Adapter(env.DB), request.headers.get("cookie") || "");
+      if (!access.allowed) {
+        if (urlObj.pathname === "/admin.js") {
+          return new Response("Forbidden", {
+            status: access.status,
+            headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, private" }
+          });
+        }
+        return new Response(null, {
+          status: 302,
+          headers: { Location: access.redirect, "Cache-Control": "no-store, private" }
+        });
+      }
+      const mapped = new URL(urlObj);
+      if (urlObj.pathname === "/admin") mapped.pathname = "/admin.html";
+      const assetRes = await env.ASSETS.fetch(new Request(mapped.toString(), request));
+      const nextHeaders = new Headers(assetRes.headers);
+      nextHeaders.set("Cache-Control", "no-store, private");
+      return new Response(assetRes.body, { status: assetRes.status, headers: nextHeaders });
+    }
+
     // Serve static assets from ./public with clean URL routes
-    const CLEAN_ROUTES = new Set(["/dashboard", "/admin", "/syarat-ketentuan", "/refund-policy", "/faq", "/kontak"]);
+    const CLEAN_ROUTES = new Set(["/dashboard", "/syarat-ketentuan", "/refund-policy", "/faq", "/kontak"]);
     if (CLEAN_ROUTES.has(urlObj.pathname)) {
       const mapped = new URL(urlObj);
       mapped.pathname = `${urlObj.pathname}.html`;
