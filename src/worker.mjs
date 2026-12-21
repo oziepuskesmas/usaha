@@ -123,9 +123,15 @@ export default {
           headers: { Location: access.redirect, "Cache-Control": "no-store, private" }
         });
       }
-      const mapped = new URL(urlObj);
-      if (urlObj.pathname === "/admin") mapped.pathname = "/admin.html";
-      const assetRes = await env.ASSETS.fetch(new Request(mapped.toString(), request));
+      if (urlObj.pathname === "/admin.html") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "/admin", "Cache-Control": "no-store, private" }
+        });
+      }
+      // Jangan rewrite /admin -> /admin.html: dengan html_handling default (auto-trailing-slash),
+      // env.ASSETS.fetch('/admin.html') membalas 307 ke /admin sehingga memicu ERR_TOO_MANY_REDIRECTS.
+      const assetRes = await env.ASSETS.fetch(request);
       const nextHeaders = new Headers(assetRes.headers);
       nextHeaders.set("Cache-Control", "no-store, private");
       return new Response(assetRes.body, { status: assetRes.status, headers: nextHeaders });
