@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -243,136 +243,76 @@
       </div>
     </section>
 
-    <!-- Daftar Harga Paket -->
+    <!-- Daftar Harga Paket (Compact List) -->
     <section id="pricing" class="landing-section">
-      <div class="pricing-head">
-        <div style="max-width: 660px;">
-          <span class="badge badge-plus">Daftar Harga</span>
-          <h2 class="section-title">Pilih Paket Sesuai Kebutuhan</h2>
-          <p class="section-desc">
-            Semua paket sudah mendapatkan akses penuh ke seluruh fitur ENCO Pro tanpa batasan jumlah entry per hari. Pilih kategori <strong>Instansi</strong> atau <strong>Personal</strong> di samping.
-          </p>
+      <div class="section-head">
+        <span class="badge badge-plus">Daftar Harga</span>
+        <h2 class="section-title">Harga Paket ENCO Pro</h2>
+        <p class="section-desc">
+          Semua paket sudah membuka seluruh fitur ENCO Pro tanpa batasan jumlah entry per hari.
+        </p>
+      </div>
+
+      <div class="price-list-grid">
+        <div class="price-list-card">
+          <div class="price-list-head">
+            <div>
+              <h3>Instansi</h3>
+              <p>Puskesmas / Rumah Sakit</p>
+            </div>
+            <span class="badge badge-plus">Resmi</span>
+          </div>
+          <ul class="price-list-rows">
+            <li>
+              <span class="pl-dur">Pro 3 Hari <small>(3 Hari)</small></span>
+              <strong class="pl-val">Rp 18.000</strong>
+            </li>
+            <li>
+              <span class="pl-dur">Pro 7 Hari <small>(Mingguan)</small></span>
+              <strong class="pl-val">Rp 40.000</strong>
+            </li>
+            <li class="is-popular">
+              <span class="pl-dur">Pro 30 Hari <span class="badge badge-pro" style="font-size:10px;margin-left:4px;">Populer</span></span>
+              <strong class="pl-val pl-val--green">Rp 145.000</strong>
+            </li>
+          </ul>
         </div>
-        <div class="pricing-switch" role="tablist" aria-label="Kategori Harga Paket">
-          <button type="button" class="pricing-switch-btn is-active" data-landing-price="INSTANSI" role="tab" aria-selected="true">
-            Instansi <span class="pricing-switch-sub">(Puskesmas / RS)</span>
-          </button>
-          <button type="button" class="pricing-switch-btn" data-landing-price="PERSONAL" role="tab" aria-selected="false">
-            Personal
-          </button>
+
+        <div class="price-list-card">
+          <div class="price-list-head">
+            <div>
+              <h3>Personal</h3>
+              <p>Pengguna Pribadi</p>
+            </div>
+            <span class="badge badge-pro">Pribadi</span>
+          </div>
+          <ul class="price-list-rows">
+            <li>
+              <span class="pl-dur">Pro 3 Hari <small>(3 Hari)</small></span>
+              <strong class="pl-val">Rp 24.000</strong>
+            </li>
+            <li>
+              <span class="pl-dur">Pro 7 Hari <small>(Mingguan)</small></span>
+              <strong class="pl-val">Rp 53.000</strong>
+            </li>
+            <li class="is-popular">
+              <span class="pl-dur">Pro 30 Hari <span class="badge badge-pro" style="font-size:10px;margin-left:4px;">Populer</span></span>
+              <strong class="pl-val pl-val--green">Rp 225.000</strong>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <div class="grid-3 landing-price-grid" data-price-group="INSTANSI">
-        <article class="card price-card">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-plus">PRO 3 HARI</span>
-              <span class="badge badge-plus" style="font-size:10px;">3 HARI</span>
-            </div>
-            <div class="price-tag">Rp 18.000<span class="price-sub"> / 3 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 3 Hari</button>
-        </article>
-
-        <article class="card price-card">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-plus">PRO 7 HARI</span>
-              <span class="badge badge-plus" style="font-size:10px;">MINGGUAN</span>
-            </div>
-            <div class="price-tag">Rp 40.000<span class="price-sub"> / 7 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 7 Hari</button>
-        </article>
-
-        <article class="card price-card price-card--pro">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-pro">PRO 30 HARI</span>
-              <span class="badge badge-pro" style="font-size:10px;">PALING POPULER</span>
-            </div>
-            <div class="price-tag">Rp 145.000<span class="price-sub"> / 30 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-success" style="width:100%;color:#ffffff;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 30 Hari</button>
-        </article>
-      </div>
-
-      <div class="grid-3 landing-price-grid" data-price-group="PERSONAL" hidden>
-        <article class="card price-card">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-plus">PRO 3 HARI</span>
-              <span class="badge badge-plus" style="font-size:10px;">3 HARI</span>
-            </div>
-            <div class="price-tag">Rp 24.000<span class="price-sub"> / 3 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 3 Hari</button>
-        </article>
-
-        <article class="card price-card">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-plus">PRO 7 HARI</span>
-              <span class="badge badge-plus" style="font-size:10px;">MINGGUAN</span>
-            </div>
-            <div class="price-tag">Rp 53.000<span class="price-sub"> / 7 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 7 Hari</button>
-        </article>
-
-        <article class="card price-card price-card--pro">
-          <div>
-            <div class="price-card-top">
-              <span class="badge badge-pro">PRO 30 HARI</span>
-              <span class="badge badge-pro" style="font-size:10px;">PALING POPULER</span>
-            </div>
-            <div class="price-tag">Rp 225.000<span class="price-sub"> / 30 hari</span></div>
-            <ul class="feature-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Semua 7 menu terbuka (One-Stop CKG, Tatalaksana, Pelayanan, Pasien, Pendaftaran)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Entry tanpa batas (Unlimited data/hari)</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Paralel maksimal 5 proses sekaligus</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Maksimal 1 perangkat aktif</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>VPN / Proxy Anti-429 &amp; Rekam Hasil Entry</span></li>
-            </ul>
-          </div>
-          <button type="button" class="btn btn-success" style="width:100%;color:#ffffff;" onclick="document.getElementById('hero-btn-register')?.click()">Daftar Paket 30 Hari</button>
-        </article>
+      <div class="price-include-bar">
+        <span>Sudah termasuk di semua paket:</span>
+        <div class="price-include-items">
+          <span>✓ Semua 7 menu terbuka</span>
+          <span>✓ Unlimited entry/hari</span>
+          <span>✓ 5 proses sekaligus</span>
+          <span>✓ Maks. 1 perangkat aktif</span>
+          <span>✓ VPN / Proxy Anti-429</span>
+          <span>✓ Rekam Hasil Entry</span>
+        </div>
       </div>
     </section>
 
@@ -741,21 +681,6 @@
     </div>
   </div>
 
-  <script>
-    document.querySelectorAll('[data-landing-price]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var target = btn.dataset.landingPrice;
-        document.querySelectorAll('[data-landing-price]').forEach(function (b) {
-          var active = b === btn;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-selected', String(active));
-        });
-        document.querySelectorAll('[data-price-group]').forEach(function (grid) {
-          grid.hidden = grid.dataset.priceGroup !== target;
-        });
-      });
-    });
-  </script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="/notify.js?v=8"></script>
   <script src="/app.js?v=16"></script>
