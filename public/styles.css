@@ -438,6 +438,185 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* ── Cards & Grids ─────────────────────────────────────────────────────── */
+.landing-section {
+  margin-top: 20px;
+  padding-top: 38px;
+  border-top: 1px solid var(--border);
+}
+.section-head {
+  max-width: 740px;
+  margin-bottom: 24px;
+}
+.section-title {
+  font-size: clamp(22px, 3vw, 28px);
+  margin: 10px 0 8px;
+}
+.section-desc {
+  color: var(--text-soft);
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.highlight-card {
+  position: relative;
+  padding: 22px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(5, 223, 114, 0.06) 0%, var(--bg-card) 58%);
+  border: 1px solid rgba(5, 223, 114, 0.28);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.highlight-card--accent {
+  background: linear-gradient(180deg, rgba(53, 110, 255, 0.09) 0%, var(--bg-card) 58%);
+  border-color: rgba(53, 110, 255, 0.36);
+}
+.highlight-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(5, 223, 114, 0.52);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+.highlight-card--accent:hover {
+  border-color: rgba(53, 110, 255, 0.65);
+}
+.highlight-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.highlight-icon--green {
+  background: rgba(5, 223, 114, 0.14);
+  color: var(--green);
+  border: 1px solid rgba(5, 223, 114, 0.28);
+}
+.highlight-icon--blue {
+  background: rgba(53, 110, 255, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(53, 110, 255, 0.32);
+}
+.highlight-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+  background: rgba(5, 223, 114, 0.12);
+  color: var(--green);
+}
+.highlight-badge--blue {
+  background: rgba(53, 110, 255, 0.16);
+  color: #93c5fd;
+}
+.highlight-card h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: var(--text);
+}
+.highlight-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-soft);
+}
+
+.compare-box {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.compare-col {
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.compare-col--enco {
+  border-color: rgba(5, 223, 114, 0.32);
+  background: linear-gradient(180deg, rgba(5, 223, 114, 0.05) 0%, var(--bg-card) 100%);
+}
+.compare-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.compare-label--enco {
+  color: var(--green);
+}
+.compare-col ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13.5px;
+  color: var(--text-soft);
+}
+.compare-col--enco ul {
+  color: #e4e4e7;
+}
+
+.feature-card {
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.feature-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+.feature-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.feature-card-head h3 {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--text);
+}
+.feature-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: var(--text-soft);
+}
+.feature-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.feature-icon--blue {
+  background: rgba(53, 110, 255, 0.16);
+  color: #93c5fd;
+}
+.feature-icon--green {
+  background: rgba(5, 223, 114, 0.14);
+  color: var(--green);
+}
+
+@media (max-width: 900px) {
+  .highlight-grid { grid-template-columns: 1fr; }
+  .compare-box { grid-template-columns: 1fr; }
+}
+
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);

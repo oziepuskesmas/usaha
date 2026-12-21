@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -31,7 +31,7 @@
           </h1>
         </div>
         <p style="color: var(--text-soft); font-size: 16px; max-width: 540px; margin: 14px 0 24px;">
-          Selesaikan pendaftaran, pelayanan skrining, hingga tatalaksana di SehatIndonesiaKu tanpa input manual satu per satu. Jalankan hingga 5 proses sekaligus dengan akses penuh selama <strong>3, 7, atau 30 hari</strong>.
+          Selesaikan pendaftaran, pemeriksaan skrining, hingga tatalaksana di SehatIndonesiaKu <strong>tanpa buka tab browser</strong> dan tanpa input manual satu per satu. Proses hingga 5 data sekaligus dalam waktu bersamaan.
         </p>
         <div style="display: flex; flex-direction: column; gap: 12px; max-width: 440px;">
           <button id="hero-btn-register" class="btn btn-success btn-lg" type="button" style="width: 100%; color: #ffffff;">
@@ -54,86 +54,190 @@
       </div>
     </section>
 
-    <!-- Tentang Aplikasi & Fitur Utama -->
-    <section id="features" style="margin-top: 12px; padding-top: 32px; border-top: 1px solid var(--border);">
-      <div style="max-width: 720px; margin-bottom: 24px;">
-        <span class="badge badge-plus">Tentang ENCO</span>
-        <h2 style="font-size: 26px; margin: 10px 0 8px;">Apa Itu Aplikasi ENCO?</h2>
-        <p style="color: var(--text-soft); margin: 0; font-size: 14.5px;">
-          <strong>ENCO</strong> adalah aplikasi otomasi untuk Android dan Desktop Windows yang membantu petugas Puskesmas dan faskes mempercepat alur kerja <strong>Cek Kesehatan Gratis (CKG)</strong> di portal SehatIndonesiaKu Kemkes—mulai dari pendaftaran peserta, pengisian form skrining, penyelesaian layanan, hingga tatalaksana lanjutan secara terstruktur dan terekam di Control Panel.
+    <!-- Tentang Aplikasi & Keunggulan Utama -->
+    <section id="features" class="landing-section">
+      <div class="section-head">
+        <span class="badge badge-plus">Kenapa ENCO Berbeda?</span>
+        <h2 class="section-title">Keunggulan Utama ENCO</h2>
+        <p class="section-desc">
+          <strong>ENCO</strong> adalah aplikasi bantu kerja untuk Android dan Desktop Windows yang memudahkan petugas Puskesmas, faskes, maupun pengguna pribadi mempercepat pekerjaan <strong>Cek Kesehatan Gratis (CKG)</strong> di portal SehatIndonesiaKu — cukup dari satu aplikasi, rapi, dan mudah dipakai.
         </p>
       </div>
 
-      <div class="grid-3">
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+      <div class="highlight-grid">
+        <article class="highlight-card">
+          <div class="highlight-icon highlight-icon--green" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="18" x2="12" y2="20"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+          </div>
+          <div class="highlight-badge">Unggulan #1</div>
+          <h3>Jalan Tanpa Buka Tab Browser</h3>
+          <p>
+            Anda tidak perlu membuka Chrome, Edge, atau puluhan tab yang bikin HP dan laptop lemot. Semua proses berjalan rapi langsung di dalam aplikasi ENCO tanpa layar penuh tab web.
+          </p>
+        </article>
+
+        <article class="highlight-card highlight-card--accent">
+          <div class="highlight-icon highlight-icon--blue" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="highlight-badge highlight-badge--blue">Unggulan #2</div>
+          <h3>Bukan Bot Klik Layar Biasa</h3>
+          <p>
+            Berbeda dari bot kebanyakan yang harus menggerakkan mouse atau layar secara otomatis, ENCO bekerja di balik layar (berbasis sistem &amp; struktur halaman). Selama ENCO bekerja, perangkat Anda tetap bebas dipakai aktivitas lain.
+          </p>
+        </article>
+
+        <article class="highlight-card">
+          <div class="highlight-icon highlight-icon--green" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div class="highlight-badge">Unggulan #3</div>
+          <h3>Lebih Cepat, Stabil &amp; Minim Error</h3>
+          <p>
+            Karena data dikirim langsung ke sistem (bukan menunggu layar berkedip atau diketik satu-satu), proses jadi jauh lebih ringan, lebih cepat selesai, dan tidak terganggu salah klik atau tampilan web yang lambat.
+          </p>
+        </article>
+      </div>
+
+      <!-- Perbandingan Singkat -->
+      <div class="compare-box">
+        <div class="compare-col compare-col--old">
+          <div class="compare-label">Bot Biasa Kebanyakan</div>
+          <ul>
+            <li>Harus buka banyak tab browser terus-menerus</li>
+            <li>Laptop/HP cepat panas dan berat karena memuat gambar &amp; layar web</li>
+            <li>Mengganggu layar kerja (sering pakai klik otomatis)</li>
+            <li>Sering macet kalau tombol geser atau koneksi melambat</li>
+          </ul>
+        </div>
+        <div class="compare-col compare-col--enco">
+          <div class="compare-label compare-label--enco">Dengan ENCO</div>
+          <ul>
+            <li>Cukup buka aplikasi ENCO, <strong>tanpa tab browser</strong></li>
+            <li>Ringan, hemat memori, dan bisa jalan di HP Android maupun Windows</li>
+            <li>Layar bebas dipakai sambil ENCO memproses di balik layar</li>
+            <li>Bisa jalan <strong>5 data sekaligus</strong> dengan jeda otomatis agar aman</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Penjelasan Fitur Satu per Satu -->
+    <section id="feature-list" class="landing-section">
+      <div class="section-head">
+        <span class="badge badge-pro">Fitur Lengkap</span>
+        <h2 class="section-title">Penjelasan Fitur ENCO Satu per Satu</h2>
+        <p class="section-desc">
+          Semua alur kerja CKG tersedia dalam menu yang jelas. Anda bisa pilih mau pakai satu tahap saja atau langsung dari awal sampai selesai.
+        </p>
+      </div>
+
+      <div class="grid-3 feature-detail-grid">
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
             </span>
-            <h3 style="margin:0; font-size:15.5px;">One-Stop CKG</h3>
+            <h3>One-Stop CKG</h3>
           </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Daftarkan pasien baru sekaligus langsung selesaikan seluruh formulir pelayanan skrining dalam satu kali jalan dari file Excel atau antrian aktif.
+          <p>
+            Solusi sekali jalan: daftarkan peserta baru sekaligus langsung selesaikan seluruh formulir pemeriksaan skrining dari file Excel atau antrian aktif — tanpa pindah-pindah menu.
           </p>
         </article>
 
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            </span>
-            <h3 style="margin:0; font-size:15.5px;">Tatalaksana Lanjutan (Otomatis)</h3>
-          </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Scan pasien berstatus Selesai Pemeriksaan berdasarkan rentang tanggal, lalu isi form tatalaksana 100% otomatis langsung ke sistem dengan aturan Excel kustom.
-          </p>
-        </article>
-
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </span>
-            <h3 style="margin:0; font-size:15.5px;">Pendaftaran, Pasien &amp; Pelayanan</h3>
+            <h3>Pendaftaran Massal</h3>
           </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Mendukung CKG Umum dan CKG Sekolah secara terpisah maupun instan, lengkap dengan validasi data dan riwayat sesi yang bisa dilanjutkan kapan saja.
+          <p>
+            Daftarkan peserta CKG Umum maupun CKG Sekolah secara otomatis dari daftar Excel Anda. Cocok untuk petugas yang hanya fokus menyelesaikan tahap pendaftaran.
           </p>
         </article>
 
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
             </span>
-            <h3 style="margin:0; font-size:15.5px;">Proses 5 Data Sekaligus Dalam 1 Waktu &amp; Anti 429</h3>
+            <h3>Pelayanan &amp; Skrining</h3>
           </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Jalankan hingga 5 data pasien sekaligus secara otomatis di latar belakang dengan pengaturan jeda fleksibel serta dukungan proxy untuk mencegah kendala batas akses (429).
+          <p>
+            Khusus memproses peserta yang sudah terdaftar agar pemeriksaan skrining cepat terselesaikan. Data divalidasi dulu sebelum dikirim sehingga hasilnya lebih rapi.
           </p>
         </article>
 
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(53,110,255,0.16); color:#93c5fd; display:inline-flex; align-items:center; justify-content:center;">
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <h3>Tatalaksana Lanjutan Otomatis</h3>
+          </div>
+          <p>
+            Cari pasien yang sudah berstatus selesai pemeriksaan berdasarkan rentang tanggal, lalu ENCO otomatis mengisi form tatalaksana sesuai aturan Excel yang Anda tentukan.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </span>
+            <h3>Pasien (Pelayanan Instan)</h3>
+          </div>
+          <p>
+            Untuk kebutuhan cepat atau satuan: cari pasien tertentu dan selesaikan pelayanannya secara langsung tanpa harus membuat file antrian besar terlebih dahulu.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <h3>5 Proses Sekaligus &amp; Anti-Limit</h3>
+          </div>
+          <p>
+            Kerjakan hingga 5 data pasien bersamaan agar target harian cepat tercapai. Dilengkapi pengaturan jeda dan fitur Proxy/VPN untuk mengurangi risiko pembatasan akses (error 429).
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             </span>
-            <h3 style="margin:0; font-size:15.5px;">Auto-Tanggal Lewat 00:00</h3>
+            <h3>Auto-Tanggal Lewat 00:00 WIB</h3>
           </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Antrian yang masih berjalan melewati pukul 00:00 WIB otomatis menyesuaikan tanggal ke hari baru tanpa perlu menghentikan proses.
+          <p>
+            Antrian yang masih berjalan melewati tengah malam otomatis menyesuaikan ke tanggal hari yang baru, sehingga pekerjaan tidak berhenti atau salah tanggal.
           </p>
         </article>
 
-        <article class="card">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
-            <span style="width:34px; height:34px; border-radius:8px; background:rgba(5,223,114,0.14); color:var(--green); display:inline-flex; align-items:center; justify-content:center;">
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
             </span>
-            <h3 style="margin:0; font-size:15.5px;">Control Panel &amp; Rekam Entry</h3>
+            <h3>Rekam Hasil &amp; Export Laporan</h3>
           </div>
-          <p style="margin:0; font-size:13.5px; color:var(--text-soft);">
-            Pantau masa aktif lisensi, kelola perangkat terhubung (maks. 1 perangkat aktif), dan export rekap hasil entry.
+          <p>
+            Pasien yang sudah selesai diperiksa otomatis tercatat di Control Panel beserta detail pemeriksaannya. Bisa filter tanggal dan unduh laporan ke <strong>Excel (.xlsx)</strong>, <strong>PDF</strong>, atau <strong>CSV</strong>.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </span>
+            <h3>Android, Desktop &amp; Bantuan Live</h3>
+          </div>
+          <p>
+            Tersedia dalam versi APK Android dan aplikasi Desktop Windows (maks. 1 perangkat aktif per akun). Dilengkapi pembaruan otomatis, pengelola perangkat, dan fitur chat bantuan langsung di panel.
           </p>
         </article>
       </div>
