@@ -18,11 +18,22 @@ function formatTimestamp(date = new Date()) {
 const PAID_CODES = new Set([1, 6]);
 const FAILED_CODES = new Set([-2, 2, 3, 4, 5]);
 
+function formatPaymentMethodLabel(via, channel) {
+  const v = String(via || "").trim().toUpperCase();
+  const c = String(channel || "").trim().toUpperCase();
+  if (v === "QRIS" || c === "QRIS") return "QRIS";
+  if (v && c && c !== v) return `${v} - ${c}`;
+  return v || c || "";
+}
+
 function normalizeTransactionStatus(data = {}) {
   const rawCode = data.StatusCode ?? data.status_code ?? data.Status ?? data.status;
   const numeric = Number(rawCode);
   const code = Number.isFinite(numeric) && String(rawCode).trim() !== "" ? numeric : null;
   const desc = String(data.StatusDesc || data.status_desc || (code === null ? rawCode : "") || "").trim().toLowerCase();
+  const via = String(data.Via ?? data.via ?? data.PaymentMethod ?? data.payment_method ?? "").trim().toUpperCase();
+  const channel = String(data.Channel ?? data.channel ?? data.PaymentChannel ?? data.payment_channel ?? "").trim().toUpperCase();
+  const paymentMethod = formatPaymentMethodLabel(via, channel);
 
   let state = "PENDING";
   if ((code !== null && PAID_CODES.has(code)) || desc === "berhasil" || desc === "success") state = "PAID";
@@ -36,7 +47,10 @@ function normalizeTransactionStatus(data = {}) {
     desc,
     transactionId: String(data.TransactionId ?? data.transactionId ?? data.trx_id ?? ""),
     referenceId: String(data.ReferenceId ?? data.referenceId ?? data.reference_id ?? ""),
-    amount: Number(data.Amount ?? data.amount ?? 0)
+    amount: Number(data.Amount ?? data.amount ?? 0),
+    via,
+    channel,
+    paymentMethod
   };
 }
 
@@ -139,4 +153,4 @@ function createIpaymuGateway(options = {}) {
   };
 }
 
-module.exports = { createIpaymuGateway, normalizeTransactionStatus };
+module.exports = { createIpaymuGateway, normalizeTransactionStatus, formatPaymentMethodLabel };

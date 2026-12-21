@@ -139,6 +139,47 @@ test("order creation and superadmin approval activates PRO plan duration", async
   );
   assert.equal(approve.status, 200);
   assert.equal(approve.body.order.status, "PAID");
+  assert.equal(approve.body.order.payment_method, "Manual Admin");
+
+  const rev = await call(
+    "GET",
+    "/api/saas/admin/revenue",
+    null,
+    { authorization: `Bearer ${adminLogin.body.token}` }
+  );
+  assert.equal(rev.status, 200);
+  assert.equal(rev.body.success, true);
+  assert.equal(rev.body.summary.paidCount, 1);
+  assert.equal(rev.body.summary.totalAll, 40000);
+  assert.equal(rev.body.data.length, 1);
+  assert.equal(rev.body.data[0].payment_method, "Manual Admin");
+
+  const del = await call(
+    "DELETE",
+    `/api/saas/admin/orders/${order.body.order.id}`,
+    null,
+    { authorization: `Bearer ${adminLogin.body.token}` }
+  );
+  assert.equal(del.status, 200);
+  assert.equal(del.body.deletedId, order.body.order.id);
+
+  const delAgain = await call(
+    "DELETE",
+    `/api/saas/admin/orders/${order.body.order.id}`,
+    null,
+    { authorization: `Bearer ${adminLogin.body.token}` }
+  );
+  assert.equal(delAgain.status, 404);
+
+  const revAfterDel = await call(
+    "GET",
+    "/api/saas/admin/revenue",
+    null,
+    { authorization: `Bearer ${adminLogin.body.token}` }
+  );
+  assert.equal(revAfterDel.status, 200);
+  assert.equal(revAfterDel.body.summary.paidCount, 0);
+  assert.equal(revAfterDel.body.summary.totalAll, 0);
 });
 
 test("D1 adapter and D1 migration SQL run full registration flow", async () => {
@@ -374,6 +415,12 @@ test("iPaymu transaction status normalization", () => {
   assert.equal(normalizeTransactionStatus({ Status: -2 }).state, "EXPIRED");
   assert.equal(normalizeTransactionStatus({ Status: 2 }).state, "FAILED");
   assert.equal(normalizeTransactionStatus({ Status: 1, ReferenceId: "INV-9" }).referenceId, "INV-9");
+  const qris = normalizeTransactionStatus({ Status: 1, Via: "qris", Channel: "mpm", ReferenceId: "INV-Q", Amount: 18000 });
+  assert.equal(qris.paymentMethod, "QRIS");
+  const va = normalizeTransactionStatus({ Status: 1, Via: "va", Channel: "bca", ReferenceId: "INV-VA", Amount: 40000 });
+  assert.equal(va.paymentMethod, "VA - BCA");
+  const ewallet = normalizeTransactionStatus({ Status: 1, Via: "ewallet", Channel: "dana", ReferenceId: "INV-EW", Amount: 24000 });
+  assert.equal(ewallet.paymentMethod, "EWALLET - DANA");
 });
 
 test("createRedirectPayment omits empty optional fields to avoid iPaymu signature mismatch", async () => {

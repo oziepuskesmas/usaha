@@ -494,22 +494,34 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     return { order, verified: false, reason: "Transaksi tidak cocok dengan invoice ini." };
   }
 
+  const resolvedMethod = String(trx.paymentMethod || "").trim();
   if (trx.state === "PAID") {
     if (!(Number(trx.amount) + 0.5 >= Number(order.amount))) {
       return { order, verified: false, reason: "Nominal pembayaran tidak sesuai." };
     }
     const upd = await db.prepare(
-      "UPDATE orders SET status = 'PAID', paid_at = ?, external_ref = ? WHERE id = ? AND status <> 'PAID'"
-    ).run(new Date().toISOString(), trx.transactionId || trxId, order.id);
+      `UPDATE orders
+       SET status = 'PAID', paid_at = ?, external_ref = ?,
+           payment_method = CASE WHEN ? <> '' THEN ? ELSE payment_method END
+       WHERE id = ? AND status <> 'PAID'`
+    ).run(new Date().toISOString(), trx.transactionId || trxId, resolvedMethod, resolvedMethod, order.id);
     if (affectedRows(upd) > 0) {
       await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
     }
   } else if (trx.state === "EXPIRED" || trx.state === "FAILED") {
-    await db.prepare("UPDATE orders SET status = ?, external_ref = ? WHERE id = ? AND status = 'PENDING'")
-      .run(trx.state, trx.transactionId || trxId, order.id);
-  } else if (!order.external_ref) {
-    await db.prepare("UPDATE orders SET external_ref = ? WHERE id = ? AND status = 'PENDING'")
-      .run(trx.transactionId || trxId, order.id);
+    await db.prepare(
+      `UPDATE orders
+       SET status = ?, external_ref = ?,
+           payment_method = CASE WHEN ? <> '' THEN ? ELSE payment_method END
+       WHERE id = ? AND status = 'PENDING'`
+    ).run(trx.state, trx.transactionId || trxId, resolvedMethod, resolvedMethod, order.id);
+  } else if (!order.external_ref || resolvedMethod) {
+    await db.prepare(
+      `UPDATE orders
+       SET external_ref = CASE WHEN COALESCE(external_ref, '') = '' THEN ? ELSE external_ref END,
+           payment_method = CASE WHEN ? <> '' THEN ? ELSE payment_method END
+       WHERE id = ? AND status = 'PENDING'`
+    ).run(trx.transactionId || trxId, resolvedMethod, resolvedMethod, order.id);
   }
 
   const fresh = await db.prepare("SELECT * FROM orders WHERE id = ?").get(order.id);
@@ -2392,8 +2404,10 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
     const allOrders = await db.prepare(`
       SELECT o.id, o.tenant_id, t.name AS tenant_name, t.faskes_code,
-             o.plan_code, o.duration_days, o.amount, o.status,
-             o.payment_method, o.created_at, o.paid_at
+             o.plan AS plan_code, o.duration_days, o.amount, o.status,
+             o.payment_method, o.external_ref,
+             o.voucher_code, o.original_amount, o.discount_amount,
+             o.created_at, o.paid_at
       FROM orders o
       JOIN tenants t ON t.id = o.tenant_id
       ORDER BY COALESCE(NULLIF(o.paid_at, ''), o.created_at) DESC
@@ -2448,6 +2462,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         duration_days: Number(o.duration_days || 30),
         amount: amt,
         status: o.status,
+        payment_method: o.payment_method || "",
+        external_ref: o.external_ref || "",
+        voucher_code: o.voucher_code || "",
+        original_amount: Number(o.original_amount || 0),
+        discount_amount: Number(o.discount_amount || 0),
         paid_at: o.paid_at || o.created_at,
         created_at: o.created_at
       });
@@ -2534,14 +2553,28 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (!order) return sendJson(res, 404, { success: false, error: "Order tidak ditemukan." });
     if (order.status === "PAID") return sendJson(res, 200, { success: true, order });
 
-    const upd = await db.prepare("UPDATE orders SET status = 'PAID', paid_at = ? WHERE id = ? AND status <> 'PAID'")
-      .run(new Date().toISOString(), orderId);
+    const upd = await db.prepare(
+      `UPDATE orders
+       SET status = 'PAID', paid_at = ?,
+           payment_method = CASE WHEN COALESCE(external_ref, '') = '' THEN 'Manual Admin' ELSE payment_method END
+       WHERE id = ? AND status <> 'PAID'`
+    ).run(new Date().toISOString(), orderId);
     if (affectedRows(upd) > 0) {
       await activatePlanForTenant(order.tenant_id, order.duration_days || 30);
     }
 
     const updated = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
     return sendJson(res, 200, { success: true, order: updated });
+  }
+
+  if (method === "DELETE" && /^\/api\/saas\/admin\/orders\/[^/]+$/.test(pathname)) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const orderId = decodeURIComponent(pathname.split("/")[5] || "").trim();
+    const order = await db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    if (!order) return sendJson(res, 404, { success: false, error: "Order tidak ditemukan." });
+    await db.prepare("DELETE FROM orders WHERE id = ?").run(orderId);
+    return sendJson(res, 200, { success: true, deletedId: orderId });
   }
 
   if (method === "POST" && /^\/api\/saas\/admin\/tenants\/[^/]+\/kick$/.test(pathname)) {

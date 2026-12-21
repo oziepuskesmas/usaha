@@ -787,6 +787,37 @@ window.addDays = async (id, days) => {
   loadTenants();
 };
 
+function formatPaymentMethodText(o) {
+  const rawMethod = String(o?.payment_method || "").trim();
+  const ref = String(o?.external_ref || "").trim();
+  const lower = rawMethod.toLowerCase();
+  if (lower === "manual admin" || lower === "manual" || (o?.status === "PAID" && !ref)) {
+    return "Manual Admin";
+  }
+  const label = rawMethod || (ref ? "iPaymu" : "-");
+  return ref ? `${label} (iPaymu #${ref})` : label;
+}
+
+function renderPaymentMethodCell(o) {
+  const rawMethod = String(o?.payment_method || "").trim();
+  const ref = String(o?.external_ref || "").trim();
+  const lower = rawMethod.toLowerCase();
+  const isManual = lower === "manual admin" || lower === "manual" || (o?.status === "PAID" && !ref);
+  if (isManual) {
+    return `<span class="badge badge-warn">Manual Admin</span>`;
+  }
+  const label = rawMethod || (ref ? "iPaymu" : "QRIS");
+  const sub = ref
+    ? `iPaymu · #${esc(ref)}`
+    : (o?.session_id || o?.payment_url) ? "Via iPaymu" : "";
+  return `
+    <div>
+      <span class="badge badge-plus">${esc(label)}</span>
+      ${sub ? `<div style="margin-top:3px;font-size:11px;color:var(--p-muted);">${sub}</div>` : ""}
+    </div>
+  `;
+}
+
 async function loadOrders() {
   const { ok, data } = await apiFetch("/api/saas/admin/orders");
   if (!ok || !data.success) return;
@@ -800,13 +831,19 @@ async function loadOrders() {
             <td><span class="badge badge-pro">PRO</span></td>
             <td>${o.duration_days || 30} Hari</td>
             <td>Rp ${Number(o.amount).toLocaleString("id-ID")}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">Rp ${Number(o.original_amount).toLocaleString("id-ID")}</span>` : ""}</div>` : ""}</td>
+            <td>${renderPaymentMethodCell(o)}</td>
             <td><span class="badge ${o.status === "PAID" ? "badge-pro" : (o.status === "CANCELLED" || o.status === "EXPIRED" || o.status === "FAILED") ? "badge-err" : "badge-warn"}">${o.status === "PAID" ? "LUNAS" : o.status === "PENDING" ? "MENUNGGU" : o.status === "CANCELLED" || o.status === "EXPIRED" ? "BATAL" : esc(o.status)}</span></td>
-            <td>${o.status === "PENDING" ? `<div class="action-row"><button class="btn btn-success btn-sm" data-approve-order="${esc(o.id)}">Konfirmasi &amp; Aktifkan</button><button class="btn btn-danger btn-sm" data-cancel-order="${esc(o.id)}">Batal</button></div>` : "-"}</td>
+            <td>
+              <div class="action-row">
+                ${o.status === "PENDING" ? `<button class="btn btn-success btn-sm" data-approve-order="${esc(o.id)}">Konfirmasi &amp; Aktifkan</button><button class="btn btn-secondary btn-sm" data-cancel-order="${esc(o.id)}">Batal</button>` : ""}
+                <button class="btn btn-danger btn-sm" data-delete-order="${esc(o.id)}" data-order-status="${esc(o.status)}">Hapus</button>
+              </div>
+            </td>
           </tr>
         `
         )
         .join("")
-    : `<tr><td colspan="7" class="empty-state">Belum ada order.</td></tr>`;
+    : `<tr><td colspan="8" class="empty-state">Belum ada order.</td></tr>`;
 }
 
 window.approveOrder = async id => {
@@ -815,6 +852,7 @@ window.approveOrder = async id => {
   loadOverview();
   loadTenants();
   loadOrders();
+  loadRevenue();
 };
 
 window.cancelOrder = async id => {
@@ -827,8 +865,28 @@ window.cancelOrder = async id => {
     window.notifyToast?.("success", `Invoice ${id} berhasil dibatalkan.`);
     loadOverview();
     loadOrders();
+    loadRevenue();
   } else {
     window.notifyError?.("Gagal Membatalkan", data?.error || "Tidak dapat membatalkan transaksi.");
+  }
+};
+
+window.deleteOrder = async (id, status) => {
+  const msg = status === "PAID"
+    ? `Invoice ${id} berstatus LUNAS. Menghapusnya akan menghilangkan data dari riwayat order & Laporan Pendapatan (tidak mengurangi masa aktif akun). Lanjutkan?`
+    : `Invoice ${id} akan dihapus permanen dari daftar order.`;
+  const confirmed = window.notifyConfirm
+    ? await window.notifyConfirm("Hapus Order?", msg, "Ya, Hapus")
+    : confirm(msg);
+  if (!confirmed) return;
+  const { ok, data } = await apiFetch(`/api/saas/admin/orders/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (ok && data?.success) {
+    window.notifyToast?.("success", `Order ${id} berhasil dihapus.`);
+    loadOverview();
+    loadOrders();
+    loadRevenue();
+  } else {
+    window.notifyError?.("Gagal Menghapus", data?.error || "Tidak dapat menghapus order.");
   }
 };
 
@@ -1082,6 +1140,11 @@ document.addEventListener("click", e => {
   const cancelOrderBtn = e.target.closest("[data-cancel-order]");
   if (cancelOrderBtn) {
     cancelOrder(cancelOrderBtn.dataset.cancelOrder || "");
+    return;
+  }
+  const deleteOrderBtn = e.target.closest("[data-delete-order]");
+  if (deleteOrderBtn) {
+    deleteOrder(deleteOrderBtn.dataset.deleteOrder || "", deleteOrderBtn.dataset.orderStatus || "");
   }
 });
 
@@ -1150,10 +1213,11 @@ function renderRevTable() {
         <td><strong>${esc(o.tenant_name)}</strong></td>
         <td><span class="badge badge-plus">PRO · ${Number(o.duration_days || 30)} Hari</span></td>
         <td style="font-weight:700;color:var(--p-green);">${fmtRupiah(o.amount)}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;font-weight:500;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">${fmtRupiah(o.original_amount)}</span>` : ""}</div>` : ""}</td>
+        <td>${renderPaymentMethodCell(o)}</td>
         <td><span class="badge badge-pro">LUNAS</span></td>
       </tr>
     `).join("")
-    : `<tr><td colspan="6" class="empty-state">Belum ada transaksi lunas pada filter ini.</td></tr>`;
+    : `<tr><td colspan="7" class="empty-state">Belum ada transaksi lunas pada filter ini.</td></tr>`;
 
   renderRevPagination(totalRows, totalPages);
 }
@@ -1215,7 +1279,10 @@ async function loadRevenue(resetPage = false) {
   if (tenantId) qs.set("tenant_id", tenantId);
 
   const { ok, data } = await apiFetch(`/api/saas/admin/revenue?${qs.toString()}`);
-  if (!ok || !data?.success) return;
+  if (!ok || !data?.success) {
+    window.notifyToast?.("error", data?.error || "Gagal memuat laporan pendapatan.");
+    return;
+  }
 
   const s = data.summary || {};
   document.getElementById("rev-total-all").textContent = fmtRupiah(s.totalAll);
@@ -1312,6 +1379,7 @@ function csvSafeCell(val) {
         "Puskesmas": o.tenant_name,
         "Durasi (Hari)": o.duration_days,
         "Nominal (Rp)": o.amount,
+        "Pembayaran": formatPaymentMethodText(o),
         "Status": "LUNAS"
       }));
       const ws = window.XLSX.utils.json_to_sheet(data);
@@ -1330,21 +1398,22 @@ function csvSafeCell(val) {
       doc.text(`Total Transaksi Lunas: ${revRows.length} · Total Nominal: ${fmtRupiah(totalAmt)}`, 14, 20);
       doc.autoTable({
         startY: 25,
-        head: [["No. Invoice", "Tanggal Bayar", "Puskesmas", "Paket / Durasi", "Nominal", "Status"]],
-        body: revRows.map(o => [o.id, fmtDateTime(o.paid_at || o.created_at), o.tenant_name, `Pro ${o.duration_days} Hari`, fmtRupiah(o.amount), "LUNAS"]),
+        head: [["No. Invoice", "Tanggal Bayar", "Puskesmas", "Paket / Durasi", "Nominal", "Pembayaran", "Status"]],
+        body: revRows.map(o => [o.id, fmtDateTime(o.paid_at || o.created_at), o.tenant_name, `Pro ${o.duration_days} Hari`, fmtRupiah(o.amount), formatPaymentMethodText(o), "LUNAS"]),
         styles: { fontSize: 8.5, cellPadding: 2.5 },
         headStyles: { fillColor: [37, 99, 235] }
       });
       doc.save(`laporan-pendapatan-enco-${todayStr}.pdf`);
       window.notifyToast?.("success", "Laporan PDF berhasil diunduh.");
     } else {
-      const header = ["No Invoice", "Tanggal Bayar", "Puskesmas", "Durasi (Hari)", "Nominal", "Status"];
+      const header = ["No Invoice", "Tanggal Bayar", "Puskesmas", "Durasi (Hari)", "Nominal", "Pembayaran", "Status"];
       const lines = revRows.map(o => [
         csvSafeCell(o.id),
         csvSafeCell(fmtDateTime(o.paid_at || o.created_at)),
         csvSafeCell(o.tenant_name),
         csvSafeCell(o.duration_days),
         csvSafeCell(o.amount),
+        csvSafeCell(formatPaymentMethodText(o)),
         csvSafeCell("LUNAS")
       ].join(","));
       const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
