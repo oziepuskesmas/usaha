@@ -36,10 +36,7 @@ export default {
       !urlObj.pathname.startsWith("/api/") &&
       (method === "GET" || method === "HEAD")
     ) {
-      const isOldEncoHost = host === "enco.web.id" || host === "www.enco.web.id";
-      const nextPath = (isOldEncoHost && (urlObj.pathname === "/" || urlObj.pathname === "/index.html"))
-        ? "/enco"
-        : (urlObj.pathname === "/index.html" ? "/" : urlObj.pathname);
+      const nextPath = (urlObj.pathname === "/index.html") ? "/" : urlObj.pathname;
       const target = new URL(nextPath + urlObj.search, "https://tokozie.web.id");
       return new Response(null, {
         status: 301,
