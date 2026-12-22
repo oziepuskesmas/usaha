@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=16" />
+  <link rel="stylesheet" href="/styles.css?v=17" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="site-topbar">
     <div class="brand">
-      <img src="/iconenco.png" alt="ENCO" style="width: 30px; height: 30px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);" />
-      <span>ENCO</span>
+      <img src="/logo-Tokozie.png" alt="Tokozie" class="brand-logo" />
+      <span class="brand-tokozie">Tokozie</span>
     </div>
     <div class="nav-actions">
       <button id="btn-open-register" class="btn btn-secondary btn-sm" type="button">Daftar</button>
@@ -681,6 +681,15 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      var tb = document.getElementById("site-topbar");
+      if (!tb) return;
+      function sync() { tb.classList.toggle("is-scrolled", window.scrollY > 12); }
+      window.addEventListener("scroll", sync, { passive: true });
+      sync();
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="/notify.js?v=10"></script>
   <script src="/app.js?v=16"></script>

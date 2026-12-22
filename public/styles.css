@@ -52,28 +52,101 @@ a { color: inherit; text-decoration: none; }
   outline-offset: 2px;
 }
 
-/* ── Topbar (Landing) ──────────────────────────────────────────────────── */
+/* ── Topbar (Landing Sticky Animated Header) ───────────────────────────── */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 14px 28px;
-  background: rgba(9, 9, 11, 0.9);
-  border-bottom: 1px solid var(--border);
+  background: rgba(12, 16, 24, 0.88);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
   position: sticky;
   top: 0;
-  z-index: 40;
-  backdrop-filter: blur(12px);
+  z-index: 60;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.24s ease,
+              border-color 0.24s ease,
+              box-shadow 0.24s ease;
+}
+.topbar.is-scrolled {
+  padding: 10px 28px;
+  background: rgba(9, 13, 22, 0.94);
+  border-bottom-color: rgba(5, 223, 114, 0.38);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(53, 110, 255, 0.22);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   font-family: 'Montserrat', sans-serif;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 18px;
+}
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid rgba(5, 223, 114, 0.45);
+  box-shadow: 0 0 14px rgba(5, 223, 114, 0.25);
+  transition: transform 0.24s ease, width 0.24s ease, height 0.24s ease;
+}
+.topbar.is-scrolled .brand-logo {
+  width: 30px;
+  height: 30px;
+}
+.brand-tokozie {
+  letter-spacing: 0.02em;
+  color: #ecfdf5;
+  animation: tokozieNeonBlink 2.2s ease-in-out infinite;
+}
+@keyframes tokozieNeonBlink {
+  0%, 100% {
+    color: #ecfdf5;
+    text-shadow:
+      0 0 6px rgba(5, 223, 114, 0.85),
+      0 0 14px rgba(5, 223, 114, 0.5),
+      0 0 26px rgba(56, 189, 248, 0.28);
+    opacity: 1;
+  }
+  42% {
+    color: #86efac;
+    text-shadow:
+      0 0 4px rgba(5, 223, 114, 0.45),
+      0 0 10px rgba(56, 189, 248, 0.2);
+    opacity: 0.78;
+  }
+  50% {
+    color: #ffffff;
+    text-shadow:
+      0 0 8px rgba(56, 189, 248, 0.9),
+      0 0 18px rgba(5, 223, 114, 0.65),
+      0 0 32px rgba(56, 189, 248, 0.4);
+    opacity: 1;
+  }
+  58% {
+    color: #bbf7d0;
+    text-shadow:
+      0 0 3px rgba(5, 223, 114, 0.35);
+    opacity: 0.68;
+  }
+  66% {
+    color: #ecfdf5;
+    text-shadow:
+      0 0 8px rgba(5, 223, 114, 0.85),
+      0 0 18px rgba(5, 223, 114, 0.5);
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 12px 16px; }
+  .topbar.is-scrolled { padding: 9px 16px; }
+  .brand { font-size: 16px; gap: 9px; }
 }
 .brand-badge {
   background: var(--accent);
