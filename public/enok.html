@@ -7,8 +7,150 @@
   <meta name="description" content="ENOK (Entry Otomatis ASIK) — Aplikasi Android untuk mempercepat pencatatan data imunisasi ke sistem ASIK secara otomatis dari HP. Segera hadir di Tokozie." />
   <link rel="icon" type="image/png" href="/iconenok.png" />
   <link rel="stylesheet" href="/styles.css?v=20" />
+  <style>
+    /* Tema Hijau Penuh Khusus ENOK (tanpa aksen biru) */
+    body.enok-theme {
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-glow: rgba(16, 185, 129, 0.35);
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --blue: #10b981;
+      --sky: #34d399;
+      background-image:
+        radial-gradient(ellipse 70% 45% at 15% 0%, rgba(16, 185, 129, 0.14), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 85% 10%, rgba(5, 150, 105, 0.11), transparent 65%);
+    }
+
+    body.enok-theme .topbar {
+      border-bottom-color: rgba(16, 185, 129, 0.28);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32), 0 1px 0 rgba(16, 185, 129, 0.16);
+    }
+    body.enok-theme .topbar.is-scrolled {
+      border-bottom-color: rgba(16, 185, 129, 0.42);
+    }
+
+    @keyframes enok-logo-glow {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.72)); }
+      50% { filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.9)); }
+    }
+    @keyframes enok-text-glow {
+      0%, 100% { color: #34d399; text-shadow: 0 0 10px rgba(16, 185, 129, 0.65); }
+      50% { color: #a7f3d0; text-shadow: 0 0 16px rgba(52, 211, 153, 0.85); }
+    }
+    body.enok-theme .brand-logo {
+      animation: enok-logo-glow 2.4s ease-in-out infinite !important;
+    }
+    body.enok-theme .brand-tokozie {
+      animation: enok-text-glow 2.4s ease-in-out infinite !important;
+      color: #34d399 !important;
+    }
+
+    body.enok-theme .badge-plus,
+    body.enok-theme .badge-pro {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(16, 185, 129, 0.38) !important;
+      color: #34d399 !important;
+    }
+
+    body.enok-theme .btn-primary,
+    body.enok-theme .btn-success {
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+      border-color: rgba(52, 211, 153, 0.45) !important;
+      color: #ffffff !important;
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28) !important;
+    }
+    body.enok-theme .btn-primary:hover,
+    body.enok-theme .btn-success:hover {
+      background: linear-gradient(135deg, #34d399, #10b981) !important;
+      box-shadow: 0 14px 32px rgba(16, 185, 129, 0.4) !important;
+    }
+    body.enok-theme .btn-secondary {
+      border-color: rgba(16, 185, 129, 0.34) !important;
+      color: #d1fae5 !important;
+      background: rgba(16, 185, 129, 0.08) !important;
+    }
+    body.enok-theme .btn-secondary:hover {
+      background: rgba(16, 185, 129, 0.18) !important;
+      border-color: rgba(52, 211, 153, 0.55) !important;
+    }
+
+    body.enok-theme .accent-word {
+      background: linear-gradient(120deg, #34d399, #10b981, #6ee7b7);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: #34d399;
+    }
+
+    body.enok-theme .hero-preview-glow {
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.36) 0%, rgba(5, 150, 105, 0.16) 45%, transparent 72%) !important;
+    }
+    body.enok-theme .hero-mockup-frame {
+      border-color: rgba(16, 185, 129, 0.38) !important;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.15), 0 0 36px rgba(16, 185, 129, 0.18) !important;
+    }
+    body.enok-theme .hero-float-badge {
+      background: rgba(6, 78, 59, 0.92) !important;
+      border-color: rgba(52, 211, 153, 0.5) !important;
+      color: #d1fae5 !important;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(16, 185, 129, 0.25) !important;
+    }
+
+    body.enok-theme .highlight-card--accent {
+      border-color: rgba(16, 185, 129, 0.4) !important;
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.11), rgba(15, 23, 20, 0.92)) !important;
+    }
+    body.enok-theme .highlight-icon--blue,
+    body.enok-theme .highlight-icon--green,
+    body.enok-theme .feature-icon--blue,
+    body.enok-theme .feature-icon--green {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(52, 211, 153, 0.35) !important;
+      color: #34d399 !important;
+    }
+    body.enok-theme .highlight-badge,
+    body.enok-theme .highlight-badge--blue {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(16, 185, 129, 0.36) !important;
+      color: #6ee7b7 !important;
+    }
+
+    body.enok-theme .compare-col--enco {
+      border-color: rgba(16, 185, 129, 0.42) !important;
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.1), rgba(15, 23, 20, 0.88)) !important;
+    }
+    body.enok-theme .compare-label--enco {
+      color: #34d399 !important;
+    }
+
+    body.enok-theme .payment-banner {
+      border-color: rgba(16, 185, 129, 0.36) !important;
+      background: linear-gradient(155deg, rgba(16, 185, 129, 0.1), rgba(10, 20, 16, 0.94)) !important;
+    }
+    body.enok-theme .pay-step-num,
+    body.enok-theme .pay-step-num--green {
+      background: rgba(16, 185, 129, 0.16) !important;
+      border-color: rgba(52, 211, 153, 0.42) !important;
+      color: #34d399 !important;
+    }
+    body.enok-theme .pay-method-pill {
+      border-color: rgba(16, 185, 129, 0.32) !important;
+      background: rgba(16, 185, 129, 0.08) !important;
+      color: #d1fae5 !important;
+    }
+    body.enok-theme .pay-method-pill--green {
+      background: rgba(16, 185, 129, 0.18) !important;
+      border-color: rgba(52, 211, 153, 0.48) !important;
+      color: #6ee7b7 !important;
+    }
+
+    body.enok-theme .spotlight-card::before {
+      background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(16, 185, 129, 0.18), transparent 65%) !important;
+    }
+  </style>
 </head>
-<body>
+<body class="enok-theme">
   <header class="topbar" id="site-topbar">
     <a href="/enco" class="brand" style="text-decoration: none;">
       <img src="/logo-Tokozie.png" alt="Tokozie" class="brand-logo" />
@@ -37,13 +179,10 @@
         <p style="color: var(--text-soft); font-size: 16px; max-width: 540px; margin: 14px 0 24px;">
           Aplikasi Android untuk membantu petugas kesehatan dan kader mempercepat pencatatan data imunisasi ke sistem <strong>ASIK</strong> secara otomatis, langsung dari HP, tanpa harus mengetik satu per satu.
         </p>
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; max-width: 480px;">
-          <a href="#feature-list" id="hero-btn-register" class="btn btn-success btn-lg" style="flex: 1 1 220px; color: #ffffff; text-decoration: none;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; max-width: 320px;">
+          <a href="#feature-list" id="hero-btn-register" class="btn btn-success btn-lg" style="width: 100%; color: #ffffff; text-decoration: none;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             <span>Lihat Fitur ENOK</span>
-          </a>
-          <a href="/enco" class="btn btn-secondary btn-lg" style="flex: 0 1 auto; text-decoration: none;">
-            Cek ENCO (CKG)
           </a>
         </div>
         <p style="color: var(--muted); font-size: 13px; margin-top: 14px;">
@@ -55,7 +194,7 @@
         <div class="hero-preview-glow" aria-hidden="true"></div>
         <div class="hero-mockup-stage" style="max-width: 310px; margin: 0 auto;">
           <div class="hero-mockup-frame">
-            <img src="/enok-preview.png" alt="Tampilan Aplikasi ENOK Entry Otomatis ASIK" class="hero-preview-img" />
+            <img src="/enok-preview.png?v=2" alt="Tampilan Aplikasi ENOK Entry Otomatis ASIK" class="hero-preview-img" />
           </div>
           <div class="hero-float-badge hero-float-badge--top">
             <span>Segera Hadir • Android</span>
