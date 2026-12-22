@@ -170,6 +170,13 @@ export default {
       return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 
+    // Serve halaman Coming Soon ENOK di /enok
+    if (urlObj.pathname === "/enok" || urlObj.pathname === "/enok/") {
+      const mapped = new URL(urlObj);
+      mapped.pathname = "/enok.html";
+      return env.ASSETS.fetch(new Request(mapped.toString(), request));
+    }
+
     // Serve static assets from ./public with clean URL routes
     const CLEAN_ROUTES = new Set(["/dashboard", "/syarat-ketentuan", "/refund-policy", "/faq", "/kontak"]);
     if (CLEAN_ROUTES.has(urlObj.pathname)) {
