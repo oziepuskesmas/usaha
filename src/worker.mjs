@@ -23,9 +23,27 @@ export default {
 
     const urlObj = new URL(request.url);
     const method = request.method.toUpperCase();
+    const host = urlObj.hostname.toLowerCase();
 
     if (method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // Redirect domain lama (enco.web.id / www.*) ke domain utama tokozie.web.id
+    // Jalur /api/* tetap dilayani langsung agar APK/Desktop lama & webhook tidak putus.
+    if (
+      (host === "enco.web.id" || host === "www.enco.web.id" || host === "www.tokozie.web.id") &&
+      !urlObj.pathname.startsWith("/api/") &&
+      (method === "GET" || method === "HEAD")
+    ) {
+      const target = new URL(urlObj.pathname + urlObj.search, "https://tokozie.web.id");
+      return new Response(null, {
+        status: 301,
+        headers: {
+          Location: target.toString(),
+          "Cache-Control": "public, max-age=300"
+        }
+      });
     }
 
     if (urlObj.pathname.startsWith("/api/")) {

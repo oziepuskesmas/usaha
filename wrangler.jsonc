@@ -4,15 +4,16 @@
   "main": "src/worker.mjs",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    { "pattern": "tokozie.web.id", "custom_domain": true },
+    { "pattern": "www.tokozie.web.id", "custom_domain": true },
+    { "pattern": "enco.web.id", "custom_domain": true },
+    { "pattern": "www.enco.web.id", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/admin",
-      "/admin.html",
-      "/admin.js",
-      "/api/*"
-    ]
+    "run_worker_first": true
   },
   "observability": {
     "enabled": true,
