@@ -171,9 +171,13 @@ export default {
     }
 
     // Serve halaman Coming Soon ENOK di /enok
-    if (urlObj.pathname === "/enok" || urlObj.pathname === "/enok/") {
+    // Jangan rewrite /enok -> /enok.html: html_handling default membalas 307 ke /enok (ERR_TOO_MANY_REDIRECTS).
+    if (urlObj.pathname === "/enok") {
+      return env.ASSETS.fetch(request);
+    }
+    if (urlObj.pathname === "/enok/") {
       const mapped = new URL(urlObj);
-      mapped.pathname = "/enok.html";
+      mapped.pathname = "/enok";
       return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 
