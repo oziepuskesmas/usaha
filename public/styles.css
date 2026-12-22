@@ -59,9 +59,9 @@ a { color: inherit; text-decoration: none; }
   justify-content: space-between;
   gap: 16px;
   padding: 14px 28px;
-  background: rgba(12, 16, 24, 0.88);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.24);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(90deg, rgba(19, 29, 49, 0.94) 0%, rgba(15, 24, 42, 0.95) 55%, rgba(14, 28, 42, 0.94) 100%);
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48), inset 0 -1px 0 rgba(5, 223, 114, 0.16);
   position: sticky;
   top: 0;
   z-index: 60;
@@ -74,9 +74,9 @@ a { color: inherit; text-decoration: none; }
 }
 .topbar.is-scrolled {
   padding: 10px 28px;
-  background: rgba(9, 13, 22, 0.94);
-  border-bottom-color: rgba(5, 223, 114, 0.38);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(53, 110, 255, 0.22);
+  background: linear-gradient(90deg, rgba(22, 34, 58, 0.97) 0%, rgba(15, 23, 42, 0.98) 55%, rgba(15, 32, 46, 0.97) 100%);
+  border-bottom-color: rgba(5, 223, 114, 0.52);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(56, 189, 248, 0.3);
 }
 
 .brand {
@@ -88,59 +88,62 @@ a { color: inherit; text-decoration: none; }
   font-size: 18px;
 }
 .brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  object-fit: cover;
-  border: 1px solid rgba(5, 223, 114, 0.45);
-  box-shadow: 0 0 14px rgba(5, 223, 114, 0.25);
+  width: 38px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #ffffff;
+  object-fit: contain;
+  border: 2px solid #05df72;
+  box-shadow: 0 0 12px rgba(5, 223, 114, 0.65);
+  animation: logoBorderLoop 2.4s ease-in-out infinite;
   transition: transform 0.24s ease, width 0.24s ease, height 0.24s ease;
 }
 .topbar.is-scrolled .brand-logo {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
+}
+@keyframes logoBorderLoop {
+  0%, 100% {
+    border-color: #05df72;
+    box-shadow: 0 0 10px rgba(5, 223, 114, 0.72), 0 0 20px rgba(5, 223, 114, 0.35);
+  }
+  50% {
+    border-color: #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.85), 0 0 22px rgba(56, 189, 248, 0.42);
+  }
 }
 .brand-tokozie {
   letter-spacing: 0.02em;
-  color: #ecfdf5;
-  animation: tokozieNeonBlink 2.2s ease-in-out infinite;
+  color: #34d399;
+  animation: tokozieNeonBlink 2.4s ease-in-out infinite;
 }
 @keyframes tokozieNeonBlink {
   0%, 100% {
-    color: #ecfdf5;
+    color: #34d399;
     text-shadow:
       0 0 6px rgba(5, 223, 114, 0.85),
-      0 0 14px rgba(5, 223, 114, 0.5),
-      0 0 26px rgba(56, 189, 248, 0.28);
+      0 0 16px rgba(5, 223, 114, 0.52);
     opacity: 1;
   }
-  42% {
+  25% {
     color: #86efac;
     text-shadow:
-      0 0 4px rgba(5, 223, 114, 0.45),
-      0 0 10px rgba(56, 189, 248, 0.2);
-    opacity: 0.78;
+      0 0 4px rgba(5, 223, 114, 0.45);
+    opacity: 0.8;
   }
   50% {
-    color: #ffffff;
+    color: #38bdf8;
     text-shadow:
-      0 0 8px rgba(56, 189, 248, 0.9),
-      0 0 18px rgba(5, 223, 114, 0.65),
-      0 0 32px rgba(56, 189, 248, 0.4);
+      0 0 8px rgba(56, 189, 248, 0.92),
+      0 0 18px rgba(56, 189, 248, 0.58);
     opacity: 1;
   }
-  58% {
-    color: #bbf7d0;
+  75% {
+    color: #7dd3fc;
     text-shadow:
-      0 0 3px rgba(5, 223, 114, 0.35);
-    opacity: 0.68;
-  }
-  66% {
-    color: #ecfdf5;
-    text-shadow:
-      0 0 8px rgba(5, 223, 114, 0.85),
-      0 0 18px rgba(5, 223, 114, 0.5);
-    opacity: 1;
+      0 0 4px rgba(56, 189, 248, 0.48);
+    opacity: 0.82;
   }
 }
 @media (max-width: 640px) {
