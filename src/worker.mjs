@@ -36,7 +36,8 @@ export default {
       !urlObj.pathname.startsWith("/api/") &&
       (method === "GET" || method === "HEAD")
     ) {
-      const target = new URL(urlObj.pathname + urlObj.search, "https://tokozie.web.id");
+      const nextPath = (urlObj.pathname === "/" || urlObj.pathname === "/index.html") ? "/enco" : urlObj.pathname;
+      const target = new URL(nextPath + urlObj.search, "https://tokozie.web.id");
       return new Response(null, {
         status: 301,
         headers: {
@@ -153,6 +154,20 @@ export default {
       const nextHeaders = new Headers(assetRes.headers);
       nextHeaders.set("Cache-Control", "no-store, private");
       return new Response(assetRes.body, { status: assetRes.status, headers: nextHeaders });
+    }
+
+    // Serve landing page ENCO di /enco (dan redirect / ke /enco)
+    if ((urlObj.pathname === "/" || urlObj.pathname === "/index.html") && (method === "GET" || method === "HEAD")) {
+      const target = new URL("/enco" + urlObj.search, urlObj.origin);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: target.toString(), "Cache-Control": "no-store" }
+      });
+    }
+    if (urlObj.pathname === "/enco" || urlObj.pathname === "/enco/") {
+      const mapped = new URL(urlObj);
+      mapped.pathname = "/";
+      return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 
     // Serve static assets from ./public with clean URL routes
