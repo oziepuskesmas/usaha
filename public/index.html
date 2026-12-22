@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENCO Entry CKG Otomatis</title>
   <link rel="icon" type="image/png" href="/iconenco.png" />
-  <link rel="stylesheet" href="/styles.css?v=19" />
+  <link rel="stylesheet" href="/styles.css?v=20" />
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -684,10 +684,62 @@
   <script>
     (function () {
       var tb = document.getElementById("site-topbar");
-      if (!tb) return;
-      function sync() { tb.classList.toggle("is-scrolled", window.scrollY > 12); }
-      window.addEventListener("scroll", sync, { passive: true });
-      sync();
+      if (tb) {
+        var sync = function () { tb.classList.toggle("is-scrolled", window.scrollY > 12); };
+        window.addEventListener("scroll", sync, { passive: true });
+        sync();
+      }
+
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var finePtr = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+      if (reduced || !finePtr) return;
+
+      // 1. Magnetic Button ("Daftar Sekarang")
+      var magBtn = document.getElementById("hero-btn-register");
+      if (magBtn) {
+        magBtn.classList.add("btn-magnetic");
+        magBtn.addEventListener("mousemove", function (e) {
+          var rect = magBtn.getBoundingClientRect();
+          var x = e.clientX - (rect.left + rect.width / 2);
+          var y = e.clientY - (rect.top + rect.height / 2);
+          magBtn.style.transform = "translate(" + (x * 0.18).toFixed(2) + "px, " + (y * 0.24).toFixed(2) + "px) scale(1.02)";
+        });
+        magBtn.addEventListener("mouseleave", function () {
+          magBtn.style.transform = "";
+        });
+      }
+
+      // 2. Spotlight Card Effect
+      var spotCards = document.querySelectorAll(".highlight-card, .feature-card, .price-list-card, .pay-step-card, .compare-col");
+      spotCards.forEach(function (card) {
+        card.classList.add("spotlight-card");
+        card.addEventListener("mousemove", function (e) {
+          var rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", (e.clientX - rect.left) + "px");
+          card.style.setProperty("--my", (e.clientY - rect.top) + "px");
+        });
+      });
+
+      // 3. 3D Tilt Card (Gambar Aplikasi ENCO)
+      var tiltStage = document.querySelector(".hero-mockup-stage");
+      if (tiltStage) {
+        tiltStage.classList.add("is-tilt-ready");
+        tiltStage.addEventListener("mousemove", function (e) {
+          var rect = tiltStage.getBoundingClientRect();
+          var px = (e.clientX - rect.left) / rect.width;
+          var py = (e.clientY - rect.top) / rect.height;
+          var rotY = ((px - 0.5) * 20).toFixed(2);
+          var rotX = ((0.5 - py) * 16).toFixed(2);
+          tiltStage.classList.add("is-tilting");
+          tiltStage.style.transform = "perspective(1000px) rotateX(" + rotX + "deg) rotateY(" + rotY + "deg) scale3d(1.03, 1.03, 1.03)";
+          tiltStage.style.setProperty("--tx", (px * 100).toFixed(1) + "%");
+          tiltStage.style.setProperty("--ty", (py * 100).toFixed(1) + "%");
+        });
+        tiltStage.addEventListener("mouseleave", function () {
+          tiltStage.classList.remove("is-tilting");
+          tiltStage.style.transform = "";
+        });
+      }
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

@@ -448,12 +448,38 @@ a { color: inherit; text-decoration: none; }
   width: 100%;
   max-width: 375px;
   transform-style: preserve-3d;
-  transform: rotateY(-12deg) rotateX(4deg) rotate(2.5deg);
-  transition: transform 0.3s ease;
+  transform: perspective(1000px) rotateY(-10deg) rotateX(3deg) rotate(1.5deg);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.hero-mockup-stage.is-tilting {
+  transition: transform 0.08s ease-out;
+}
+
+.hero-mockup-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 210px at var(--tx, 50%) var(--ty, 50%),
+    rgba(255, 255, 255, 0.2),
+    rgba(56, 189, 248, 0.08) 42%,
+    transparent 72%
+  );
+  transition: opacity 0.25s ease;
+  z-index: 2;
+}
+
+.hero-mockup-stage:hover::after {
+  opacity: 1;
 }
 
 .hero-mockup-stage:hover {
-  transform: rotateY(-6deg) rotateX(2deg) rotate(1.2deg) translateY(-4px);
+  transform: perspective(1000px) rotateY(-4deg) rotateX(1deg) scale3d(1.02, 1.02, 1.02);
 }
 
 .hero-mockup-frame {
@@ -916,6 +942,45 @@ a { color: inherit; text-decoration: none; }
 .btn-success:hover:not(:disabled) { background: #047857; }
 .btn-sm { padding: 6px 11px; font-size: 12px; }
 .btn-lg { padding: 14px 24px; font-size: 15px; font-weight: 700; }
+
+/* ── Magnetic Button & Spotlight Card ──────────────────────────────────── */
+.btn-magnetic {
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.14s ease,
+              box-shadow 0.22s ease;
+}
+.btn-magnetic:hover {
+  box-shadow: 0 10px 28px rgba(5, 150, 105, 0.42), 0 0 18px rgba(5, 223, 114, 0.25);
+}
+
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(56, 189, 248, 0.16),
+    rgba(5, 223, 114, 0.08) 40%,
+    transparent 72%
+  );
+  transition: opacity 0.28s ease;
+  z-index: 0;
+}
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+.spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
 
 /* ── Inputs ────────────────────────────────────────────────────────────── */
 .input, .select {
