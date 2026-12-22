@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENCO Entry CKG Otomatis</title>
+  <link rel="icon" type="image/png" href="/iconenco.png" />
+  <link rel="stylesheet" href="/styles.css?v=20" />
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+  <header class="topbar" id="site-topbar">
+    <div class="brand">
+      <img src="/logo-Tokozie.png" alt="Tokozie" class="brand-logo" />
+      <span class="brand-tokozie">Tokozie</span>
+    </div>
+    <div class="nav-actions">
+      <button id="btn-open-register" class="btn btn-secondary btn-sm" type="button">Daftar</button>
+      <button id="btn-open-login" class="btn btn-primary btn-sm" type="button">Login</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero Section (Clean Landing without inline pricing/auth blocks) -->
+    <section class="hero">
+      <div>
+        <div class="hero-title-row">
+          <img src="/iconenco.png" alt="Logo ENCO" class="hero-app-icon" />
+          <h1>
+            <span class="accent-word">ENCO</span><br />Entry CKG Otomatis
+          </h1>
+        </div>
+        <p style="color: var(--text-soft); font-size: 16px; max-width: 540px; margin: 14px 0 24px;">
+          Selesaikan pendaftaran, pemeriksaan skrining, hingga tatalaksana di SehatIndonesiaKu <strong>tanpa buka tab browser</strong> dan tanpa input manual satu per satu. Proses hingga 5 data sekaligus dalam waktu bersamaan.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 12px; max-width: 440px;">
+          <button id="hero-btn-register" class="btn btn-success btn-lg" type="button" style="width: 100%; color: #ffffff;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            <span>Daftar Sekarang</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="hero-preview-glow" aria-hidden="true"></div>
+        <div class="hero-mockup-stage">
+          <div class="hero-mockup-frame">
+            <img src="/enco-preview.jpg" alt="Tampilan Aplikasi ENCO" class="hero-preview-img" />
+          </div>
+          <div class="hero-float-badge hero-float-badge--top">
+            <span>5 Proses Data Dalam 1 Waktu</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tentang Aplikasi & Keunggulan Utama -->
+    <section id="features" class="landing-section">
+      <div class="section-head">
+        <span class="badge badge-plus">Kenapa ENCO Berbeda?</span>
+        <h2 class="section-title">Keunggulan Utama ENCO</h2>
+        <p class="section-desc">
+          <strong>ENCO</strong> adalah aplikasi bantu kerja untuk Android dan Desktop Windows yang memudahkan petugas Puskesmas, faskes, maupun pengguna pribadi mempercepat pekerjaan <strong>Cek Kesehatan Gratis (CKG)</strong> di portal SehatIndonesiaKu, cukup dari satu aplikasi, rapi, dan mudah dipakai.
+        </p>
+      </div>
+
+      <div class="highlight-grid">
+        <article class="highlight-card">
+          <div class="highlight-icon highlight-icon--green" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="18" x2="12" y2="20"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+          </div>
+          <div class="highlight-badge">Unggulan #1</div>
+          <h3>Jalan Tanpa Buka Tab Browser</h3>
+          <p>
+            Anda tidak perlu membuka Chrome, Edge, atau puluhan tab yang bikin HP dan laptop lemot. Semua proses berjalan rapi langsung di dalam aplikasi ENCO tanpa layar penuh tab web.
+          </p>
+        </article>
+
+        <article class="highlight-card highlight-card--accent">
+          <div class="highlight-icon highlight-icon--blue" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="highlight-badge highlight-badge--blue">Unggulan #2</div>
+          <h3>Bukan Bot Klik Layar Biasa</h3>
+          <p>
+            Berbeda dari bot kebanyakan yang harus menggerakkan mouse atau layar secara otomatis, ENCO bekerja di balik layar (berbasis sistem &amp; struktur halaman). Selama ENCO bekerja, perangkat Anda tetap bebas dipakai aktivitas lain.
+          </p>
+        </article>
+
+        <article class="highlight-card">
+          <div class="highlight-icon highlight-icon--green" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div class="highlight-badge">Unggulan #3</div>
+          <h3>Lebih Cepat, Stabil &amp; Minim Error</h3>
+          <p>
+            Karena data dikirim langsung ke sistem (bukan menunggu layar berkedip atau diketik satu-satu), proses jadi jauh lebih ringan, lebih cepat selesai, dan tidak terganggu salah klik atau tampilan web yang lambat.
+          </p>
+        </article>
+      </div>
+
+      <!-- Perbandingan Singkat -->
+      <div class="compare-box">
+        <div class="compare-col compare-col--old">
+          <div class="compare-label">Bot Biasa Kebanyakan</div>
+          <ul>
+            <li>Harus buka banyak tab browser terus-menerus</li>
+            <li>Laptop/HP cepat panas dan berat karena memuat gambar &amp; layar web</li>
+            <li>Mengganggu layar kerja (sering pakai klik otomatis)</li>
+            <li>Sering macet kalau tombol geser atau koneksi melambat</li>
+          </ul>
+        </div>
+        <div class="compare-col compare-col--enco">
+          <div class="compare-label compare-label--enco">Dengan ENCO</div>
+          <ul>
+            <li>Cukup buka aplikasi ENCO, <strong>tanpa tab browser</strong></li>
+            <li>Ringan, hemat memori, dan bisa jalan di HP Android maupun Windows</li>
+            <li>Layar bebas dipakai sambil ENCO memproses di balik layar</li>
+            <li>Bisa jalan <strong>5 data sekaligus</strong> dengan jeda otomatis agar aman</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Penjelasan Fitur Satu per Satu -->
+    <section id="feature-list" class="landing-section">
+      <div class="section-head">
+        <span class="badge badge-pro">Fitur Lengkap</span>
+        <h2 class="section-title">Penjelasan Fitur ENCO Satu per Satu</h2>
+        <p class="section-desc">
+          Semua alur kerja CKG tersedia dalam menu yang jelas. Anda bisa pilih mau pakai satu tahap saja atau langsung dari awal sampai selesai.
+        </p>
+      </div>
+
+      <div class="grid-3 feature-detail-grid">
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+            </span>
+            <h3>One-Stop CKG</h3>
+          </div>
+          <p>
+            Solusi sekali jalan: daftarkan peserta baru sekaligus langsung selesaikan seluruh formulir pemeriksaan skrining dari file Excel atau antrian aktif tanpa pindah-pindah menu.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
+            <h3>Pendaftaran Massal</h3>
+          </div>
+          <p>
+            Daftarkan peserta CKG Umum maupun CKG Sekolah secara otomatis dari daftar Excel Anda. Cocok untuk petugas yang hanya fokus menyelesaikan tahap pendaftaran.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </span>
+            <h3>Pelayanan &amp; Skrining</h3>
+          </div>
+          <p>
+            Khusus memproses peserta yang sudah terdaftar agar pemeriksaan skrining cepat terselesaikan. Data divalidasi dulu sebelum dikirim sehingga hasilnya lebih rapi.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <h3>Tatalaksana Lanjutan Otomatis</h3>
+          </div>
+          <p>
+            Cari pasien yang sudah berstatus selesai pemeriksaan berdasarkan rentang tanggal, lalu ENCO otomatis mengisi form tatalaksana sesuai aturan Excel yang Anda tentukan.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </span>
+            <h3>Pasien (Pelayanan Instan)</h3>
+          </div>
+          <p>
+            Untuk kebutuhan cepat atau satuan: cari pasien tertentu dan selesaikan pelayanannya secara langsung tanpa harus membuat file antrian besar terlebih dahulu.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <h3>5 Proses Sekaligus &amp; Anti-Limit</h3>
+          </div>
+          <p>
+            Kerjakan hingga 5 data pasien bersamaan agar target harian cepat tercapai. Dilengkapi pengaturan jeda dan fitur Proxy/VPN untuk mengurangi risiko pembatasan akses (error 429).
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            <h3>Auto-Tanggal Lewat 00:00 WIB</h3>
+          </div>
+          <p>
+            Antrian yang masih berjalan melewati tengah malam otomatis menyesuaikan ke tanggal hari yang baru, sehingga pekerjaan tidak berhenti atau salah tanggal.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--green">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            </span>
+            <h3>Rekam Hasil &amp; Export Laporan</h3>
+          </div>
+          <p>
+            Pasien yang sudah selesai diperiksa otomatis tercatat di Control Panel beserta detail pemeriksaannya. Bisa filter tanggal dan unduh laporan ke <strong>Excel (.xlsx)</strong>, <strong>PDF</strong>, atau <strong>CSV</strong>.
+          </p>
+        </article>
+
+        <article class="card feature-card">
+          <div class="feature-card-head">
+            <span class="feature-icon feature-icon--blue">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </span>
+            <h3>Android, Desktop &amp; Bantuan Live</h3>
+          </div>
+          <p>
+            Tersedia dalam versi APK Android dan aplikasi Desktop Windows (maks. 1 perangkat aktif per akun). Dilengkapi pembaruan otomatis, pengelola perangkat, dan fitur chat bantuan langsung di panel.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Daftar Harga Paket (Compact List) -->
+    <section id="pricing" class="landing-section">
+      <div class="section-head">
+        <span class="badge badge-plus">Daftar Harga</span>
+        <h2 class="section-title">Harga Paket ENCO Pro</h2>
+        <p class="section-desc">
+          Semua paket sudah membuka seluruh fitur ENCO Pro tanpa batasan jumlah entry per hari.
+        </p>
+      </div>
+
+      <div class="price-list-grid">
+        <div class="price-list-card">
+          <div class="price-list-head">
+            <div>
+              <h3>Instansi</h3>
+              <p>Puskesmas / Rumah Sakit</p>
+            </div>
+            <span class="badge badge-plus">Resmi</span>
+          </div>
+          <ul class="price-list-rows">
+            <li>
+              <span class="pl-dur">Pro 3 Hari <small>(3 Hari)</small></span>
+              <strong class="pl-val">Rp 18.000</strong>
+            </li>
+            <li>
+              <span class="pl-dur">Pro 7 Hari <small>(Mingguan)</small></span>
+              <strong class="pl-val">Rp 40.000</strong>
+            </li>
+            <li class="is-popular">
+              <span class="pl-dur">Pro 30 Hari <span class="badge badge-pro" style="font-size:10px;margin-left:4px;">Populer</span></span>
+              <strong class="pl-val pl-val--green">Rp 145.000</strong>
+            </li>
+          </ul>
+        </div>
+
+        <div class="price-list-card">
+          <div class="price-list-head">
+            <div>
+              <h3>Personal</h3>
+              <p>Pengguna Pribadi</p>
+            </div>
+            <span class="badge badge-pro">Pribadi</span>
+          </div>
+          <ul class="price-list-rows">
+            <li>
+              <span class="pl-dur">Pro 3 Hari <small>(3 Hari)</small></span>
+              <strong class="pl-val">Rp 24.000</strong>
+            </li>
+            <li>
+              <span class="pl-dur">Pro 7 Hari <small>(Mingguan)</small></span>
+              <strong class="pl-val">Rp 53.000</strong>
+            </li>
+            <li class="is-popular">
+              <span class="pl-dur">Pro 30 Hari <span class="badge badge-pro" style="font-size:10px;margin-left:4px;">Populer</span></span>
+              <strong class="pl-val pl-val--green">Rp 225.000</strong>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="price-include-bar">
+        <span>Sudah termasuk di semua paket:</span>
+        <div class="price-include-items">
+          <span>✓ Semua 7 menu terbuka</span>
+          <span>✓ Unlimited entry/hari</span>
+          <span>✓ 5 proses sekaligus</span>
+          <span>✓ Maks. 1 perangkat aktif</span>
+          <span>✓ VPN / Proxy Anti-429</span>
+          <span>✓ Rekam Hasil Entry</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pembayaran & Aktivasi Otomatis -->
+    <section id="payment-flow" class="landing-section">
+      <div class="payment-banner">
+        <div class="payment-banner-top">
+          <div style="max-width: 680px;">
+            <span class="badge badge-pro">Pembayaran &amp; Aktivasi</span>
+            <h2 class="section-title" style="margin-top: 10px;">Bayar Mudah, Akun Langsung Aktif Otomatis</h2>
+            <p class="section-desc">
+              Tidak perlu kirim bukti transfer manual atau menunggu konfirmasi admin. Semua pembayaran diverifikasi otomatis oleh sistem 24 jam penuh, jadi Anda bisa langsung pakai aplikasi begitu selesai bayar.
+            </p>
+          </div>
+          <button type="button" class="btn btn-success btn-lg" style="color: #ffffff; flex-shrink: 0;" onclick="document.getElementById('hero-btn-register')?.click()">
+            Daftar &amp; Aktifkan Sekarang
+          </button>
+        </div>
+
+        <div class="pay-steps-grid">
+          <article class="pay-step-card">
+            <span class="pay-step-num">1</span>
+            <h3>Daftar &amp; Pilih Paket</h3>
+            <p>Buat akun Instansi atau Personal, verifikasi kode OTP lewat email, lalu pilih durasi 3, 7, atau 30 hari.</p>
+          </article>
+          <article class="pay-step-card">
+            <span class="pay-step-num">2</span>
+            <h3>Bayar Sesuai Pilihan</h3>
+            <p>Selesaikan pembayaran dengan aman melalui QRIS, Virtual Account Bank, atau E-Wallet resmi via iPaymu.</p>
+          </article>
+          <article class="pay-step-card">
+            <span class="pay-step-num pay-step-num--green">3</span>
+            <h3>Langsung Aktif Detik Itu Juga</h3>
+            <p>Setelah pembayaran sukses, lisensi ENCO Pro otomatis aktif dan menu Download APK serta Desktop langsung terbuka.</p>
+          </article>
+        </div>
+
+        <div class="pay-method-row">
+          <span class="pay-method-pill">QRIS Semua Bank &amp; E-Wallet</span>
+          <span class="pay-method-pill">Virtual Account Bank</span>
+          <span class="pay-method-pill">E-Wallet</span>
+          <span class="pay-method-pill pay-method-pill--green">Verifikasi &amp; Aktif Otomatis 24 Jam</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container" style="padding: 24px 20px 36px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted);">
+    <div style="line-height: 1.6;">
+      <div><strong style="color: var(--text);">ENCO</strong> - Entry CKG Otomatis</div>
+    </div>
+    <nav style="display: flex; gap: 18px; flex-wrap: wrap;">
+      <a href="/syarat-ketentuan" style="color: var(--text-soft); text-decoration: none;">Syarat &amp; Ketentuan</a>
+      <a href="/refund-policy" style="color: var(--text-soft); text-decoration: none;">Kebijakan Pengembalian Dana</a>
+      <a href="/faq" style="color: var(--text-soft); text-decoration: none;">FAQ</a>
+      <a href="/kontak" style="color: var(--text-soft); text-decoration: none;">Kontak</a>
+    </nav>
+  </footer>
+
+
+
+  <!-- Modal: Login -->
+  <div id="modal-login" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h2 id="login-modal-title" style="margin: 0; font-size: 19px;">Masuk ke Control Panel</h2>
+          <span class="badge badge-plus">Member</span>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="modal-login" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="login-msg" class="alert alert-err" hidden></div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input id="login-email" class="input" type="email" required placeholder="email@mail.com" />
+        </div>
+        <div class="field">
+          <label for="login-pass">Password</label>
+          <input id="login-pass" class="input" type="password" required placeholder="••••••••" />
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin: -2px 0 14px;">
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); cursor: pointer; user-select: none;">
+            <input id="login-remember" type="checkbox" style="width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer;" />
+            <span>Ingat Saya</span>
+          </label>
+        </div>
+        <div id="login-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAGfx5qCKsN8r-nrb" data-theme="dark" data-action="login" style="margin-bottom: 14px;"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Masuk Sekarang</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Daftar & Pilih Paket Harga (2 Langkah) -->
+  <div id="modal-register" class="modal-backdrop" hidden>
+    <div id="register-modal-box" class="modal-box modal-box--landscape" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
+      <!-- Step -1: Syarat & Ketentuan (Wajib gulir & setuju sebelum daftar) -->
+      <div id="reg-step-terms">
+        <div class="modal-header">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h2 id="reg-terms-title" style="margin: 0; font-size: 20px;">Syarat &amp; Ketentuan Layanan ENCO</h2>
+              <span class="badge badge-plus" style="font-size: 11px;">Wajib Dibaca</span>
+            </div>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Baca seluruh syarat &amp; ketentuan sampai bagian paling bawah sebelum melanjutkan pendaftaran.
+            </p>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div id="reg-terms-scroll" class="reg-terms-scroll" tabindex="0" aria-label="Isi Syarat dan Ketentuan Layanan ENCO">
+          <h4>1. Ruang Lingkup Layanan</h4>
+          <p>
+            <strong>ENCO (Entry CKG Otomatis)</strong> adalah produk perangkat lunak berbentuk aplikasi Android APK, aplikasi Desktop Windows, dan Control Panel berbasis web yang membantu efisiensi administrasi dan pengisian data operasional pada fasilitas kesehatan.
+          </p>
+
+          <h4>2. Paket Layanan &amp; Harga</h4>
+          <p>Tersedia dua kategori akun dengan pilihan durasi 3, 7, dan 30 hari (akses penuh semua fitur, maks. 1 perangkat aktif):</p>
+          <p style="margin-bottom: 4px; color: var(--text);"><strong>Paket Instansi (Puskesmas / Rumah Sakit)</strong></p>
+          <ul>
+            <li><strong>ENCO Pro 3 Hari</strong> — Rp 18.000</li>
+            <li><strong>ENCO Pro 7 Hari</strong> — Rp 40.000</li>
+            <li><strong>ENCO Pro 30 Hari</strong> — Rp 145.000</li>
+          </ul>
+          <p style="margin-bottom: 4px; color: var(--text);"><strong>Paket Personal (Pengguna Pribadi)</strong></p>
+          <ul>
+            <li><strong>ENCO Pro 3 Hari</strong> — Rp 24.000</li>
+            <li><strong>ENCO Pro 7 Hari</strong> — Rp 53.000</li>
+            <li><strong>ENCO Pro 30 Hari</strong> — Rp 225.000</li>
+          </ul>
+
+          <h4>3. Akun &amp; Kewajiban Pengguna</h4>
+          <p>
+            Pengguna wajib memberikan informasi pendaftaran yang valid (email serta instansi atau data pengguna) dan memilih kategori akun sesuai peruntukannya (Instansi atau Personal), menjaga kerahasiaan kata sandi, serta menggunakan layanan sesuai peraturan perundang-undangan yang berlaku.
+          </p>
+          <div class="reg-terms-warning">
+            <strong>Perhatian Penting:</strong> Apabila pengguna mendaftarkan akun menggunakan kategori <strong>Instansi</strong> padahal penggunaan bersifat pribadi (<strong>Personal</strong>) dan bukan atas nama resmi instansi terkait, akun akan dikenakan sanksi <strong>pemblokiran permanen (ban permanen)</strong> serta dana yang telah dibayarkan <strong>tidak dapat dikembalikan (non-refundable)</strong>.
+          </div>
+
+          <h4>4. Pembayaran &amp; Aktivasi</h4>
+          <p>
+            Pembayaran diproses melalui metode pembayaran resmi yang tersedia di portal (termasuk QRIS melalui iPaymu). Tarif pembayaran disesuaikan dengan kategori akun yang dipilih (Instansi atau Personal). Masa aktif paket akan aktif setelah pembayaran terkonfirmasi oleh sistem.
+          </p>
+
+          <h4>5. Kebijakan Pengembalian Dana (Refund)</h4>
+          <p>
+            Lisensi yang telah aktif tidak dapat dibatalkan secara sepihak, kecuali terjadi pembayaran ganda (<em>double payment</em>), dana terdebet namun lisensi gagal aktif lebih dari 1×24 jam, atau gangguan sistem fatal lebih dari 48 jam berturut-turut. Pelanggaran kategori akun (mendaftar Instansi untuk penggunaan Personal) tidak memenuhi syarat pengembalian dana.
+          </p>
+
+          <h4>6. Kontak Layanan</h4>
+          <p style="margin-bottom: 0;">
+            Untuk pertanyaan terkait layanan atau bantuan teknis, silakan hubungi tim kami melalui email <strong>tokoziestore@gmail.com</strong>. Dokumen lengkap juga dapat dilihat di <a href="/syarat-ketentuan" target="_blank" rel="noopener" style="color: #93c5fd;">Syarat &amp; Ketentuan</a> dan <a href="/refund-policy" target="_blank" rel="noopener" style="color: #93c5fd;">Kebijakan Pengembalian Dana</a>.
+          </p>
+        </div>
+
+        <div id="reg-terms-hint" class="reg-terms-hint">
+          <span>↓ Gulir teks di atas sampai bagian paling bawah untuk mengaktifkan kotak centang dan tombol.</span>
+        </div>
+
+        <label id="reg-terms-agree-label" class="reg-terms-agree is-disabled" for="reg-terms-check">
+          <input id="reg-terms-check" type="checkbox" disabled />
+          <span>Saya telah membaca, memahami, dan menyetujui seluruh Syarat &amp; Ketentuan serta Kebijakan Pengembalian Dana ENCO.</span>
+        </label>
+
+        <div class="reg-terms-actions">
+          <button type="button" id="btn-reg-terms-decline" class="btn btn-danger" disabled>Tolak</button>
+          <button type="button" id="btn-reg-terms-accept" class="btn btn-success" style="color: #ffffff;" disabled>Setuju &amp; Lanjutkan</button>
+        </div>
+      </div>
+
+      <!-- Step 0: Pilih Tipe Akun (2 Kotak: Instansi / Personal) -->
+      <div id="reg-step-type" hidden>
+        <div class="modal-header">
+          <div>
+            <h2 id="reg-modal-title" style="margin: 0; font-size: 20px;">Daftar Akun Enco</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Pilih tipe akun yang sesuai dengan kebutuhan Anda.
+            </p>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="reg-type-grid">
+          <button type="button" class="reg-type-card reg-type-card--instansi" data-pick-account="INSTANSI">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--desktop">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h6"/><path d="M12 6v6"/><path d="M9 21v-4h6v4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Instansi</div>
+                <div class="reg-type-sub">Puskesmas / Rumah Sakit</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk akun resmi Puskesmas atau Rumah Sakit dengan tarif khusus instansi.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Mulai Rp 18.000 / 3 hari</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
+          </button>
+
+          <button type="button" class="reg-type-card reg-type-card--personal" data-pick-account="PERSONAL">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--apk">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Personal</div>
+                <div class="reg-type-sub">Pengguna Pribadi</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk penggunaan pribadi menggunakan nama pengguna dan alamat lengkap.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Mulai Rp 24.000 / 3 hari</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1: Form Pendaftaran -->
+      <div id="reg-step-form" hidden>
+        <div class="modal-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="btn-reg-back-type" class="btn btn-secondary btn-sm" style="padding:5px 10px; font-size:12px;">← Ganti Tipe</button>
+            <h2 style="margin: 0; font-size: 19px;">Daftar Akun Enco</h2>
+            <span id="reg-selected-type-badge" class="badge badge-plus" style="font-size:11px;">Instansi</span>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="reg-msg" class="alert alert-err" hidden></div>
+        <form id="register-form">
+          <input type="hidden" id="reg-account-type" value="INSTANSI" />
+          <div id="row-instansi-type" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <div class="field" id="field-instansi-type" style="flex:1;min-width:180px;margin-bottom:0;">
+              <label for="reg-instansi-type">Jenis Instansi</label>
+              <select id="reg-instansi-type" class="select">
+                <option value="PUSKESMAS">Puskesmas</option>
+                <option value="RUMAH_SAKIT">Rumah Sakit</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="reg-landscape-grid">
+            <div class="reg-col">
+              <div class="field" id="field-personal-name" hidden>
+                <label for="reg-fullname">Nama Pengguna</label>
+                <input id="reg-fullname" class="input" type="text" placeholder="Nama lengkap Anda" />
+              </div>
+              <div class="field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" />
+              </div>
+              <div class="field">
+                <label for="reg-pass">Password</label>
+                <input id="reg-pass" class="input" type="password" required minlength="6" placeholder="Min. 6 karakter" />
+              </div>
+              <div class="field">
+                <label for="reg-repass">Re-Password</label>
+                <input id="reg-repass" class="input" type="password" required minlength="6" placeholder="Ulangi password" />
+              </div>
+              <div id="reg-pw-meter" class="pw-meter" style="margin-bottom: 0;">
+                <div class="pw-meter-top">
+                  <span class="pw-meter-title">Kekuatan Password</span>
+                  <span id="pw-strength-label" class="pw-badge">Belum diisi</span>
+                </div>
+                <div class="pw-bars" aria-hidden="true">
+                  <span class="pw-bar" id="pw-bar-1"></span>
+                  <span class="pw-bar" id="pw-bar-2"></span>
+                  <span class="pw-bar" id="pw-bar-3"></span>
+                  <span class="pw-bar" id="pw-bar-4"></span>
+                </div>
+                <div class="pw-rules">
+                  <span class="pw-rule" id="pw-rule-len">○ Min. 6 karakter</span>
+                  <span class="pw-rule" id="pw-rule-upper">○ 1 Huruf besar</span>
+                  <span class="pw-rule" id="pw-rule-special">○ 1 Karakter spesial</span>
+                  <span class="pw-rule" id="pw-rule-match">○ Password cocok</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="reg-col">
+              <div class="field">
+                <label for="reg-province">Provinsi</label>
+                <select id="reg-province" class="select" required>
+                  <option value="">Memuat daftar provinsi...</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-regency" hidden>
+                <label for="reg-regency">Kab / Kota</label>
+                <select id="reg-regency" class="select" required disabled>
+                  <option value="">-- Pilih Kab / Kota --</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-district" hidden>
+                <label for="reg-district">Kecamatan</label>
+                <select id="reg-district" class="select" required disabled>
+                  <option value="">-- Pilih Kecamatan --</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-puskesmas" hidden>
+                <label for="reg-pkm">Instansi / Puskesmas</label>
+                <select id="reg-pkm" class="select" required disabled>
+                  <option value="">-- Pilih Instansi / Puskesmas --</option>
+                </select>
+              </div>
+
+              <div class="field" id="field-hospital" hidden>
+                <label for="reg-hospital-name">Nama Rumah Sakit</label>
+                <input id="reg-hospital-name" class="input" type="text" placeholder="Contoh: RSUD Soreang" />
+              </div>
+
+              <div class="field" id="field-personal-address" hidden>
+                <label for="reg-address">Alamat Lengkap</label>
+                <textarea id="reg-address" class="input" rows="2" placeholder="Jalan, RT/RW, Desa/Kelurahan"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="reg-footer">
+            <div id="reg-turnstile" class="cf-turnstile" data-sitekey="0x4AAAAAAGfx5qCKsN8r-nrb" data-theme="dark" data-action="signup"></div>
+            <button type="submit" class="btn btn-success btn-lg" style="flex: 1; min-width: 220px; color: #ffffff;">Daftar &amp; Lanjut Pilih Durasi</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Step 2: Pilih Paket Harga (Muncul setelah klik Daftar & Lanjut) -->
+      <div id="reg-step-plans" hidden>
+        <div class="modal-header">
+          <div>
+            <h2 style="margin: 0; font-size: 20px;">Paket ENCO Pro (Pilih Durasi Aktif)</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Akun berhasil dibuat! Pilih durasi aktif 3 Hari, 7 Hari, atau 30 Hari.
+            </p>
+          </div>
+          <button class="modal-close" type="button" data-close-modal="modal-register" aria-label="Tutup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="plan-order-msg" class="alert" hidden></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 14px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+          <input id="reg-voucher-input" class="input" type="text" maxlength="40" placeholder="Punya kode redeem / voucher diskon?" style="flex:1;min-width:190px;font-family:monospace;padding:8px 11px;" />
+          <button type="button" id="btn-reg-voucher-apply" class="btn btn-secondary btn-sm">Terapkan</button>
+          <button type="button" id="btn-reg-voucher-clear" class="btn btn-secondary btn-sm" hidden>Hapus</button>
+          <div id="reg-voucher-msg" style="width:100%;font-size:12px;color:#34d399;" hidden></div>
+        </div>
+        <div class="grid-3" id="plans-grid"></div>
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+          <a href="/dashboard" class="btn btn-secondary btn-sm">Lanjut ke Control Panel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var tb = document.getElementById("site-topbar");
+      if (tb) {
+        var sync = function () { tb.classList.toggle("is-scrolled", window.scrollY > 12); };
+        window.addEventListener("scroll", sync, { passive: true });
+        sync();
+      }
+
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var finePtr = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+      if (reduced || !finePtr) return;
+
+      // 1. Magnetic Button ("Daftar Sekarang")
+      var magBtn = document.getElementById("hero-btn-register");
+      if (magBtn) {
+        magBtn.classList.add("btn-magnetic");
+        magBtn.addEventListener("mousemove", function (e) {
+          var rect = magBtn.getBoundingClientRect();
+          var x = e.clientX - (rect.left + rect.width / 2);
+          var y = e.clientY - (rect.top + rect.height / 2);
+          magBtn.style.transform = "translate(" + (x * 0.18).toFixed(2) + "px, " + (y * 0.24).toFixed(2) + "px) scale(1.02)";
+        });
+        magBtn.addEventListener("mouseleave", function () {
+          magBtn.style.transform = "";
+        });
+      }
+
+      // 2. Spotlight Card Effect
+      var spotCards = document.querySelectorAll(".highlight-card, .feature-card, .price-list-card, .pay-step-card, .compare-col");
+      spotCards.forEach(function (card) {
+        card.classList.add("spotlight-card");
+        card.addEventListener("mousemove", function (e) {
+          var rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", (e.clientX - rect.left) + "px");
+          card.style.setProperty("--my", (e.clientY - rect.top) + "px");
+        });
+      });
+
+      // 3. 3D Tilt Card (Gambar Aplikasi ENCO)
+      var tiltStage = document.querySelector(".hero-mockup-stage");
+      if (tiltStage) {
+        tiltStage.classList.add("is-tilt-ready");
+        tiltStage.addEventListener("mousemove", function (e) {
+          var rect = tiltStage.getBoundingClientRect();
+          var px = (e.clientX - rect.left) / rect.width;
+          var py = (e.clientY - rect.top) / rect.height;
+          var rotY = ((px - 0.5) * 20).toFixed(2);
+          var rotX = ((0.5 - py) * 16).toFixed(2);
+          tiltStage.classList.add("is-tilting");
+          tiltStage.style.transform = "perspective(1000px) rotateX(" + rotX + "deg) rotateY(" + rotY + "deg) scale3d(1.03, 1.03, 1.03)";
+          tiltStage.style.setProperty("--tx", (px * 100).toFixed(1) + "%");
+          tiltStage.style.setProperty("--ty", (py * 100).toFixed(1) + "%");
+        });
+        tiltStage.addEventListener("mouseleave", function () {
+          tiltStage.classList.remove("is-tilting");
+          tiltStage.style.transform = "";
+        });
+      }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/notify.js?v=10"></script>
+  <script src="/app.js?v=16"></script>
+</body>
+</html>

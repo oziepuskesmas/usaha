@@ -36,7 +36,10 @@ export default {
       !urlObj.pathname.startsWith("/api/") &&
       (method === "GET" || method === "HEAD")
     ) {
-      const nextPath = (urlObj.pathname === "/" || urlObj.pathname === "/index.html") ? "/enco" : urlObj.pathname;
+      const isOldEncoHost = host === "enco.web.id" || host === "www.enco.web.id";
+      const nextPath = (isOldEncoHost && (urlObj.pathname === "/" || urlObj.pathname === "/index.html"))
+        ? "/enco"
+        : (urlObj.pathname === "/index.html" ? "/" : urlObj.pathname);
       const target = new URL(nextPath + urlObj.search, "https://tokozie.web.id");
       return new Response(null, {
         status: 301,
@@ -156,17 +159,21 @@ export default {
       return new Response(assetRes.body, { status: assetRes.status, headers: nextHeaders });
     }
 
-    // Serve landing page ENCO di /enco (dan redirect / ke /enco)
-    if ((urlObj.pathname === "/" || urlObj.pathname === "/index.html") && (method === "GET" || method === "HEAD")) {
-      const target = new URL("/enco" + urlObj.search, urlObj.origin);
+    // Halaman utama tokozie.web.id menyajikan portal pilihan ENCO / ENOK (public/index.html) secara langsung tanpa redirect.
+    // Serve landing page ENCO di /enco (public/enco.html) tanpa rewrite .html agar tidak memicu ERR_TOO_MANY_REDIRECTS.
+    if (urlObj.pathname === "/index.html" && (method === "GET" || method === "HEAD")) {
+      const target = new URL("/" + urlObj.search, urlObj.origin);
       return new Response(null, {
         status: 302,
         headers: { Location: target.toString(), "Cache-Control": "no-store" }
       });
     }
-    if (urlObj.pathname === "/enco" || urlObj.pathname === "/enco/") {
+    if (urlObj.pathname === "/enco") {
+      return env.ASSETS.fetch(request);
+    }
+    if (urlObj.pathname === "/enco/") {
       const mapped = new URL(urlObj);
-      mapped.pathname = "/";
+      mapped.pathname = "/enco";
       return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 
