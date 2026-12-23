@@ -6,6 +6,7 @@
   <title>Control Panel ENOK — Entry Otomatis ASIK</title>
   <link rel="icon" type="image/png" href="/iconenok.png" />
   <script>try{var t=localStorage.getItem("enok_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
+  <link rel="stylesheet" href="/styles.css?v=20" />
   <link rel="stylesheet" href="/panel.css?v=12" />
   <style>
     /* Tema aksen hijau ENOK di atas layout persis Control Panel ENCO */
@@ -61,106 +62,67 @@
       color: #34d399 !important;
     }
 
-    /* Auth view (gaya modal ENCO) */
-    .enok-auth-page {
-      min-height: 100vh;
+    /* Auth view memakai exact modal-box & reg-type-grid dari /styles.css (ENCO) dengan aksen hijau ENOK */
+    #enok-auth-view.enok-auth-page {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px 16px;
-      background-color: var(--p-bg);
-      background-image:
-        radial-gradient(ellipse 65% 45% at 15% 0%, rgba(16, 185, 129, 0.12), transparent 65%),
-        radial-gradient(ellipse 55% 45% at 90% 100%, rgba(5, 150, 105, 0.10), transparent 65%),
-        radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-      background-size: auto, auto, 24px 24px;
+      padding: 20px 16px;
+      overflow-y: auto;
+      background:
+        radial-gradient(ellipse 65% 45% at 15% 0%, rgba(16, 185, 129, 0.14), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 90% 100%, rgba(5, 150, 105, 0.12), transparent 65%),
+        rgba(7, 12, 18, 0.96);
     }
-    .enok-auth-modal {
+    #enok-auth-view .modal-box {
+      position: relative;
+      margin: auto;
       width: 100%;
-      max-width: 500px;
-      background: var(--p-surface);
-      border: 1px solid var(--p-border);
+      max-width: 460px;
+      background: #0f1722;
+      border: 1px solid rgba(52, 211, 153, 0.28);
       border-radius: 18px;
-      padding: 26px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      padding: 24px 26px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      color: #e2e8f0;
     }
-    .enok-auth-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
+    #enok-auth-view .modal-box.modal-box--landscape {
+      max-width: 820px;
     }
-    .enok-auth-brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .enok-auth-brand img {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      object-fit: cover;
-      border: 1px solid rgba(52, 211, 153, 0.35);
-    }
-    .enok-auth-brand h2 { margin: 0; font-size: 19px; color: var(--p-text); }
-    .enok-auth-brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--p-muted); }
-
-    .enok-auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 10px;
-      background: var(--p-surface-2, rgba(255,255,255,0.04));
-      border: 1px solid var(--p-border);
-      margin-bottom: 18px;
-    }
-    .enok-auth-tab {
-      border: 0;
-      background: transparent;
-      color: var(--p-muted);
-      font-weight: 700;
-      font-size: 13.5px;
-      padding: 9px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .enok-auth-tab.active {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #ffffff;
-    }
-
-    .enok-type-picker {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .enok-type-card {
-      padding: 13px;
-      border-radius: 12px;
-      border: 1px solid var(--p-border);
-      background: var(--p-bg);
-      color: var(--p-text);
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 0.16s ease, background 0.16s ease;
-    }
-    .enok-type-card strong { display: block; font-size: 13.5px; margin-bottom: 2px; }
-    .enok-type-card span { font-size: 11.5px; color: var(--p-muted); }
-    .enok-type-card.active {
-      border-color: #10b981;
-      background: rgba(16, 185, 129, 0.12);
-    }
-
-    .enok-field { margin-bottom: 12px; }
-    .enok-field label {
-      display: block;
-      font-size: 12.5px;
+    #enok-auth-view .field label {
+      color: #cbd5e1;
+      font-size: 13px;
       font-weight: 600;
-      color: var(--p-text-soft, var(--p-muted));
-      margin-bottom: 5px;
+      margin-bottom: 6px;
+      display: block;
+    }
+    #enok-auth-view .input {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    #enok-auth-view .reg-type-card--instansi,
+    #enok-auth-view .reg-type-card--personal {
+      border-color: rgba(52, 211, 153, 0.26) !important;
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 34, 0.95)) !important;
+    }
+    #enok-auth-view .reg-type-card:hover {
+      border-color: #34d399 !important;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.16) !important;
+    }
+    #enok-auth-view .reg-type-price,
+    #enok-auth-view .reg-type-cta {
+      color: #34d399 !important;
+    }
+    .enok-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .enok-form-grid { grid-template-columns: 1fr; }
     }
     .enok-alert {
       padding: 10px 12px;
@@ -170,14 +132,6 @@
     }
     .enok-alert-err { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.38); color: #fca5a5; }
     .enok-alert-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.4); color: #6ee7b7; }
-    .enok-form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    @media (max-width: 520px) {
-      .enok-form-grid { grid-template-columns: 1fr; }
-    }
     .enok-badge-err {
       background: rgba(239, 68, 68, 0.14);
       border: 1px solid rgba(248, 113, 113, 0.4);
@@ -219,90 +173,152 @@
   </style>
 </head>
 <body>
-  <!-- Auth View (Login / Daftar ENOK — gaya sama seperti modal ENCO) -->
+  <!-- Auth View (Exact ENCO modal-box & 2-Step Picker Style) -->
   <div id="enok-auth-view" class="enok-auth-page" hidden>
-    <div class="enok-auth-modal">
-      <div class="enok-auth-head">
-        <div class="enok-auth-brand">
-          <img src="/iconenok.png" alt="ENOK" />
-          <div>
-            <h2>Masuk ke ENOK Panel</h2>
-            <p>Entry Otomatis ASIK</p>
-          </div>
+    <!-- Login Modal Box -->
+    <div id="enok-box-login" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img src="/iconenok.png" alt="ENOK" style="width:34px;height:34px;border-radius:9px;object-fit:cover;" />
+          <h2 id="login-modal-title" style="margin: 0; font-size: 19px;">Masuk ke ENOK Panel</h2>
+          <span class="badge badge-plus">Member</span>
         </div>
-        <span class="badge badge-plus">Member</span>
+        <a href="/enok" class="modal-close" aria-label="Kembali ke ENOK" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </a>
       </div>
-
-      <div class="enok-auth-tabs" role="tablist">
-        <button type="button" id="auth-tab-login" class="enok-auth-tab active">Login</button>
-        <button type="button" id="auth-tab-register" class="enok-auth-tab">Daftar</button>
-      </div>
-
       <div id="auth-msg" class="enok-alert enok-alert-err" hidden></div>
-
-      <!-- Form Login -->
       <form id="enok-login-form">
-        <div class="enok-field">
+        <div class="field">
           <label for="login-identifier">Username atau Email</label>
-          <input id="login-identifier" class="input" type="text" required placeholder="email@mail.com atau username" autocomplete="username" style="width: 100%;" />
+          <input id="login-identifier" class="input" type="text" required placeholder="email@mail.com atau username" autocomplete="username" />
         </div>
-        <div class="enok-field">
+        <div class="field">
           <label for="login-password">Password</label>
-          <input id="login-password" class="input" type="password" required placeholder="••••••••" autocomplete="current-password" style="width: 100%;" />
+          <input id="login-password" class="input" type="password" required placeholder="••••••••" autocomplete="current-password" />
         </div>
-        <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Masuk Sekarang</button>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin: -2px 0 14px;">
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); cursor: pointer; user-select: none;">
+            <input id="login-remember" type="checkbox" checked style="width: 15px; height: 15px; accent-color: #10b981; cursor: pointer;" />
+            <span>Ingat Saya</span>
+          </label>
+        </div>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%;">Masuk Sekarang</button>
       </form>
+      <div style="margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted);">
+        Belum punya akun ENOK?
+        <button type="button" id="auth-go-register" style="background:none;border:0;color:#34d399;font-weight:700;cursor:pointer;padding:0;font-size:13px;">Daftar Sekarang</button>
+      </div>
+    </div>
 
-      <!-- Form Daftar Akun ENOK (Gaya 2-Kotak seperti ENCO) -->
-      <form id="enok-register-form" hidden>
-        <div class="enok-type-picker">
-          <button type="button" class="enok-type-card active" data-type="INSTANSI">
-            <strong>Instansi</strong>
-            <span>Puskesmas / Rumah Sakit</span>
+    <!-- Register Modal Box (2 Langkah persis ENCO: Pilih Tipe -> Form Landscape) -->
+    <div id="enok-box-register" class="modal-box modal-box--landscape" role="dialog" aria-modal="true" hidden>
+      <!-- Step 0: 2 Kotak Pilihan (Instansi / Personal) -->
+      <div id="reg-step-type">
+        <div class="modal-header">
+          <div>
+            <h2 style="margin: 0; font-size: 20px;">Daftar Akun ENOK</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Pilih tipe akun yang sesuai dengan kebutuhan Anda.
+            </p>
+          </div>
+          <a href="/enok" class="modal-close" aria-label="Kembali ke ENOK" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </a>
+        </div>
+        <div class="reg-type-grid">
+          <button type="button" class="reg-type-card reg-type-card--instansi" data-pick-account="INSTANSI">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--desktop">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h6"/><path d="M12 6v6"/><path d="M9 21v-4h6v4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Instansi</div>
+                <div class="reg-type-sub">Puskesmas / Rumah Sakit</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk akun resmi Puskesmas atau Rumah Sakit yang menggunakan aplikasi ENOK.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Trial 14 Hari Gratis</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
           </button>
-          <button type="button" class="enok-type-card" data-type="PERSONAL">
-            <strong>Personal</strong>
-            <span>Pengguna Pribadi</span>
+
+          <button type="button" class="reg-type-card reg-type-card--personal" data-pick-account="PERSONAL">
+            <div class="reg-type-head">
+              <div class="dl-icon dl-icon--apk">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <div class="reg-type-title">Personal</div>
+                <div class="reg-type-sub">Pengguna Pribadi</div>
+              </div>
+            </div>
+            <p class="reg-type-desc">
+              Untuk penggunaan pribadi menggunakan nama pengguna dan email aktif.
+            </p>
+            <div class="reg-type-foot">
+              <span class="reg-type-price">Trial 14 Hari Gratis</span>
+              <span class="reg-type-cta">Pilih →</span>
+            </div>
           </button>
         </div>
-
-        <div class="enok-field" id="reg-instansi-wrap">
-          <label for="reg-institution">Nama Instansi (Puskesmas / RS)</label>
-          <input id="reg-institution" class="input" type="text" placeholder="Contoh: Puskesmas Sukamaju" style="width: 100%;" />
+        <div style="margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted);">
+          Sudah punya akun ENOK?
+          <button type="button" class="js-go-login" style="background:none;border:0;color:#34d399;font-weight:700;cursor:pointer;padding:0;font-size:13px;">Login di sini</button>
         </div>
+      </div>
 
-        <div class="enok-form-grid">
-          <div class="enok-field">
-            <label for="reg-fullname">Nama Lengkap</label>
-            <input id="reg-fullname" class="input" type="text" required placeholder="Nama petugas" style="width: 100%;" />
+      <!-- Step 1: Form Pendaftaran Landscape -->
+      <div id="reg-step-form" hidden>
+        <div class="modal-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="btn-reg-back-type" class="btn btn-secondary btn-sm" style="padding:5px 10px; font-size:12px;">← Ganti Tipe</button>
+            <h2 style="margin: 0; font-size: 19px;">Daftar Akun ENOK</h2>
+            <span id="reg-selected-type-badge" class="badge badge-plus" style="font-size:11px;">Instansi</span>
           </div>
-          <div class="enok-field">
-            <label for="reg-username">Username (Login APK)</label>
-            <input id="reg-username" class="input" type="text" required placeholder="Tanpa spasi" autocomplete="username" style="width: 100%;" />
-          </div>
+          <a href="/enok" class="modal-close" aria-label="Kembali ke ENOK" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </a>
         </div>
-
-        <div class="enok-form-grid">
-          <div class="enok-field">
-            <label for="reg-email">Email</label>
-            <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" autocomplete="email" style="width: 100%;" />
+        <div id="reg-msg" class="enok-alert enok-alert-err" hidden></div>
+        <form id="enok-register-form">
+          <div class="field" id="reg-instansi-wrap">
+            <label for="reg-institution">Nama Instansi (Puskesmas / Rumah Sakit)</label>
+            <input id="reg-institution" class="input" type="text" placeholder="Contoh: Puskesmas Sukamaju" />
           </div>
-          <div class="enok-field">
-            <label for="reg-phone">No. WhatsApp (Opsional)</label>
-            <input id="reg-phone" class="input" type="tel" placeholder="08xxxxxxxxxx" style="width: 100%;" />
+          <div class="enok-form-grid">
+            <div class="field">
+              <label for="reg-fullname">Nama Lengkap</label>
+              <input id="reg-fullname" class="input" type="text" required placeholder="Nama lengkap petugas" />
+            </div>
+            <div class="field">
+              <label for="reg-username">Username (untuk Login APK)</label>
+              <input id="reg-username" class="input" type="text" required placeholder="Huruf/angka tanpa spasi" autocomplete="username" />
+            </div>
           </div>
+          <div class="enok-form-grid">
+            <div class="field">
+              <label for="reg-email">Email</label>
+              <input id="reg-email" class="input" type="email" required placeholder="email@mail.com" autocomplete="email" />
+            </div>
+            <div class="field">
+              <label for="reg-phone">No. WhatsApp (Opsional)</label>
+              <input id="reg-phone" class="input" type="tel" placeholder="08xxxxxxxxxx" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="reg-password">Password (min. 6 karakter)</label>
+            <input id="reg-password" class="input" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password" />
+          </div>
+          <button type="submit" id="btn-register-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Daftar Akun ENOK (Trial 14 Hari)</button>
+        </form>
+        <div style="margin-top: 14px; text-align: center; font-size: 13px; color: var(--muted);">
+          Sudah punya akun ENOK?
+          <button type="button" class="js-go-login" style="background:none;border:0;color:#34d399;font-weight:700;cursor:pointer;padding:0;font-size:13px;">Login di sini</button>
         </div>
-
-        <div class="enok-field">
-          <label for="reg-password">Password (min. 6 karakter)</label>
-          <input id="reg-password" class="input" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password" style="width: 100%;" />
-        </div>
-
-        <button type="submit" id="btn-register-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Daftar Akun ENOK (Trial 14 Hari)</button>
-      </form>
-
-      <div style="margin-top: 16px; text-align: center; font-size: 12.5px; color: var(--p-muted);">
-        Akun ENOK terpisah dari ENCO · <a href="/enok" style="color: #34d399; text-decoration: none; font-weight: 600;">Kembali ke halaman ENOK</a>
       </div>
     </div>
   </div>
@@ -654,6 +670,6 @@
     </div>
   </div>
 
-  <script src="/dashboardenok.js?v=2"></script>
+  <script src="/dashboardenok.js?v=3"></script>
 </body>
 </html>
