@@ -12,11 +12,31 @@ const { createIpaymuGateway } = ipaymuPkg;
 const { createR2EntryStore } = entryStorePkg;
 const { verifyAdminCookieAccess } = securityPkg;
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-IPv4, X-Device-Id, X-Device-Name, X-Device-HWID, X-Client-Type"
+const ALLOWED_ADMIN_ORIGINS = new Set(["https://tokozie.web.id", "https://enco.web.id"]);
+
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
 };
+
+function getCorsHeaders(request, pathname) {
+  const isAdminPath = pathname.startsWith("/api/saas/admin/") || pathname.startsWith("/api/enok/admin/");
+  const origin = String(request.headers.get("origin") || "").trim();
+  const base = {
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-IPv4, X-Device-Id, X-Device-Name, X-Device-HWID, X-Client-Type",
+    ...SECURITY_HEADERS
+  };
+  if (isAdminPath) {
+    if (ALLOWED_ADMIN_ORIGINS.has(origin)) {
+      return { ...base, "Access-Control-Allow-Origin": origin, "Vary": "Origin" };
+    }
+    return base;
+  }
+  return { ...base, "Access-Control-Allow-Origin": "*" };
+}
 
 export default {
   async fetch(request, env) {
@@ -27,8 +47,9 @@ export default {
     const method = request.method.toUpperCase();
     const host = urlObj.hostname.toLowerCase();
 
+    const corsHeaders = getCorsHeaders(request, urlObj.pathname);
     if (method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
 
     // Redirect domain lama (enco.web.id / www.*) ke domain utama tokozie.web.id
@@ -57,14 +78,14 @@ export default {
         if (contentLen > MAX_BODY_BYTES) {
           return new Response(JSON.stringify({ success: false, error: "Ukuran request terlalu besar." }), {
             status: 413,
-            headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+            headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders }
           });
         }
         const raw = await request.text();
         if (raw.length > MAX_BODY_BYTES) {
           return new Response(JSON.stringify({ success: false, error: "Ukuran request terlalu besar." }), {
             status: 413,
-            headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+            headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders }
           });
         }
         if (raw) {
@@ -77,7 +98,7 @@ export default {
             } catch {
               return new Response(JSON.stringify({ success: false, error: "Invalid JSON body" }), {
                 status: 400,
-                headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS }
+                headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders }
               });
             }
           }
@@ -86,7 +107,7 @@ export default {
 
       if (urlObj.pathname.startsWith("/api/enok/")) {
         let statusCode = 200;
-        let respHeaders = { ...CORS_HEADERS };
+        let respHeaders = { ...corsHeaders };
         let respBody = "";
         const resShim = {
           writeHead(code, headers = {}) {
@@ -128,7 +149,7 @@ export default {
       });
 
       let statusCode = 200;
-      let respHeaders = { ...CORS_HEADERS };
+      let respHeaders = { ...corsHeaders };
       let respBody = "";
 
       const resShim = {
@@ -176,6 +197,7 @@ export default {
       const assetRes = await env.ASSETS.fetch(request);
       const nextHeaders = new Headers(assetRes.headers);
       nextHeaders.set("Cache-Control", "no-store, private");
+      Object.entries(SECURITY_HEADERS).forEach(([k, v]) => nextHeaders.set(k, v));
       return new Response(assetRes.body, { status: assetRes.status, headers: nextHeaders });
     }
 

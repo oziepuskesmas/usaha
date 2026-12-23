@@ -784,6 +784,15 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   }
 
   if (method === "POST" && pathname === "/api/saas/auth/register/verify-otp") {
+    try {
+      const encoAccess = await db.prepare("SELECT allow_register, notice_message FROM app_access_controls WHERE app_key = 'enco' LIMIT 1").get();
+      if (encoAccess && Number(encoAccess.allow_register) === 0) {
+        return sendJson(res, 403, {
+          success: false,
+          error: String(encoAccess.notice_message || "").trim() || "Pendaftaran ENCO sedang ditutup sementara."
+        });
+      }
+    } catch (_) {}
     const email = String(body?.email || "").trim().toLowerCase();
     const otp = String(body?.otp || "").trim();
     if (!email || !/^\d{6}$/.test(otp)) {
@@ -1616,13 +1625,14 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
   if (method === "POST" && pathname === "/api/saas/telegram/webhook") {
     const expectedSecret = String(telegramConfig.webhookSecret || "").trim();
-    if (expectedSecret) {
-      const provided = String(req.headers["x-telegram-bot-api-secret-token"] || "");
-      const a = Buffer.from(provided);
-      const b = Buffer.from(expectedSecret);
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-        return sendJson(res, 401, { ok: false });
-      }
+    if (!expectedSecret) {
+      return sendJson(res, 503, { ok: false, error: "Webhook secret belum dikonfigurasi." });
+    }
+    const provided = String(req.headers["x-telegram-bot-api-secret-token"] || "");
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expectedSecret);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return sendJson(res, 401, { ok: false });
     }
 
     const msg = body?.message || body?.edited_message;

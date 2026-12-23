@@ -108,6 +108,24 @@ function getClientIp(req) {
   return String(req?.headers?.["cf-connecting-ip"] || req?.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
 }
 
+const enokRateMap = new Map();
+function checkEnokRateLimit(key, maxAttempts = 15, windowMs = 5 * 60 * 1000) {
+  const now = Date.now();
+  const entry = enokRateMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    enokRateMap.set(key, { count: 1, resetAt: now + windowMs });
+    if (enokRateMap.size > 5000) {
+      for (const [k, v] of enokRateMap.entries()) {
+        if (now > v.resetAt) enokRateMap.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= maxAttempts) return false;
+  entry.count += 1;
+  return true;
+}
+
 function normalizeDateIso(raw) {
   const s = String(raw || "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -530,6 +548,10 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
 
   // POST /api/enok/auth/register
   if (method === "POST" && pathname === "/api/enok/auth/register") {
+    const regIp = getClientIp(req) || "unknown";
+    if (!checkEnokRateLimit(`enok:reg:${regIp}`, 10, 10 * 60 * 1000)) {
+      return json(res, 429, { success: false, error: "Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa menit." });
+    }
     const enokAccess = await getAppAccess(env.DB, "enok");
     if (!enokAccess.allowRegister) {
       return json(res, 403, { success: false, error: enokAccess.noticeMessage || "Pendaftaran ENOK sedang ditutup sementara." });
@@ -602,6 +624,13 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
   // POST /api/enok/auth/login
   if (method === "POST" && pathname === "/api/enok/auth/login") {
     const identifier = String(body.identifier || body.username || body.email || "").trim();
+    const loginIp = getClientIp(req) || "unknown";
+    if (
+      !checkEnokRateLimit(`enok:login:ip:${loginIp}`, 30, 5 * 60 * 1000) ||
+      (identifier && !checkEnokRateLimit(`enok:login:id:${identifier.toLowerCase()}`, 12, 5 * 60 * 1000))
+    ) {
+      return json(res, 429, { success: false, error: "Terlalu banyak percobaan login. Silakan coba lagi beberapa menit." });
+    }
     const password = String(body.password || "");
     const deviceId = String(body.deviceId || body.device_id || req?.headers?.["x-device-id"] || "").trim().slice(0, 100);
     const deviceName = String(body.deviceName || body.device_name || req?.headers?.["x-device-name"] || "Web Browser").trim().slice(0, 120);
@@ -780,15 +809,12 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
     const code = String(body.code || "").trim();
     if (!code) return json(res, 400, { success: false, error: "Kode redeem wajib diisi." });
     const rc = await env.DB
-      .prepare("SELECT * FROM redeem_codes WHERE code = ? AND is_active = 1 AND app_scope IN ('ENOK', 'ALL') LIMIT 1")
+      .prepare("SELECT * FROM redeem_codes WHERE code = ? AND is_active = 1 AND app_scope IN ('ENOK', 'ALL') AND (code_type IS NULL OR UPPER(code_type) = 'DURATION') LIMIT 1")
       .bind(code)
       .first();
     if (!rc) return json(res, 404, { success: false, error: "Kode redeem tidak ditemukan atau tidak berlaku untuk ENOK." });
     if (rc.expires_at && Date.parse(rc.expires_at) < Date.now()) {
       return json(res, 400, { success: false, error: "Kode redeem sudah kedaluwarsa." });
-    }
-    if (Number(rc.used_count || 0) >= Number(rc.max_uses || 1)) {
-      return json(res, 400, { success: false, error: "Kuota pemakaian kode redeem sudah habis." });
     }
     const tenantKey = `enok_${user.id}`;
     const already = await env.DB
@@ -798,12 +824,22 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
     if (already) return json(res, 400, { success: false, error: "Akun Anda sudah pernah menggunakan kode redeem ini." });
 
     const days = Number(rc.duration_days || 0);
+    if (days <= 0) return json(res, 400, { success: false, error: "Kode redeem tidak memiliki durasi masa aktif." });
+
+    // Increment atomik agar tidak bisa tembus kuota saat ada request bersamaan
+    const updCode = await env.DB
+      .prepare("UPDATE redeem_codes SET used_count = used_count + 1 WHERE id = ? AND is_active = 1 AND used_count < max_uses")
+      .bind(rc.id)
+      .run();
+    if (!updCode?.meta?.changes) {
+      return json(res, 400, { success: false, error: "Kuota pemakaian kode redeem sudah habis." });
+    }
+
     const baseMs = user.expires_at && Date.parse(user.expires_at) > Date.now() ? Date.parse(user.expires_at) : Date.now();
     const newExpires = new Date(baseMs + days * 86400 * 1000).toISOString();
     const nowIso = new Date().toISOString();
     const claimId = "clm_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
 
-    await env.DB.prepare("UPDATE redeem_codes SET used_count = used_count + 1 WHERE id = ?").bind(rc.id).run();
     await env.DB.prepare("INSERT INTO redeem_claims (id, redeem_code_id, code, tenant_id, user_id, duration_days, new_expires_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(claimId, rc.id, rc.code, tenantKey, String(user.id), days, newExpires, nowIso).run();
     await env.DB.prepare("UPDATE enok_users SET status = 'ACTIVE', expires_at = ?, updated_at = datetime('now') WHERE id = ?")
