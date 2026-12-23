@@ -344,6 +344,22 @@ document.getElementById("eco-card-access")?.addEventListener("click", () => {
   switchAdminTab("access");
   loadAccessControls();
 });
+// Sidebar collapse & profile popover (gaya sama seperti dashboard ENCO)
+document.getElementById("btn-collapse-sidebar")?.addEventListener("click", () => {
+  document.querySelector(".app-shell")?.classList.toggle("is-collapsed");
+});
+const _admProfBtn = document.getElementById("btn-admin-profile-menu");
+const _admProfPop = document.getElementById("admin-profile-popover");
+_admProfBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (_admProfPop) _admProfPop.hidden = !_admProfPop.hidden;
+});
+document.addEventListener("click", (e) => {
+  if (_admProfPop && !_admProfPop.hidden && !document.getElementById("admin-profile-wrap")?.contains(e.target)) {
+    _admProfPop.hidden = true;
+  }
+});
+
 // Muat ringkasan ENOK & kontrol akses di latar belakang agar badge & kartu ekosistem langsung live
 setTimeout(() => {
   loadEnokAdmin().catch(() => {});
