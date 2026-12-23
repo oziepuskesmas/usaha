@@ -1,10 +1,12 @@
 import routerCorePkg from "./router-core.js";
+import enokRouterPkg from "./enok-router.js";
 import d1AdapterPkg from "./d1-adapter.js";
 import ipaymuPkg from "./ipaymu.js";
 import entryStorePkg from "./entry-store.js";
 import securityPkg from "./security.js";
 
 const { createRouter } = routerCorePkg;
+const { handleEnokApi } = enokRouterPkg;
 const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
 const { createIpaymuGateway } = ipaymuPkg;
 const { createR2EntryStore } = entryStorePkg;
@@ -80,6 +82,27 @@ export default {
             }
           }
         }
+      }
+
+      if (urlObj.pathname.startsWith("/api/enok/")) {
+        let statusCode = 200;
+        let respHeaders = { ...CORS_HEADERS };
+        let respBody = "";
+        const resShim = {
+          writeHead(code, headers = {}) {
+            statusCode = code;
+            respHeaders = { ...respHeaders, ...headers };
+          },
+          end(data = "") {
+            respBody = data;
+          }
+        };
+        const reqHeaders = {};
+        request.headers.forEach((v, k) => {
+          reqHeaders[k.toLowerCase()] = v;
+        });
+        await handleEnokApi({ env, req: { method, headers: reqHeaders }, res: resShim, urlObj, method, body });
+        return new Response(respBody, { status: statusCode, headers: respHeaders });
       }
 
       const router = createRouter({
@@ -182,6 +205,16 @@ export default {
     if (urlObj.pathname === "/enok/") {
       const mapped = new URL(urlObj);
       mapped.pathname = "/enok";
+      return env.ASSETS.fetch(new Request(mapped.toString(), request));
+    }
+
+    // Serve Dashboard & Auth ENOK terpisah di /dashboardenok (tanpa rewrite .html)
+    if (urlObj.pathname === "/dashboardenok") {
+      return env.ASSETS.fetch(request);
+    }
+    if (urlObj.pathname === "/dashboardenok/") {
+      const mapped = new URL(urlObj);
+      mapped.pathname = "/dashboardenok";
       return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 

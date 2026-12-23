@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard ENOK — Entry Otomatis ASIK</title>
+  <link rel="icon" type="image/png" href="/iconenok.png" />
+  <link rel="stylesheet" href="/panel.css?v=12" />
+  <style>
+    :root {
+      --p-accent: #10b981;
+      --p-accent-hover: #059669;
+      --p-accent-soft: rgba(16, 185, 129, 0.14);
+      --p-accent-border: rgba(52, 211, 153, 0.36);
+      --enok-bg: #07110e;
+      --enok-surface: #0d1a16;
+      --enok-card: #10211c;
+      --enok-border: rgba(52, 211, 153, 0.22);
+      --enok-text: #ecfdf5;
+      --enok-soft: #a7f3d0;
+      --enok-muted: #6ee7b7aa;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse 70% 50% at 10% 0%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 90% 100%, rgba(5, 150, 105, 0.11), transparent 65%),
+        radial-gradient(rgba(52, 211, 153, 0.08) 1px, transparent 1px),
+        var(--enok-bg);
+      background-size: auto, auto, 24px 24px, auto;
+      color: var(--enok-text);
+      min-height: 100vh;
+    }
+
+    [hidden] { display: none !important; }
+
+    /* Auth Shell */
+    .enok-auth-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .enok-auth-card {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(13, 26, 22, 0.94);
+      border: 1px solid var(--enok-border);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 36px rgba(16, 185, 129, 0.12);
+    }
+    .enok-auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .enok-auth-brand img {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      object-fit: cover;
+    }
+    .enok-auth-brand h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      color: #ecfdf5;
+    }
+    .enok-auth-brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #34d399;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .enok-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(7, 17, 14, 0.85);
+      border: 1px solid var(--enok-border);
+      margin-bottom: 18px;
+    }
+    .enok-tab-switch {
+      border: 0;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .enok-tab-switch.active {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.3);
+    }
+
+    .enok-type-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .enok-type-card {
+      border: 1px solid var(--enok-border);
+      background: rgba(7, 17, 14, 0.72);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      color: #d1fae5;
+      transition: all 0.18s ease;
+    }
+    .enok-type-card strong { display: block; font-size: 13.5px; margin-bottom: 2px; }
+    .enok-type-card span { font-size: 11.5px; color: #6ee7b7aa; }
+    .enok-type-card.active {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.16);
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+    }
+
+    .enok-field {
+      margin-bottom: 13px;
+    }
+    .enok-field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #a7f3d0;
+      margin-bottom: 5px;
+    }
+    .enok-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      background: rgba(6, 14, 11, 0.85);
+      color: #ecfdf5;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .enok-input:focus {
+      border-color: #34d399;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+    .enok-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 11px 16px;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+      text-decoration: none;
+    }
+    .enok-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .enok-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .enok-btn-ghost {
+      background: rgba(16, 185, 129, 0.1);
+      color: #d1fae5;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .enok-btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.38);
+    }
+    .enok-btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 9px; }
+
+    .enok-alert {
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .enok-alert-err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.4); color: #fecaca; }
+    .enok-alert-ok { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.4); color: #a7f3d0; }
+
+    .enok-auth-footer {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12.5px;
+      color: #6ee7b7aa;
+    }
+    .enok-auth-footer a { color: #34d399; text-decoration: none; font-weight: 600; }
+
+    /* Dashboard Panel Overrides (Hijau Penuh) */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 248px;
+      background: rgba(9, 20, 16, 0.96);
+      border-right: 1px solid var(--enok-border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      flex-shrink: 0;
+    }
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 6px 8px 18px;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.16);
+      margin-bottom: 14px;
+    }
+    .sidebar-brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid rgba(52, 211, 153, 0.42);
+    }
+    .sidebar-brand strong { display: block; font-size: 15.5px; color: #ecfdf5; }
+    .sidebar-brand span { font-size: 11px; color: #34d399; font-weight: 600; }
+
+    .enok-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      margin-bottom: 6px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a7f3d0cc;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .enok-nav-btn:hover { background: rgba(16, 185, 129, 0.1); color: #ecfdf5; }
+    .enok-nav-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #ecfdf5;
+    }
+
+    .enok-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .enok-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--enok-border);
+      background: rgba(9, 20, 16, 0.86);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .enok-content { padding: 24px; max-width: 1200px; width: 100%; box-sizing: border-box; }
+
+    .enok-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .enok-panel-card {
+      background: rgba(13, 26, 22, 0.92);
+      border: 1px solid var(--enok-border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .enok-kpi-label { font-size: 12px; color: #6ee7b7aa; font-weight: 600; margin-bottom: 6px; }
+    .enok-kpi-val { font-size: 28px; font-weight: 800; color: #ecfdf5; line-height: 1.1; }
+    .enok-kpi-val.ok { color: #34d399; }
+    .enok-kpi-val.err { color: #f87171; }
+
+    .enok-two-col {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    .enok-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .enok-badge-ok { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.42); color: #6ee7b7; }
+    .enok-badge-warn { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(251, 191, 36, 0.42); color: #fcd34d; }
+    .enok-badge-err { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(248, 113, 113, 0.42); color: #fca5a5; }
+
+    .enok-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+    .enok-filter-row .enok-field { margin-bottom: 0; flex: 1 1 160px; }
+
+    .enok-table-wrap { overflow-x: auto; }
+    table.enok-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.enok-table th, table.enok-table td {
+      padding: 11px 10px;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.14);
+      text-align: left;
+      vertical-align: top;
+    }
+    table.enok-table th {
+      color: #6ee7b7;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    table.enok-table td { color: #e2e8f0; }
+
+    .enok-mobile-btn { display: none; }
+    .enok-backdrop { display: none; }
+
+    @media (max-width: 900px) {
+      .enok-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .enok-two-col { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .enok-mobile-btn { display: inline-flex; }
+      .enok-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 40;
+      }
+      .enok-content { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth View (Login / Daftar ENOK) -->
+  <section id="enok-auth-view" class="enok-auth-wrap" hidden>
+    <div class="enok-auth-card">
+      <div class="enok-auth-brand">
+        <img src="/iconenok.png" alt="Logo ENOK" />
+        <div>
+          <h1>ENOK Panel</h1>
+          <p>Entry Otomatis ASIK</p>
+        </div>
+      </div>
+
+      <div class="enok-tabs" role="tablist">
+        <button type="button" id="auth-tab-login" class="enok-tab-switch active">Masuk</button>
+        <button type="button" id="auth-tab-register" class="enok-tab-switch">Daftar Akun</button>
+      </div>
+
+      <div id="auth-msg" class="enok-alert enok-alert-err" hidden></div>
+
+      <!-- Form Login -->
+      <form id="enok-login-form">
+        <div class="enok-field">
+          <label for="login-identifier">Username atau Email</label>
+          <input id="login-identifier" class="enok-input" type="text" required placeholder="Masukkan username atau email" autocomplete="username" />
+        </div>
+        <div class="enok-field">
+          <label for="login-password">Password</label>
+          <input id="login-password" class="enok-input" type="password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" id="btn-login-submit" class="enok-btn" style="width: 100%; margin-top: 6px;">Masuk ke Dashboard ENOK</button>
+      </form>
+
+      <!-- Form Daftar Akun ENOK -->
+      <form id="enok-register-form" hidden>
+        <div class="enok-type-grid">
+          <button type="button" class="enok-type-card active" data-type="INSTANSI">
+            <strong>Instansi</strong>
+            <span>Puskesmas / Rumah Sakit</span>
+          </button>
+          <button type="button" class="enok-type-card" data-type="PERSONAL">
+            <strong>Personal</strong>
+            <span>Pengguna Pribadi</span>
+          </button>
+        </div>
+        <div class="enok-field" id="reg-instansi-wrap">
+          <label for="reg-institution">Nama Instansi (Puskesmas / RS)</label>
+          <input id="reg-institution" class="enok-input" type="text" placeholder="Contoh: Puskesmas Sukamaju" />
+        </div>
+        <div class="enok-field">
+          <label for="reg-fullname">Nama Lengkap</label>
+          <input id="reg-fullname" class="enok-input" type="text" required placeholder="Nama lengkap petugas" />
+        </div>
+        <div class="enok-field">
+          <label for="reg-username">Username (untuk login APK)</label>
+          <input id="reg-username" class="enok-input" type="text" required placeholder="Huruf/angka tanpa spasi" autocomplete="username" />
+        </div>
+        <div class="enok-field">
+          <label for="reg-email">Email</label>
+          <input id="reg-email" class="enok-input" type="email" required placeholder="email@contoh.com" autocomplete="email" />
+        </div>
+        <div class="enok-field">
+          <label for="reg-phone">No. WhatsApp (Opsional)</label>
+          <input id="reg-phone" class="enok-input" type="tel" placeholder="08xxxxxxxxxx" />
+        </div>
+        <div class="enok-field">
+          <label for="reg-password">Password (min. 6 karakter)</label>
+          <input id="reg-password" class="enok-input" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password" />
+        </div>
+        <button type="submit" id="btn-register-submit" class="enok-btn" style="width: 100%; margin-top: 6px;">Daftar Akun ENOK (Trial 14 Hari)</button>
+      </form>
+
+      <div class="enok-auth-footer">
+        Akun ENOK terpisah dari akun ENCO. <a href="/enok">Kembali ke info ENOK</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dashboard View -->
+  <div id="enok-panel-view" class="app-shell" hidden>
+    <div id="enok-backdrop" class="enok-backdrop"></div>
+    <aside id="enok-sidebar" class="sidebar" aria-label="Navigasi Dashboard ENOK">
+      <div class="sidebar-brand">
+        <img src="/iconenok.png" alt="ENOK" />
+        <div>
+          <strong>ENOK Panel</strong>
+          <span>Entry Otomatis ASIK</span>
+        </div>
+      </div>
+      <nav style="flex: 1;">
+        <button type="button" class="enok-nav-btn active" data-tab="account">Akun &amp; Masa Aktif</button>
+        <button type="button" class="enok-nav-btn" data-tab="entries">Rekam Hasil Entry</button>
+        <button type="button" class="enok-nav-btn" data-tab="devices">Perangkat Aktif</button>
+        <button type="button" class="enok-nav-btn" data-tab="download">Info &amp; Aplikasi</button>
+      </nav>
+      <div style="border-top: 1px solid rgba(52, 211, 153, 0.16); padding-top: 12px;">
+        <button type="button" id="btn-enok-logout" class="enok-btn enok-btn-danger enok-btn-sm" style="width: 100%;">Keluar</button>
+      </div>
+    </aside>
+
+    <div class="enok-main">
+      <header class="enok-header">
+        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+          <button type="button" id="btn-enok-menu" class="enok-btn enok-btn-ghost enok-btn-sm enok-mobile-btn">Menu</button>
+          <div style="min-width: 0;">
+            <div id="hdr-eyebrow" style="font-size: 10.5px; color: #34d399; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">RINGKASAN AKUN ENOK</div>
+            <div id="hdr-title" style="font-size: 17px; font-weight: 800; color: #ecfdf5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Dashboard ENOK</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span id="hdr-status-badge" class="enok-badge enok-badge-ok">AKTIF</span>
+        </div>
+      </header>
+
+      <main class="enok-content">
+        <!-- Tab: Akun & Masa Aktif -->
+        <section id="tab-account">
+          <div class="enok-kpi-grid">
+            <div class="enok-panel-card" style="margin: 0;">
+              <div class="enok-kpi-label">Total Rekam Data</div>
+              <div id="kpi-total" class="enok-kpi-val">0</div>
+            </div>
+            <div class="enok-panel-card" style="margin: 0;">
+              <div class="enok-kpi-label">Berhasil Disimpan</div>
+              <div id="kpi-success" class="enok-kpi-val ok">0</div>
+            </div>
+            <div class="enok-panel-card" style="margin: 0;">
+              <div class="enok-kpi-label">Gagal / Perlu Cek</div>
+              <div id="kpi-failed" class="enok-kpi-val err">0</div>
+            </div>
+            <div class="enok-panel-card" style="margin: 0;">
+              <div class="enok-kpi-label">Entry Hari Ini</div>
+              <div id="kpi-today" class="enok-kpi-val">0</div>
+            </div>
+          </div>
+
+          <div class="enok-two-col">
+            <div class="enok-panel-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="margin: 0; font-size: 16px;">Profil &amp; Masa Aktif</h2>
+                <span id="prof-status-badge" class="enok-badge enok-badge-ok">ACTIVE</span>
+              </div>
+              <div id="prof-details" style="font-size: 13.5px; line-height: 1.9; color: #d1fae5;"></div>
+            </div>
+
+            <div class="enok-panel-card">
+              <h2 style="margin: 0 0 12px; font-size: 16px;">Ganti Password</h2>
+              <div id="pw-msg" class="enok-alert" hidden></div>
+              <form id="enok-pw-form">
+                <div class="enok-field">
+                  <label for="pw-old">Password Lama</label>
+                  <input id="pw-old" class="enok-input" type="password" required />
+                </div>
+                <div class="enok-field">
+                  <label for="pw-new">Password Baru (min. 6 karakter)</label>
+                  <input id="pw-new" class="enok-input" type="password" required minlength="6" />
+                </div>
+                <button type="submit" class="enok-btn enok-btn-sm">Simpan Password</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Rekam Hasil Entry -->
+        <section id="tab-entries" hidden>
+          <div class="enok-panel-card">
+            <div class="enok-filter-row">
+              <div class="enok-field">
+                <label for="f-q">Cari Nama / NIK / Vaksin / Pos</label>
+                <input id="f-q" class="enok-input" type="text" placeholder="Ketik kata kunci..." />
+              </div>
+              <div class="enok-field" style="max-width: 170px;">
+                <label for="f-status">Status</label>
+                <select id="f-status" class="enok-input">
+                  <option value="">Semua Status</option>
+                  <option value="SUCCESS">Berhasil</option>
+                  <option value="FAILED">Gagal</option>
+                  <option value="DRY_RUN">Simulasi</option>
+                </select>
+              </div>
+              <div class="enok-field" style="max-width: 165px;">
+                <label for="f-from">Dari Tanggal</label>
+                <input id="f-from" class="enok-input" type="date" />
+              </div>
+              <div class="enok-field" style="max-width: 165px;">
+                <label for="f-to">Sampai Tanggal</label>
+                <input id="f-to" class="enok-input" type="date" />
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="btn-filter-apply" class="enok-btn enok-btn-sm">Filter</button>
+                <button type="button" id="btn-export-csv" class="enok-btn enok-btn-ghost enok-btn-sm">Export CSV</button>
+              </div>
+            </div>
+
+            <div id="entries-summary" style="font-size: 12.5px; color: #6ee7b7; margin-bottom: 12px;">Memuat data...</div>
+
+            <div class="enok-table-wrap">
+              <table class="enok-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Sasaran</th>
+                    <th>Pos Imunisasi</th>
+                    <th>Vaksin / Batch</th>
+                    <th>Sumber</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="entries-tbody">
+                  <tr><td colspan="7" style="text-align: center; color: #6ee7b7aa; padding: 24px;">Belum ada data rekam entry imunisasi.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Perangkat Aktif -->
+        <section id="tab-devices" hidden>
+          <div class="enok-panel-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+              <div>
+                <h2 style="margin: 0; font-size: 16px;">Perangkat Terhubung</h2>
+                <p style="margin: 4px 0 0; font-size: 12.5px; color: #6ee7b7aa;">Daftar HP Android dan browser yang login dengan akun ENOK Anda.</p>
+              </div>
+              <button type="button" id="btn-devices-refresh" class="enok-btn enok-btn-ghost enok-btn-sm">Refresh</button>
+            </div>
+            <div class="enok-table-wrap">
+              <table class="enok-table">
+                <thead>
+                  <tr>
+                    <th>Perangkat</th>
+                    <th>Versi</th>
+                    <th>IP</th>
+                    <th>Terakhir Aktif</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="devices-tbody">
+                  <tr><td colspan="6" style="text-align: center; color: #6ee7b7aa; padding: 20px;">Memuat perangkat...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab: Info & Aplikasi -->
+        <section id="tab-download" hidden>
+          <div class="enok-panel-card">
+            <span class="enok-badge enok-badge-ok" style="margin-bottom: 10px;">Android • Entry Otomatis ASIK</span>
+            <h2 style="margin: 0 0 8px; font-size: 20px;">Cara Pakai APK ENOK dengan Dashboard Ini</h2>
+            <ol style="color: #d1fae5; font-size: 14px; line-height: 1.85; padding-left: 20px; margin: 0 0 18px;">
+              <li>Buka aplikasi <strong>ENOK</strong> di HP Android Anda.</li>
+              <li>Login menggunakan <strong>username/email</strong> dan <strong>password</strong> yang sama dengan akun ENOK di halaman ini.</li>
+              <li>Lakukan input imunisasi (Bot, Imunisasi Rutin, atau Tambah Imunisasi).</li>
+              <li>Hasil penyimpanan akan otomatis terekam dan bisa Anda pantau di menu <strong>Rekam Hasil Entry</strong>.</li>
+            </ol>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a href="/enok" class="enok-btn enok-btn-ghost enok-btn-sm">Lihat Halaman Info ENOK</a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/dashboardenok.js?v=1"></script>
+</body>
+</html>
