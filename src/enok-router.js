@@ -166,6 +166,12 @@ async function verifySuperadminAccess(env, req) {
 async function handleEnokApi({ env, req, res, urlObj, method, body }) {
   const pathname = urlObj.pathname;
 
+  // Endpoint publik ringan untuk menampilkan status buka/tutup pendaftaran & login di UI
+  if (method === "GET" && pathname === "/api/enok/access-status") {
+    const controls = await getAllAppAccess(env.DB);
+    return json(res, 200, { success: true, controls });
+  }
+
   // ---- Admin / Superadmin Control Endpoints (/api/enok/admin/*) ----
   if (pathname.startsWith("/api/enok/admin/")) {
     const admin = await verifySuperadminAccess(env, req);

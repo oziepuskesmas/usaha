@@ -5,14 +5,10 @@
   const authView = document.getElementById("enok-auth-view");
   const panelView = document.getElementById("enok-panel-view");
   const authMsg = document.getElementById("auth-msg");
-  const regMsg = document.getElementById("reg-msg");
-  const boxLogin = document.getElementById("enok-box-login");
-  const boxRegister = document.getElementById("enok-box-register");
-  const regStepType = document.getElementById("reg-step-type");
-  const regStepForm = document.getElementById("reg-step-form");
-  const regTypeBadge = document.getElementById("reg-selected-type-badge");
   const loginForm = document.getElementById("enok-login-form");
   const registerForm = document.getElementById("enok-register-form");
+  const tabLoginBtn = document.getElementById("auth-tab-login");
+  const tabRegBtn = document.getElementById("auth-tab-register");
   const regInstansiWrap = document.getElementById("reg-instansi-wrap");
   const sidebar = document.querySelector(".sidebar");
   const backdrop = document.getElementById("sidebar-backdrop");
@@ -21,6 +17,47 @@
 
   let selectedAccountType = "INSTANSI";
   let lastEntries = [];
+  let enokAccess = { allowRegister: true, allowLogin: true, noticeMessage: "" };
+
+  function applyEnokAccessBanner(mode) {
+    const loginBanner = document.getElementById("access-closed-login");
+    const regBanner = document.getElementById("access-closed-register");
+    if (mode === "register") {
+      if (loginBanner) loginBanner.hidden = true;
+      if (!enokAccess.allowRegister) {
+        if (regBanner) {
+          regBanner.textContent = enokAccess.noticeMessage || "Pendaftaran ENOK sedang ditutup sementara.";
+          regBanner.hidden = false;
+        }
+        registerForm.hidden = true;
+      } else {
+        if (regBanner) regBanner.hidden = true;
+        registerForm.hidden = false;
+      }
+    } else {
+      if (regBanner) regBanner.hidden = true;
+      if (loginBanner) {
+        if (!enokAccess.allowLogin) {
+          loginBanner.textContent = (enokAccess.noticeMessage || "Login ENOK sedang ditutup sementara.") + " (Khusus Superadmin/Admin tetap dapat masuk.)";
+          loginBanner.hidden = false;
+        } else {
+          loginBanner.hidden = true;
+        }
+      }
+    }
+  }
+
+  async function fetchEnokAccessStatus() {
+    try {
+      const res = await fetch("/api/enok/access-status", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (data?.controls?.enok) {
+        enokAccess = data.controls.enok;
+        const isRegMode = tabRegBtn.classList.contains("active");
+        applyEnokAccessBanner(isRegMode ? "register" : "login");
+      }
+    } catch (_) {}
+  }
 
   function esc(v) {
     return String(v ?? "")
@@ -48,29 +85,25 @@
   }
 
   function showAuthMsg(text, isOk = false) {
-    if (authMsg) {
-      authMsg.textContent = text;
-      authMsg.className = "enok-alert " + (isOk ? "enok-alert-ok" : "enok-alert-err");
-      authMsg.hidden = !text;
-    }
-    if (regMsg) {
-      regMsg.textContent = text;
-      regMsg.className = "enok-alert " + (isOk ? "enok-alert-ok" : "enok-alert-err");
-      regMsg.hidden = !text;
-    }
+    authMsg.textContent = text;
+    authMsg.className = "enok-alert " + (isOk ? "enok-alert-ok" : "enok-alert-err");
+    authMsg.hidden = !text;
   }
 
   function switchAuthMode(mode) {
     showAuthMsg("");
     if (mode === "register") {
-      if (boxLogin) boxLogin.hidden = true;
-      if (boxRegister) boxRegister.hidden = false;
-      if (regStepType) regStepType.hidden = false;
-      if (regStepForm) regStepForm.hidden = true;
+      tabRegBtn.classList.add("active");
+      tabLoginBtn.classList.remove("active");
+      registerForm.hidden = false;
+      loginForm.hidden = true;
     } else {
-      if (boxRegister) boxRegister.hidden = true;
-      if (boxLogin) boxLogin.hidden = false;
+      tabLoginBtn.classList.add("active");
+      tabRegBtn.classList.remove("active");
+      loginForm.hidden = false;
+      registerForm.hidden = true;
     }
+    applyEnokAccessBanner(mode);
   }
 
   async function api(path, opts = {}) {
@@ -324,25 +357,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // Auth Events (2-Step Picker persis ENCO)
-  document.getElementById("auth-go-register")?.addEventListener("click", () => switchAuthMode("register"));
-  document.querySelectorAll(".js-go-login").forEach((btn) => {
-    btn.addEventListener("click", () => switchAuthMode("login"));
-  });
-  document.querySelectorAll("[data-pick-account]").forEach((card) => {
+  // Auth Events
+  tabLoginBtn.addEventListener("click", () => switchAuthMode("login"));
+  tabRegBtn.addEventListener("click", () => switchAuthMode("register"));
+  document.querySelectorAll(".enok-type-card").forEach((card) => {
     card.addEventListener("click", () => {
-      selectedAccountType = card.getAttribute("data-pick-account") || "PERSONAL";
-      if (regInstansiWrap) regInstansiWrap.hidden = selectedAccountType !== "INSTANSI";
-      if (regTypeBadge) regTypeBadge.textContent = selectedAccountType === "INSTANSI" ? "Instansi" : "Personal";
-      showAuthMsg("");
-      if (regStepType) regStepType.hidden = true;
-      if (regStepForm) regStepForm.hidden = false;
+      document.querySelectorAll(".enok-type-card").forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedAccountType = card.getAttribute("data-type") || "PERSONAL";
+      regInstansiWrap.hidden = selectedAccountType !== "INSTANSI";
     });
-  });
-  document.getElementById("btn-reg-back-type")?.addEventListener("click", () => {
-    showAuthMsg("");
-    if (regStepForm) regStepForm.hidden = true;
-    if (regStepType) regStepType.hidden = false;
   });
 
   loginForm.addEventListener("submit", async (e) => {
@@ -485,6 +509,7 @@
     }
   });
 
+  fetchEnokAccessStatus();
   if (getToken()) {
     showPanel();
     loadMe().then(() => loadEntries()).catch(() => showAuth());

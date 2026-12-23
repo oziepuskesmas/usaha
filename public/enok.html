@@ -511,5 +511,27 @@
       }
     })();
   </script>
+  <script>
+    fetch("/api/enok/access-status", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var enok = d && d.controls && d.controls.enok;
+        if (!enok || enok.allowRegister !== false) return;
+        var heroBtn = document.getElementById("hero-btn-register");
+        if (heroBtn) {
+          heroBtn.textContent = "Pendaftaran Ditutup Sementara";
+          heroBtn.style.opacity = "0.65";
+          heroBtn.style.pointerEvents = "none";
+          heroBtn.removeAttribute("href");
+        }
+        document.querySelectorAll('a[href="/dashboardenok?mode=register"]').forEach(function (a) {
+          a.textContent = "Pendaftaran Ditutup";
+          a.style.opacity = "0.65";
+          a.style.pointerEvents = "none";
+          a.removeAttribute("href");
+        });
+      })
+      .catch(function () {});
+  </script>
 </body>
 </html>
