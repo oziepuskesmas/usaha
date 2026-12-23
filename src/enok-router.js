@@ -181,7 +181,14 @@ async function verifySuperadminAccess(env, req) {
   return null;
 }
 
-async function handleEnokApi({ env, req, res, urlObj, method, body }) {
+function escapeTgHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConfig = {} }) {
   const pathname = urlObj.pathname;
 
   // Endpoint publik ringan untuk menampilkan status buka/tutup pendaftaran & login di UI
@@ -846,6 +853,90 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
       .bind(newExpires, user.id).run();
 
     return json(res, 200, { success: true, durationDays: days, newExpiresAt: newExpires, message: `Berhasil! Masa aktif ENOK bertambah ${days} hari.` });
+  }
+
+  // GET /api/enok/chat/messages (sinkron dengan Admin & Telegram yang sama)
+  if (method === "GET" && pathname === "/api/enok/chat/messages") {
+    const chatKey = `enok_${user.id}`;
+    const resRows = await env.DB
+      .prepare(`
+        SELECT id, sender_role, sender_name, message, created_at
+        FROM chat_messages
+        WHERE tenant_id = ?
+        ORDER BY created_at DESC
+        LIMIT 60
+      `)
+      .bind(chatKey)
+      .all();
+    const rows = (resRows?.results || []).reverse();
+    return json(res, 200, { success: true, data: rows });
+  }
+
+  // POST /api/enok/chat/send (kirim ke chat_messages & forward ke grup Telegram admin yang sama)
+  if (method === "POST" && pathname === "/api/enok/chat/send") {
+    const text = String(body?.message || "").trim();
+    if (!text) return json(res, 400, { success: false, error: "Pesan tidak boleh kosong." });
+    if (text.length > 1500) return json(res, 400, { success: false, error: "Pesan maksimal 1500 karakter." });
+
+    const chatKey = `enok_${user.id}`;
+    const senderLabel = user.institution_name || user.full_name || user.username || "User ENOK";
+    const msgId = (typeof crypto !== "undefined" && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : "enokmsg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    const nowIso = new Date().toISOString();
+    let tgMessageId = null;
+
+    const botToken = String(telegramConfig.botToken || env.TELEGRAM_BOT_TOKEN || "").trim();
+    const targetChatId = String(telegramConfig.chatId || env.TELEGRAM_CHAT_ID || "").trim();
+
+    if (botToken && targetChatId) {
+      try {
+        const tgText = [
+          `🟢 <b>[ENOK] ${escapeTgHtml(senderLabel)}</b>`,
+          `👤 ${escapeTgHtml(user.username || "-")} · 📧 ${escapeTgHtml(user.email || "-")}`,
+          ``,
+          `<blockquote>${escapeTgHtml(text)}</blockquote>`,
+          ``,
+          `<i>Balas (Reply) pesan ini untuk membalas ke user.</i>`
+        ].join("\n");
+
+        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({
+            chat_id: targetChatId,
+            text: tgText,
+            parse_mode: "HTML",
+            disable_web_page_preview: true
+          })
+        });
+        const tgData = await tgRes.json().catch(() => ({}));
+        if (tgData?.ok && tgData?.result?.message_id) {
+          tgMessageId = Number(tgData.result.message_id);
+        }
+      } catch (_) {}
+    }
+
+    await env.DB
+      .prepare(`
+        INSERT INTO chat_messages (id, tenant_id, sender_role, sender_name, message, tg_message_id, created_at)
+        VALUES (?, ?, 'USER', ?, ?, ?, ?)
+      `)
+      .bind(msgId, chatKey, senderLabel, text, tgMessageId, nowIso)
+      .run();
+
+    return json(res, 200, {
+      success: true,
+      deliveredToTelegram: Boolean(tgMessageId),
+      message: {
+        id: msgId,
+        sender_role: "USER",
+        sender_name: senderLabel,
+        message: text,
+        created_at: nowIso
+      }
+    });
   }
 
   // POST /api/enok/auth/change-password

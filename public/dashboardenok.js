@@ -126,6 +126,10 @@
   function showAuth() {
     panelView.hidden = true;
     authView.hidden = false;
+    const fab = document.getElementById("btn-chat-toggle");
+    const cw = document.getElementById("chat-widget");
+    if (fab) fab.hidden = true;
+    if (cw) cw.hidden = true;
     const params = new URLSearchParams(location.search);
     if (params.get("mode") === "register") switchAuthMode("register");
   }
@@ -133,6 +137,8 @@
   function showPanel() {
     authView.hidden = true;
     panelView.hidden = false;
+    const fab = document.getElementById("btn-chat-toggle");
+    if (fab) fab.hidden = false;
   }
 
   function switchTab(tab) {
@@ -506,6 +512,89 @@
       msg.className = "enok-alert enok-alert-err";
       msg.textContent = err.message;
       msg.hidden = false;
+    }
+  });
+
+  // ---- Floating Live Chat (Sinkron ke Admin Tokozie & Grup Telegram yang sama) ----
+  const chatToggleBtn = document.getElementById("btn-chat-toggle");
+  const chatCloseBtn = document.getElementById("btn-chat-close");
+  const chatWidget = document.getElementById("chat-widget");
+  const chatMsgsEl = document.getElementById("chat-messages");
+  const chatForm = document.getElementById("chat-form");
+  const chatInput = document.getElementById("chat-input");
+  const chatSendBtn = document.getElementById("btn-chat-send");
+  let chatPollTimer = null;
+
+  function renderEnokChat(rows) {
+    if (!chatMsgsEl) return;
+    if (!rows || !rows.length) {
+      chatMsgsEl.innerHTML = `<div class="chat-empty">Halo! Ada yang bisa kami bantu? Pesan Anda langsung diteruskan ke admin kami.</div>`;
+      return;
+    }
+    const wasAtBottom = chatMsgsEl.scrollHeight - chatMsgsEl.scrollTop - chatMsgsEl.clientHeight < 60;
+    chatMsgsEl.innerHTML = rows.map((m) => {
+      const isAdmin = String(m.sender_role || "").toUpperCase() === "ADMIN";
+      const cls = isAdmin ? "chat-bubble is-admin" : "chat-bubble is-user";
+      const who = isAdmin ? "Admin" : "Anda";
+      const tm = m.created_at ? new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+      return `<div class="${cls}">
+        <div class="chat-meta">${esc(who)}${tm ? " · " + esc(tm) : ""}</div>
+        <div class="chat-text">${esc(m.message).replace(/\n/g, "<br>")}</div>
+      </div>`;
+    }).join("");
+    if (wasAtBottom) chatMsgsEl.scrollTop = chatMsgsEl.scrollHeight;
+  }
+
+  async function loadEnokChat() {
+    if (!getToken()) return;
+    try {
+      const data = await api("/api/enok/chat/messages");
+      renderEnokChat(data.data || []);
+    } catch (_) {}
+  }
+
+  function setEnokChatOpen(open) {
+    if (!chatWidget || !chatToggleBtn) return;
+    chatWidget.hidden = !open;
+    const icoOpen = chatToggleBtn.querySelector(".chat-fab-icon-open");
+    const icoClose = chatToggleBtn.querySelector(".chat-fab-icon-close");
+    if (icoOpen) icoOpen.hidden = open;
+    if (icoClose) icoClose.hidden = !open;
+    if (open) {
+      loadEnokChat();
+      if (!chatPollTimer) chatPollTimer = setInterval(loadEnokChat, 5000);
+      setTimeout(() => chatInput?.focus(), 60);
+    } else if (chatPollTimer) {
+      clearInterval(chatPollTimer);
+      chatPollTimer = null;
+    }
+  }
+
+  chatToggleBtn?.addEventListener("click", () => setEnokChatOpen(chatWidget.hidden));
+  chatCloseBtn?.addEventListener("click", () => setEnokChatOpen(false));
+  chatInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      chatForm?.requestSubmit();
+    }
+  });
+  chatForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = (chatInput?.value || "").trim();
+    if (!text) return;
+    if (chatSendBtn) chatSendBtn.disabled = true;
+    try {
+      await api("/api/enok/chat/send", {
+        method: "POST",
+        body: JSON.stringify({ message: text })
+      });
+      if (chatInput) chatInput.value = "";
+      await loadEnokChat();
+      if (chatMsgsEl) chatMsgsEl.scrollTop = chatMsgsEl.scrollHeight;
+    } catch (err) {
+      alert(err.message || "Gagal mengirim pesan.");
+    } finally {
+      if (chatSendBtn) chatSendBtn.disabled = false;
     }
   });
 

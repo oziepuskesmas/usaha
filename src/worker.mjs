@@ -122,7 +122,18 @@ export default {
         request.headers.forEach((v, k) => {
           reqHeaders[k.toLowerCase()] = v;
         });
-        await handleEnokApi({ env, req: { method, headers: reqHeaders }, res: resShim, urlObj, method, body });
+        await handleEnokApi({
+          env,
+          req: { method, headers: reqHeaders },
+          res: resShim,
+          urlObj,
+          method,
+          body,
+          telegramConfig: {
+            botToken: env.TELEGRAM_BOT_TOKEN || "",
+            chatId: env.TELEGRAM_CHAT_ID || ""
+          }
+        });
         return new Response(respBody, { status: statusCode, headers: respHeaders });
       }
 

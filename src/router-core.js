@@ -1685,6 +1685,16 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     `).all();
     const convs = [];
     for (const r of rows) {
+      let labelName = r.tenant_name;
+      if (String(r.tenant_id || "").startsWith("enok_")) {
+        const enokUid = Number(String(r.tenant_id).slice(5));
+        if (enokUid) {
+          try {
+            const eu = await db.prepare("SELECT full_name, username, institution_name FROM enok_users WHERE id = ? LIMIT 1").get(enokUid);
+            if (eu) labelName = `[ENOK] ${eu.institution_name || eu.full_name || eu.username}`;
+          } catch (_) {}
+        }
+      }
       const lastMsg = await db.prepare(`
         SELECT message, sender_role, sender_name, created_at
         FROM chat_messages
@@ -1693,7 +1703,7 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       `).get(r.tenant_id);
       convs.push({
         tenant_id: r.tenant_id,
-        tenant_name: r.tenant_name,
+        tenant_name: labelName,
         faskes_code: r.faskes_code,
         total_messages: Number(r.total_messages || 0),
         last_at: r.last_at,
