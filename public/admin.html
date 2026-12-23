@@ -284,6 +284,13 @@
             <span class="tab-btn-label">Kontrol Akses</span>
           </span>
         </button>
+        <button class="tab-btn" data-tab="accounts" type="button" title="Manajemen Akun">
+          <span class="tab-btn-main">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="tab-btn-label">Manajemen Akun</span>
+          </span>
+          <span class="nav-count" id="nav-accounts-count" hidden>0</span>
+        </button>
         <button class="tab-btn" data-tab="orders" type="button" title="Persetujuan Order">
           <span class="tab-btn-main">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
@@ -939,6 +946,76 @@
           </div>
         </section>
 
+        <!-- Tab Manajemen Akun Global (Global / ENCO / ENOK) -->
+        <section id="tab-accounts" class="panel-card" hidden>
+          <div class="enok-head-bar">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 style="margin:0;">Manajemen Akun Global</h3>
+                <span class="badge" style="background:rgba(139,92,246,0.16);border:1px solid rgba(167,139,250,0.42);color:#c4b5fd;">Global · ENCO · ENOK</span>
+              </div>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Kelola seluruh akun Superadmin/Admin global, pengguna ENCO, dan pengguna ENOK dari satu tempat.</p>
+            </div>
+            <button type="button" id="btn-accounts-refresh" class="btn btn-primary btn-sm">↻ Refresh Akun</button>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom: 16px;">
+            <div class="kpi-card">
+              <div class="stat-label">Total Semua Akun</div>
+              <div class="stat-value" id="gacc-total">0</div>
+              <div class="kpi-sub">Seluruh ekosistem Tokozie</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Akun Global (Admin)</div>
+              <div class="stat-value" id="gacc-global" style="color:#c4b5fd;">0</div>
+              <div class="kpi-sub">Superadmin &amp; Admin</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Akun ENCO</div>
+              <div class="stat-value" id="gacc-enco" style="color:#38bdf8;">0</div>
+              <div class="kpi-sub">Entry CKG Otomatis</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Akun ENOK</div>
+              <div class="stat-value" id="gacc-enok" style="color:#34d399;">0</div>
+              <div class="kpi-sub">Entry Otomatis ASIK</div>
+            </div>
+          </div>
+
+          <div class="cp-toolbar" style="margin-bottom: 12px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="gacc-scope" class="select" style="width:160px;">
+                <option value="ALL">Semua Aplikasi</option>
+                <option value="GLOBAL">Global (Admin)</option>
+                <option value="ENCO">ENCO Saja</option>
+                <option value="ENOK">ENOK Saja</option>
+              </select>
+              <input id="gacc-q" class="input" style="width:260px;" placeholder="Cari nama, email, username, role..." />
+              <button type="button" id="btn-gacc-filter" class="btn btn-secondary btn-sm">Cari</button>
+            </div>
+          </div>
+
+          <div id="gacc-toast" class="alert" hidden style="margin-bottom:12px;"></div>
+
+          <div class="table-wrap" style="margin-top:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aplikasi</th>
+                  <th>Nama / Instansi</th>
+                  <th>Email / Username</th>
+                  <th>Role</th>
+                  <th>Paket &amp; Status</th>
+                  <th>Aksi Kontrol</th>
+                </tr>
+              </thead>
+              <tbody id="gacc-tbody">
+                <tr><td colspan="6" class="empty-state">Memuat daftar akun...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- Tab Kontrol Akses (Buka / Tutup Pendaftaran & Login ENCO & ENOK) -->
         <section id="tab-access" class="panel-card" hidden>
           <div class="enok-head-bar">
@@ -1411,6 +1488,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=23"></script>
+  <script src="/admin.js?v=24"></script>
 </body>
 </html>

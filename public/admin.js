@@ -21,7 +21,8 @@ const ADMIN_TAB_TITLES = {
   redeem: "Global · Kode Redeem (ENCO & ENOK)",
   announce: "Global · Pengumuman (ENCO & ENOK)",
   enok: "ENOK · Kontrol & Pantau Imunisasi",
-  access: "Global · Kontrol Akses Pendaftaran & Login"
+  access: "Global · Kontrol Akses Pendaftaran & Login",
+  accounts: "Global · Manajemen Akun (Global, ENCO & ENOK)"
 };
 
 function esc(val) {
@@ -76,12 +77,12 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce", "enok", "access"].forEach(t => {
+  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce", "enok", "access", "accounts"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
   const encoKpi = document.getElementById("enco-kpi-strip");
-  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts");
   document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
   document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
   document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
@@ -101,6 +102,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     if (target === "announce") loadAnnouncements();
     if (target === "enok") loadEnokAdmin();
     if (target === "access") loadAccessControls();
+    if (target === "accounts") loadGlobalAccounts();
   });
 });
 
@@ -463,11 +465,117 @@ document.getElementById("global-ann-form")?.addEventListener("submit", async (e)
   if (ok) { e.target.reset(); if (typeof loadAnnouncements === "function") loadAnnouncements(); }
 });
 
+// ---- Global Account Management (Global + ENCO + ENOK) ----
+function showGaccToast(msg, isErr = false) {
+  const el = document.getElementById("gacc-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "alert " + (isErr ? "alert-err" : "alert-ok");
+  el.hidden = false;
+  setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+async function loadGlobalAccounts() {
+  const scope = document.getElementById("gacc-scope")?.value || "ALL";
+  const q = (document.getElementById("gacc-q")?.value || "").trim();
+  const params = new URLSearchParams();
+  if (scope) params.set("scope", scope);
+  if (q) params.set("q", q);
+
+  const { ok, data } = await apiFetch("/api/enok/admin/global/accounts?" + params.toString());
+  if (!ok || !data?.success) return;
+
+  const s = data.summary || {};
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
+  set("gacc-total", s.total);
+  set("gacc-global", s.global);
+  set("gacc-enco", s.enco);
+  set("gacc-enok", s.enok);
+  const navCnt = document.getElementById("nav-accounts-count");
+  if (navCnt) {
+    navCnt.textContent = String(s.total || 0);
+    navCnt.hidden = !s.total;
+  }
+
+  const tbody = document.getElementById("gacc-tbody");
+  if (!tbody) return;
+  const rows = data.accounts || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Tidak ada akun yang cocok.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(a => {
+    const appBadge = a.appScope === "GLOBAL"
+      ? `<span class="badge" style="background:rgba(139,92,246,0.18);border:1px solid rgba(167,139,250,0.45);color:#c4b5fd;">GLOBAL</span>`
+      : (a.appScope === "ENOK"
+        ? `<span class="badge" style="background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.42);color:#34d399;">ENOK</span>`
+        : `<span class="badge badge-plus">ENCO</span>`);
+    const stCls = a.status === "ACTIVE" ? "badge-pro" : (a.status === "SUSPENDED" ? "badge-err" : "badge-warn");
+    const toggleTarget = a.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+    const toggleLabel = a.status === "SUSPENDED" ? "Aktifkan" : "Nonaktifkan";
+    const expStr = a.expiresAt ? ` · s/d ${new Date(a.expiresAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}` : "";
+    const ident = [a.email, a.username ? `@${a.username}` : ""].filter(Boolean).join(" · ");
+    return `
+      <tr>
+        <td>${appBadge}</td>
+        <td><strong>${esc(a.displayName)}</strong>${a.fullName && a.fullName !== a.displayName ? `<div style="font-size:11px;color:var(--p-muted);">${esc(a.fullName)}</div>` : ""}</td>
+        <td><span style="font-size:12.5px;">${esc(ident || "-")}</span></td>
+        <td>
+          <select class="select" style="width:130px;padding:4px 8px;font-size:11.5px;min-height:28px;" data-gacc-role="${esc(a.id)}" data-gacc-src="${esc(a.source)}">
+            <option value="SUPERADMIN" ${a.role === "SUPERADMIN" ? "selected" : ""}>SUPERADMIN</option>
+            <option value="ADMIN" ${a.role === "ADMIN" ? "selected" : ""}>ADMIN</option>
+            <option value="TENANT_ADMIN" ${a.role === "TENANT_ADMIN" ? "selected" : ""}>TENANT_ADMIN</option>
+            <option value="USER" ${a.role === "USER" ? "selected" : ""}>USER</option>
+          </select>
+        </td>
+        <td>
+          <span class="badge ${stCls}">${esc(a.status)}</span>
+          <div style="font-size:11px;color:var(--p-muted);margin-top:3px;">${esc(a.planLabel)}${esc(expStr)}</div>
+        </td>
+        <td>
+          <button type="button" class="btn ${a.status === "SUSPENDED" ? "btn-primary enok-btn-emerald" : "btn-danger"} btn-sm" data-gacc-toggle="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-next="${toggleTarget}">${toggleLabel}</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("[data-gacc-role]").forEach(sel => {
+    sel.addEventListener("change", async () => {
+      const res = await apiFetch("/api/enok/admin/global/accounts/role", {
+        method: "POST",
+        body: JSON.stringify({ source: sel.dataset.gaccSrc, id: sel.dataset.gaccRole, role: sel.value })
+      });
+      if (res.ok) { showGaccToast(res.data?.message || "Role diperbarui."); loadGlobalAccounts(); }
+      else { showGaccToast(res.data?.error || "Gagal ubah role.", true); loadGlobalAccounts(); }
+    });
+  });
+
+  tbody.querySelectorAll("[data-gacc-toggle]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const res = await apiFetch("/api/enok/admin/global/accounts/status", {
+        method: "POST",
+        body: JSON.stringify({ source: btn.dataset.gaccSrc, id: btn.dataset.gaccToggle, status: btn.dataset.gaccNext })
+      });
+      if (res.ok) { showGaccToast(res.data?.message || "Status diperbarui."); loadGlobalAccounts(); }
+      else { showGaccToast(res.data?.error || "Gagal ubah status.", true); }
+    });
+  });
+}
+
+document.getElementById("btn-accounts-refresh")?.addEventListener("click", loadGlobalAccounts);
+document.getElementById("btn-gacc-filter")?.addEventListener("click", loadGlobalAccounts);
+document.getElementById("gacc-scope")?.addEventListener("change", loadGlobalAccounts);
+document.getElementById("gacc-q")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") loadGlobalAccounts();
+});
+
 // Muat ringkasan ENOK & kontrol akses di latar belakang agar badge & kartu ekosistem langsung live
 setTimeout(() => {
   loadEnokAdmin().catch(() => {});
   loadAccessControls().catch(() => {});
   loadGlobalEnokRevenue().catch(() => {});
+  loadGlobalAccounts().catch(() => {});
 }, 350);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {

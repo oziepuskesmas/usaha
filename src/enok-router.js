@@ -367,6 +367,144 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
       return json(res, 201, { success: true, message: `Pengumuman (${appScope}) berhasil dipublikasikan.` });
     }
 
+    // Unified Global Account Management (GLOBAL Superadmin/Admin + ENCO + ENOK)
+    if (method === "GET" && pathname === "/api/enok/admin/global/accounts") {
+      const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
+      const scopeFilter = String(urlObj.searchParams.get("scope") || "ALL").toUpperCase();
+
+      const encoRes = await env.DB
+        .prepare(`
+          SELECT u.id, u.email, u.full_name, u.role, u.is_active, u.created_at,
+                 t.id AS tenant_id, t.name AS tenant_name, t.plan, t.status AS tenant_status, t.expires_at
+          FROM users u
+          LEFT JOIN tenants t ON t.id = u.tenant_id
+          ORDER BY u.created_at DESC
+          LIMIT 300
+        `)
+        .all();
+
+      const enokRes = await env.DB
+        .prepare(`
+          SELECT id, username, email, full_name, institution_name, role, status, plan_label, expires_at, created_at
+          FROM enok_users
+          ORDER BY id DESC
+          LIMIT 300
+        `)
+        .all();
+
+      const allAccounts = [];
+      let countGlobal = 0;
+      let countEnco = 0;
+      let countEnok = 0;
+
+      for (const u of (encoRes?.results || [])) {
+        const rUpper = String(u.role || "").toUpperCase();
+        const isGlobal = rUpper === "SUPERADMIN" || rUpper === "ADMIN";
+        const appScope = isGlobal ? "GLOBAL" : "ENCO";
+        if (isGlobal) countGlobal++; else countEnco++;
+        allAccounts.push({
+          source: "ENCO_USERS",
+          id: String(u.id),
+          tenantId: u.tenant_id || "",
+          appScope,
+          displayName: u.tenant_name || u.full_name || u.email,
+          fullName: u.full_name || "",
+          username: "",
+          email: u.email || "",
+          role: rUpper || "USER",
+          status: Number(u.is_active) === 1 ? (u.tenant_status || "ACTIVE") : "SUSPENDED",
+          planLabel: isGlobal ? "All-Access" : (u.plan || "TRIAL"),
+          expiresAt: u.expires_at || null,
+          createdAt: u.created_at || null
+        });
+      }
+
+      for (const e of (enokRes?.results || [])) {
+        countEnok++;
+        allAccounts.push({
+          source: "ENOK_USERS",
+          id: String(e.id),
+          tenantId: "",
+          appScope: "ENOK",
+          displayName: e.institution_name || e.full_name || e.username,
+          fullName: e.full_name || "",
+          username: e.username || "",
+          email: e.email || "",
+          role: String(e.role || "USER").toUpperCase(),
+          status: String(e.status || "ACTIVE").toUpperCase(),
+          planLabel: e.plan_label || "Trial",
+          expiresAt: e.expires_at || null,
+          createdAt: e.created_at || null
+        });
+      }
+
+      const filtered = allAccounts.filter((a) => {
+        if (scopeFilter !== "ALL" && a.appScope !== scopeFilter) return false;
+        if (!q) return true;
+        return (
+          a.displayName.toLowerCase().includes(q) ||
+          a.fullName.toLowerCase().includes(q) ||
+          a.username.toLowerCase().includes(q) ||
+          a.email.toLowerCase().includes(q) ||
+          a.role.toLowerCase().includes(q)
+        );
+      });
+
+      return json(res, 200, {
+        success: true,
+        summary: {
+          total: allAccounts.length,
+          global: countGlobal,
+          enco: countEnco,
+          enok: countEnok
+        },
+        accounts: filtered
+      });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/accounts/status") {
+      const source = String(body.source || "").toUpperCase();
+      const id = String(body.id || "").trim();
+      const nextStatus = String(body.status || "ACTIVE").toUpperCase() === "SUSPENDED" ? "SUSPENDED" : "ACTIVE";
+      if (!id) return json(res, 400, { success: false, error: "ID akun wajib diisi." });
+
+      if (source === "ENCO_USERS") {
+        if (id === String(admin.id) && nextStatus === "SUSPENDED") {
+          return json(res, 400, { success: false, error: "Tidak bisa menonaktifkan akun Anda sendiri." });
+        }
+        const activeFlag = nextStatus === "ACTIVE" ? 1 : 0;
+        await env.DB.prepare("UPDATE users SET is_active = ? WHERE id = ?").bind(activeFlag, id).run();
+        return json(res, 200, { success: true, message: `Status akun diperbarui menjadi ${nextStatus}.` });
+      }
+      if (source === "ENOK_USERS") {
+        await env.DB.prepare("UPDATE enok_users SET status = ?, updated_at = datetime('now') WHERE id = ?").bind(nextStatus, Number(id)).run();
+        return json(res, 200, { success: true, message: `Status akun ENOK diperbarui menjadi ${nextStatus}.` });
+      }
+      return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/accounts/role") {
+      const source = String(body.source || "").toUpperCase();
+      const id = String(body.id || "").trim();
+      const nextRole = String(body.role || "USER").toUpperCase();
+      const allowedRoles = ["SUPERADMIN", "ADMIN", "TENANT_ADMIN", "USER"];
+      if (!id || !allowedRoles.includes(nextRole)) {
+        return json(res, 400, { success: false, error: "ID atau role tidak valid." });
+      }
+      if (source === "ENCO_USERS") {
+        if (id === String(admin.id) && nextRole !== "SUPERADMIN" && nextRole !== "ADMIN") {
+          return json(res, 400, { success: false, error: "Tidak bisa menurunkan role akun Anda sendiri." });
+        }
+        await env.DB.prepare("UPDATE users SET role = ? WHERE id = ?").bind(nextRole, id).run();
+        return json(res, 200, { success: true, message: `Role akun diperbarui menjadi ${nextRole}.` });
+      }
+      if (source === "ENOK_USERS") {
+        await env.DB.prepare("UPDATE enok_users SET role = ?, updated_at = datetime('now') WHERE id = ?").bind(nextRole, Number(id)).run();
+        return json(res, 200, { success: true, message: `Role akun ENOK diperbarui menjadi ${nextRole}.` });
+      }
+      return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
+    }
+
     if (method === "GET" && pathname === "/api/enok/admin/overview") {
       const today = normalizeDateIso("");
       const uStats = await env.DB
