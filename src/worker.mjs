@@ -186,10 +186,14 @@ export default {
     }
 
     // Serve static assets from ./public with clean URL routes
+    // Jangan rewrite /<slug> -> /<slug>.html: html_handling default membalas 307 balik ke /<slug> (ERR_TOO_MANY_REDIRECTS).
     const CLEAN_ROUTES = new Set(["/dashboard", "/syarat-ketentuan", "/refund-policy", "/faq", "/kontak"]);
     if (CLEAN_ROUTES.has(urlObj.pathname)) {
+      return env.ASSETS.fetch(request);
+    }
+    if (urlObj.pathname.endsWith("/") && CLEAN_ROUTES.has(urlObj.pathname.slice(0, -1))) {
       const mapped = new URL(urlObj);
-      mapped.pathname = `${urlObj.pathname}.html`;
+      mapped.pathname = urlObj.pathname.slice(0, -1);
       return env.ASSETS.fetch(new Request(mapped.toString(), request));
     }
 
