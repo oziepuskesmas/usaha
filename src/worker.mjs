@@ -93,7 +93,7 @@ export default {
         },
         emailConfig: {
           resendApiKey: env.RESEND_API_KEY || "",
-          fromEmail: env.RESEND_FROM_EMAIL || "ENCO <noreply@enco.web.id>"
+          fromEmail: env.RESEND_FROM_EMAIL || "Tokozie <noreply@tokozie.web.id>"
         },
         paymentGateway: createIpaymuGateway({
           va: env.IPAYMU_VA,

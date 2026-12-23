@@ -86,7 +86,7 @@ function createRouter(deps = {}) {
       return sendOtpEmail({ toEmail, otpCode, puskesmasName });
     }
     const apiKey = String(emailConfig.resendApiKey || "").trim();
-    const fromEmail = String(emailConfig.fromEmail || "ENCO <noreply@enco.web.id>").trim();
+    const fromEmail = String(emailConfig.fromEmail || "Tokozie <noreply@tokozie.web.id>").trim();
     if (!apiKey) return { ok: false, error: "RESEND_API_KEY belum dikonfigurasi." };
 
     const safeName = String(puskesmasName || "Pengguna ENCO")
