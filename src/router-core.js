@@ -583,6 +583,15 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
   // ── 2. Public: Register Puskesmas / Rumah Sakit / Personal ──────────────
   if (method === "POST" && pathname === "/api/saas/auth/register") {
+    try {
+      const encoAccess = await db.prepare("SELECT allow_register, notice_message FROM app_access_controls WHERE app_key = 'enco' LIMIT 1").get();
+      if (encoAccess && Number(encoAccess.allow_register) === 0) {
+        return sendJson(res, 403, {
+          success: false,
+          error: String(encoAccess.notice_message || "").trim() || "Pendaftaran ENCO sedang ditutup sementara."
+        });
+      }
+    } catch (_) {}
     const accountType = String(body.account_type || "INSTANSI").toUpperCase() === "PERSONAL" ? "PERSONAL" : "INSTANSI";
     const instansiType = accountType === "INSTANSI"
       ? (String(body.instansi_type || "PUSKESMAS").toUpperCase() === "RUMAH_SAKIT" ? "RUMAH_SAKIT" : "PUSKESMAS")
@@ -944,6 +953,18 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const user = await db.prepare("SELECT * FROM users WHERE email = ? AND is_active = 1").get(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       return sendJson(res, 401, { success: false, error: "Email atau password salah." });
+    }
+    const roleUpper = String(user.role || "").toUpperCase();
+    if (roleUpper !== "SUPERADMIN" && roleUpper !== "ADMIN") {
+      try {
+        const encoAccess = await db.prepare("SELECT allow_login, notice_message FROM app_access_controls WHERE app_key = 'enco' LIMIT 1").get();
+        if (encoAccess && Number(encoAccess.allow_login) === 0) {
+          return sendJson(res, 403, {
+            success: false,
+            error: String(encoAccess.notice_message || "").trim() || "Login ENCO sedang ditutup sementara untuk pemeliharaan."
+          });
+        }
+      } catch (_) {}
     }
 
     const tenant = await db.prepare("SELECT * FROM tenants WHERE id = ?").get(user.tenant_id);

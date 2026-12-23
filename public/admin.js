@@ -20,7 +20,8 @@ const ADMIN_TAB_TITLES = {
   bans: "ENCO — Blokir & Ban",
   redeem: "ENCO — Kode Redeem",
   announce: "ENCO — Pengumuman",
-  enok: "ENOK — Kontrol & Pantau Imunisasi"
+  enok: "ENOK — Kontrol & Pantau Imunisasi",
+  access: "Tokozie — Kontrol Akses Pendaftaran & Login"
 };
 
 function esc(val) {
@@ -75,12 +76,17 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce", "enok"].forEach(t => {
+  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce", "enok", "access"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
+  const encoKpi = document.getElementById("enco-kpi-strip");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access");
+  document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
+  document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
+  document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
   const hdrTitle = document.getElementById("hdr-admin-section");
-  if (hdrTitle) hdrTitle.textContent = ADMIN_TAB_TITLES[target] || "Superadmin Control Panel";
+  if (hdrTitle) hdrTitle.textContent = ADMIN_TAB_TITLES[target] || "Tokozie Admin";
 }
 
 document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -93,6 +99,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     if (target === "redeem") loadRedeemCodes();
     if (target === "announce") loadAnnouncements();
     if (target === "enok") loadEnokAdmin();
+    if (target === "access") loadAccessControls();
   });
 });
 
@@ -230,7 +237,7 @@ document.getElementById("btn-enok-admin-refresh")?.addEventListener("click", () 
 document.getElementById("btn-enok-sub-users")?.addEventListener("click", () => {
   document.getElementById("enok-sub-users").hidden = false;
   document.getElementById("enok-sub-entries").hidden = true;
-  document.getElementById("btn-enok-sub-users").className = "btn btn-primary btn-sm";
+  document.getElementById("btn-enok-sub-users").className = "btn btn-primary btn-sm enok-btn-emerald";
   document.getElementById("btn-enok-sub-entries").className = "btn btn-secondary btn-sm";
   loadEnokAdmin();
 });
@@ -238,20 +245,110 @@ document.getElementById("btn-enok-sub-entries")?.addEventListener("click", () =>
   document.getElementById("enok-sub-users").hidden = true;
   document.getElementById("enok-sub-entries").hidden = false;
   document.getElementById("btn-enok-sub-users").className = "btn btn-secondary btn-sm";
-  document.getElementById("btn-enok-sub-entries").className = "btn btn-primary btn-sm";
+  document.getElementById("btn-enok-sub-entries").className = "btn btn-primary btn-sm enok-btn-emerald";
   loadEnokAdminEntries();
 });
 document.getElementById("enok-adm-user-q")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter") loadEnokAdmin();
 });
 document.getElementById("btn-enok-adm-entry-filter")?.addEventListener("click", loadEnokAdminEntries);
+
+function updateAccessPill(id, isOpen) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = isOpen ? "BUKA" : "TUTUP";
+  el.className = isOpen ? "access-pill-open" : "access-pill-closed";
+}
+
+function showAccessToast(msg, isErr = false) {
+  const el = document.getElementById("access-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "alert " + (isErr ? "alert-err" : "alert-ok");
+  el.hidden = false;
+  setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+function applyAccessControlsToUI(controls) {
+  if (!controls) return;
+  const enco = controls.enco || {};
+  const enok = controls.enok || {};
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v !== false; };
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v || ""); };
+
+  setVal("chk-enco-reg", enco.allowRegister);
+  setVal("chk-enco-login", enco.allowLogin);
+  setTxt("msg-enco-notice", enco.noticeMessage);
+  updateAccessPill("lbl-enco-reg", enco.allowRegister !== false);
+  updateAccessPill("lbl-enco-login", enco.allowLogin !== false);
+
+  setVal("chk-enok-reg", enok.allowRegister);
+  setVal("chk-enok-login", enok.allowLogin);
+  setTxt("msg-enok-notice", enok.noticeMessage);
+  updateAccessPill("lbl-enok-reg", enok.allowRegister !== false);
+  updateAccessPill("lbl-enok-login", enok.allowLogin !== false);
+
+  const sub = document.getElementById("eco-access-sub");
+  if (sub) {
+    const closed = [
+      enco.allowRegister === false ? "Daftar ENCO" : "",
+      enco.allowLogin === false ? "Login ENCO" : "",
+      enok.allowRegister === false ? "Daftar ENOK" : "",
+      enok.allowLogin === false ? "Login ENOK" : ""
+    ].filter(Boolean);
+    sub.textContent = closed.length ? `Ditutup: ${closed.join(", ")}` : "Semua Pendaftaran & Login Dibuka";
+  }
+}
+
+async function loadAccessControls() {
+  const { ok, data } = await apiFetch("/api/enok/admin/access-controls");
+  if (ok && data?.controls) {
+    applyAccessControlsToUI(data.controls);
+  }
+}
+
+async function saveAccessControl(appKey) {
+  const payload = {
+    appKey,
+    allowRegister: Boolean(document.getElementById(`chk-${appKey}-reg`)?.checked),
+    allowLogin: Boolean(document.getElementById(`chk-${appKey}-login`)?.checked),
+    noticeMessage: (document.getElementById(`msg-${appKey}-notice`)?.value || "").trim()
+  };
+  const { ok, data } = await apiFetch("/api/enok/admin/access-controls", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+  if (ok && data?.controls) {
+    applyAccessControlsToUI(data.controls);
+    showAccessToast(`Pengaturan akses ${appKey.toUpperCase()} berhasil disimpan.`);
+  } else {
+    showAccessToast(data?.error || "Gagal menyimpan pengaturan akses.", true);
+  }
+}
+
+["enco-reg", "enco-login", "enok-reg", "enok-login"].forEach(key => {
+  document.getElementById(`chk-${key}`)?.addEventListener("change", (e) => {
+    updateAccessPill(`lbl-${key}`, Boolean(e.target.checked));
+  });
+});
+document.getElementById("btn-save-access-enco")?.addEventListener("click", () => saveAccessControl("enco"));
+document.getElementById("btn-save-access-enok")?.addEventListener("click", () => saveAccessControl("enok"));
+document.getElementById("btn-access-refresh")?.addEventListener("click", () => loadAccessControls());
+
 document.getElementById("eco-card-enco")?.addEventListener("click", () => switchAdminTab("tenants"));
 document.getElementById("eco-card-enok")?.addEventListener("click", () => {
   switchAdminTab("enok");
   loadEnokAdmin();
 });
-// Muat ringkasan ENOK di latar belakang agar kartu ekosistem & badge sidebar langsung aktif
-setTimeout(() => { loadEnokAdmin().catch(() => {}); }, 350);
+document.getElementById("eco-card-access")?.addEventListener("click", () => {
+  switchAdminTab("access");
+  loadAccessControls();
+});
+// Muat ringkasan ENOK & kontrol akses di latar belakang agar badge & kartu ekosistem langsung live
+setTimeout(() => {
+  loadEnokAdmin().catch(() => {});
+  loadAccessControls().catch(() => {});
+}, 350);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {
   switchAdminTab("tenants");

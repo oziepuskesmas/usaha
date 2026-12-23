@@ -1,5 +1,7 @@
 const securityPkg = require("./security.js");
+const accessCtrlPkg = require("./access-controls.js");
 const { hashPassword, verifyPassword, signJwt, verifyJwt, parseCookies, SESSION_COOKIE_NAME } = securityPkg;
+const { getAppAccess, getAllAppAccess, setAppAccess } = accessCtrlPkg;
 
 const ENOK_PLANS = [
   {
@@ -169,6 +171,25 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
     const admin = await verifySuperadminAccess(env, req);
     if (!admin) {
       return json(res, 403, { success: false, error: "Akses khusus Superadmin / Admin." });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/access-controls") {
+      const controls = await getAllAppAccess(env.DB);
+      return json(res, 200, { success: true, controls });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/access-controls") {
+      const appKey = String(body.appKey || body.app_key || "").toLowerCase();
+      if (appKey !== "enco" && appKey !== "enok") {
+        return json(res, 400, { success: false, error: "appKey harus 'enco' atau 'enok'." });
+      }
+      const updated = await setAppAccess(env.DB, appKey, {
+        allowRegister: body.allowRegister,
+        allowLogin: body.allowLogin,
+        noticeMessage: body.noticeMessage
+      });
+      const controls = await getAllAppAccess(env.DB);
+      return json(res, 200, { success: true, updated, controls, message: `Kontrol akses ${appKey.toUpperCase()} berhasil disimpan.` });
     }
 
     if (method === "GET" && pathname === "/api/enok/admin/overview") {
@@ -359,6 +380,10 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
 
   // POST /api/enok/auth/register
   if (method === "POST" && pathname === "/api/enok/auth/register") {
+    const enokAccess = await getAppAccess(env.DB, "enok");
+    if (!enokAccess.allowRegister) {
+      return json(res, 403, { success: false, error: enokAccess.noticeMessage || "Pendaftaran ENOK sedang ditutup sementara." });
+    }
     const username = String(body.username || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const fullName = String(body.fullName || body.full_name || "").trim();
@@ -483,6 +508,13 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
 
     if (!user || !authenticated) {
       return json(res, 401, { success: false, error: "Username/email atau password salah." });
+    }
+    const roleUpper = String(user.role || "").toUpperCase();
+    if (roleUpper !== "SUPERADMIN" && roleUpper !== "ADMIN") {
+      const enokAccess = await getAppAccess(env.DB, "enok");
+      if (!enokAccess.allowLogin) {
+        return json(res, 403, { success: false, error: enokAccess.noticeMessage || "Login ENOK sedang ditutup sementara untuk pemeliharaan." });
+      }
     }
     if (String(user.status || "").toUpperCase() === "SUSPENDED") {
       return json(res, 403, { success: false, error: "Akun ENOK Anda sedang dinonaktifkan." });
