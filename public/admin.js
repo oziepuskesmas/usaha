@@ -19,7 +19,8 @@ const ADMIN_TAB_TITLES = {
   revenue: "Laporan Pendapatan",
   bans: "Blokir & Ban",
   redeem: "Kode Redeem",
-  announce: "Pengumuman Global & Personal"
+  announce: "Pengumuman Global & Personal",
+  enok: "Kontrol & Pantau ENOK (Imunisasi)"
 };
 
 function esc(val) {
@@ -74,7 +75,7 @@ function switchAdminTab(target) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
-  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce"].forEach(t => {
+  ["tenants", "entries", "orders", "revenue", "bans", "redeem", "announce", "enok"].forEach(t => {
     const el = document.getElementById(`tab-${t}`);
     if (el) el.hidden = t !== target;
   });
@@ -91,8 +92,155 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     if (target === "bans") loadBans();
     if (target === "redeem") loadRedeemCodes();
     if (target === "announce") loadAnnouncements();
+    if (target === "enok") loadEnokAdmin();
   });
 });
+
+async function loadEnokAdmin() {
+  const [ovRes, uRes] = await Promise.all([
+    apiFetch("/api/enok/admin/overview"),
+    apiFetch("/api/enok/admin/users?q=" + encodeURIComponent((document.getElementById("enok-adm-user-q")?.value || "").trim()))
+  ]);
+  if (ovRes.ok && ovRes.data?.overview) {
+    const ov = ovRes.data.overview;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
+    set("enok-adm-users", ov.totalUsers);
+    set("enok-adm-users-sub", `${ov.activeUsers} aktif · ${ov.suspendedUsers} nonaktif`);
+    set("enok-adm-entries", ov.totalEntries);
+    set("enok-adm-entries-sub", `${ov.successEntries} berhasil`);
+    set("enok-adm-today", ov.todayEntries);
+    set("enok-adm-failed-sub", `${ov.failedEntries} gagal`);
+    set("enok-adm-devices", ov.activeDevices);
+    const navCnt = document.getElementById("nav-enok-count");
+    if (navCnt) {
+      navCnt.textContent = String(ov.totalUsers || 0);
+      navCnt.hidden = !ov.totalUsers;
+    }
+  }
+  const tbody = document.getElementById("enok-adm-users-tbody");
+  if (!tbody) return;
+  const users = uRes.data?.users || [];
+  if (!users.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada akun ENOK terdaftar.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = users.map(u => {
+    const expStr = u.expiresAt ? new Date(u.expiresAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "Unlimited";
+    const statusCls = u.status === "ACTIVE" ? "badge-pro" : (u.status === "SUSPENDED" ? "badge-err" : "badge-warn");
+    const toggleTarget = u.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+    const toggleLabel = u.status === "SUSPENDED" ? "Aktifkan" : "Nonaktifkan";
+    return `
+      <tr>
+        <td>
+          <strong>${esc(u.institutionName || u.fullName || u.username)}</strong>
+          <div style="font-size:11.5px;color:var(--p-muted);">${esc(u.accountType)} · ${esc(u.role)}</div>
+        </td>
+        <td>
+          <div><code>${esc(u.username)}</code></div>
+          <div style="font-size:11.5px;color:var(--p-muted);">${esc(u.email)}</div>
+        </td>
+        <td>
+          <div><strong>${esc(u.planLabel)}</strong></div>
+          <div style="font-size:11.5px;color:var(--p-muted);">s/d ${esc(expStr)}</div>
+        </td>
+        <td>
+          <div style="font-size:12px;">${u.totalEntries} entry (${u.successEntries} ok)</div>
+          <div style="font-size:11px;color:var(--p-muted);">${u.activeDevices} perangkat aktif</div>
+        </td>
+        <td><span class="badge ${statusCls}">${esc(u.status)}</span></td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" data-enok-add30="${u.id}">+30 Hr</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-enok-toggle="${u.id}" data-next-status="${toggleTarget}">${toggleLabel}</button>
+            <button type="button" class="btn btn-danger btn-sm" data-enok-del="${u.id}">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("[data-enok-add30]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-enok-add30");
+      await apiFetch(`/api/enok/admin/users/${id}/update`, {
+        method: "POST",
+        body: JSON.stringify({ addDays: 30, status: "ACTIVE" })
+      });
+      loadEnokAdmin();
+    });
+  });
+  tbody.querySelectorAll("[data-enok-toggle]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-enok-toggle");
+      const nextStatus = btn.getAttribute("data-next-status");
+      await apiFetch(`/api/enok/admin/users/${id}/update`, {
+        method: "POST",
+        body: JSON.stringify({ status: nextStatus })
+      });
+      loadEnokAdmin();
+    });
+  });
+  tbody.querySelectorAll("[data-enok-del]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Hapus akun ENOK ini beserta seluruh rekam datanya?")) return;
+      const id = btn.getAttribute("data-enok-del");
+      await apiFetch(`/api/enok/admin/users/${id}`, { method: "DELETE" });
+      loadEnokAdmin();
+    });
+  });
+}
+
+async function loadEnokAdminEntries() {
+  const status = document.getElementById("enok-adm-entry-status")?.value || "";
+  const q = (document.getElementById("enok-adm-entry-q")?.value || "").trim();
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (q) params.set("q", q);
+  const { ok, data } = await apiFetch("/api/enok/admin/entries?" + params.toString());
+  const tbody = document.getElementById("enok-adm-entries-tbody");
+  if (!tbody) return;
+  const rows = (ok && data?.entries) ? data.entries : [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada rekam entry ENOK.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const bCls = r.status === "SUCCESS" ? "badge-pro" : (r.status === "FAILED" ? "badge-err" : "badge-warn");
+    return `
+      <tr>
+        <td style="white-space:nowrap;">${esc(r.entryDate)}</td>
+        <td><strong>${esc(r.accountLabel)}</strong><div style="font-size:11px;color:var(--p-muted);">@${esc(r.username)}</div></td>
+        <td><strong>${esc(r.patientName)}</strong><div style="font-size:11px;color:var(--p-muted);">${esc(r.nik || "-")}</div></td>
+        <td>${esc(r.posName || "-")}</td>
+        <td>${esc(r.vaccineName || "-")}<div style="font-size:11px;color:var(--p-muted);">Batch: ${esc(r.batchNo || "-")}</div></td>
+        <td><span class="badge ${bCls}">${esc(r.status)}</span></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+document.getElementById("btn-enok-admin-refresh")?.addEventListener("click", () => {
+  loadEnokAdmin();
+  if (!document.getElementById("enok-sub-entries")?.hidden) loadEnokAdminEntries();
+});
+document.getElementById("btn-enok-sub-users")?.addEventListener("click", () => {
+  document.getElementById("enok-sub-users").hidden = false;
+  document.getElementById("enok-sub-entries").hidden = true;
+  document.getElementById("btn-enok-sub-users").className = "btn btn-primary btn-sm";
+  document.getElementById("btn-enok-sub-entries").className = "btn btn-secondary btn-sm";
+  loadEnokAdmin();
+});
+document.getElementById("btn-enok-sub-entries")?.addEventListener("click", () => {
+  document.getElementById("enok-sub-users").hidden = true;
+  document.getElementById("enok-sub-entries").hidden = false;
+  document.getElementById("btn-enok-sub-users").className = "btn btn-secondary btn-sm";
+  document.getElementById("btn-enok-sub-entries").className = "btn btn-primary btn-sm";
+  loadEnokAdminEntries();
+});
+document.getElementById("enok-adm-user-q")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") loadEnokAdmin();
+});
+document.getElementById("btn-enok-adm-entry-filter")?.addEventListener("click", loadEnokAdminEntries);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {
   switchAdminTab("tenants");

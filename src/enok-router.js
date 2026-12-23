@@ -1,5 +1,5 @@
 const securityPkg = require("./security.js");
-const { hashPassword, verifyPassword, signJwt, verifyJwt } = securityPkg;
+const { hashPassword, verifyPassword, signJwt, verifyJwt, parseCookies, SESSION_COOKIE_NAME } = securityPkg;
 
 const ENOK_PLANS = [
   {
@@ -129,8 +129,229 @@ function makeDedupKey(item) {
   return parts.join("|").slice(0, 160);
 }
 
+async function verifySuperadminAccess(env, req) {
+  let token = getBearerToken(req);
+  if (!token) {
+    const cookies = parseCookies(req?.headers?.cookie || "");
+    token = String(cookies[SESSION_COOKIE_NAME] || "").trim();
+  }
+  if (!token) return null;
+  const decoded = verifyJwt(token);
+  if (!decoded) return null;
+
+  // Token ENCO superadmin (userId) atau token ENOK superadmin (scope=enok & role=SUPERADMIN/ADMIN)
+  if (decoded.userId) {
+    const saasUser = await env.DB
+      .prepare("SELECT id, email, full_name, role, is_active FROM users WHERE id = ? AND is_active = 1 LIMIT 1")
+      .bind(String(decoded.userId))
+      .first();
+    if (saasUser && ["SUPERADMIN", "ADMIN"].includes(String(saasUser.role || "").toUpperCase())) {
+      return saasUser;
+    }
+  }
+  if (decoded.scope === "enok" && decoded.uid && ["SUPERADMIN", "ADMIN"].includes(String(decoded.role || "").toUpperCase())) {
+    const enokUser = await env.DB
+      .prepare("SELECT id, email, full_name, role FROM enok_users WHERE id = ? LIMIT 1")
+      .bind(Number(decoded.uid))
+      .first();
+    if (enokUser && ["SUPERADMIN", "ADMIN"].includes(String(enokUser.role || "").toUpperCase())) {
+      return enokUser;
+    }
+  }
+  return null;
+}
+
 async function handleEnokApi({ env, req, res, urlObj, method, body }) {
   const pathname = urlObj.pathname;
+
+  // ---- Admin / Superadmin Control Endpoints (/api/enok/admin/*) ----
+  if (pathname.startsWith("/api/enok/admin/")) {
+    const admin = await verifySuperadminAccess(env, req);
+    if (!admin) {
+      return json(res, 403, { success: false, error: "Akses khusus Superadmin / Admin." });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/overview") {
+      const today = normalizeDateIso("");
+      const uStats = await env.DB
+        .prepare(`
+          SELECT
+            COUNT(*) AS total_users,
+            SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) AS active_users,
+            SUM(CASE WHEN status = 'SUSPENDED' THEN 1 ELSE 0 END) AS suspended_users
+          FROM enok_users
+        `)
+        .first();
+      const eStats = await env.DB
+        .prepare(`
+          SELECT
+            COUNT(*) AS total_entries,
+            SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END) AS success_entries,
+            SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed_entries,
+            SUM(CASE WHEN entry_date = ? THEN 1 ELSE 0 END) AS today_entries
+          FROM enok_entries
+        `)
+        .bind(today)
+        .first();
+      const dStats = await env.DB
+        .prepare("SELECT COUNT(*) AS active_devices FROM enok_devices WHERE is_active = 1")
+        .first();
+
+      return json(res, 200, {
+        success: true,
+        overview: {
+          totalUsers: Number(uStats?.total_users || 0),
+          activeUsers: Number(uStats?.active_users || 0),
+          suspendedUsers: Number(uStats?.suspended_users || 0),
+          totalEntries: Number(eStats?.total_entries || 0),
+          successEntries: Number(eStats?.success_entries || 0),
+          failedEntries: Number(eStats?.failed_entries || 0),
+          todayEntries: Number(eStats?.today_entries || 0),
+          activeDevices: Number(dStats?.active_devices || 0)
+        }
+      });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/users") {
+      const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
+      const where = [];
+      const binds = [];
+      if (q) {
+        where.push("(LOWER(u.username) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(u.full_name) LIKE ? OR LOWER(u.institution_name) LIKE ?)");
+        const like = `%${q}%`;
+        binds.push(like, like, like, like);
+      }
+      const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      const rows = await env.DB
+        .prepare(`
+          SELECT
+            u.*,
+            (SELECT COUNT(*) FROM enok_entries e WHERE e.user_id = u.id) AS total_entries,
+            (SELECT COUNT(*) FROM enok_entries e WHERE e.user_id = u.id AND e.status = 'SUCCESS') AS success_entries,
+            (SELECT COUNT(*) FROM enok_devices d WHERE d.user_id = u.id AND d.is_active = 1) AS active_devices
+          FROM enok_users u
+          ${whereSql}
+          ORDER BY u.id DESC
+          LIMIT 200
+        `)
+        .bind(...binds)
+        .all();
+
+      return json(res, 200, {
+        success: true,
+        users: (rows?.results || []).map((r) => ({
+          ...sanitizeUser(r),
+          totalEntries: Number(r.total_entries || 0),
+          successEntries: Number(r.success_entries || 0),
+          activeDevices: Number(r.active_devices || 0)
+        }))
+      });
+    }
+
+    if (method === "POST" && pathname.startsWith("/api/enok/admin/users/") && pathname.endsWith("/update")) {
+      const idPart = pathname.slice("/api/enok/admin/users/".length, -"/update".length);
+      const targetId = Number(idPart);
+      if (!targetId) return json(res, 400, { success: false, error: "ID user tidak valid." });
+
+      const existing = await env.DB.prepare("SELECT * FROM enok_users WHERE id = ? LIMIT 1").bind(targetId).first();
+      if (!existing) return json(res, 404, { success: false, error: "Akun ENOK tidak ditemukan." });
+
+      const nextStatus = body.status ? String(body.status).toUpperCase() : existing.status;
+      const nextPlanCode = body.planCode ? String(body.planCode).trim() : existing.plan_code;
+      const nextPlanLabel = body.planLabel ? String(body.planLabel).trim() : existing.plan_label;
+      let nextExpires = existing.expires_at;
+
+      if (body.addDays && Number(body.addDays) !== 0) {
+        const baseMs = existing.expires_at && Date.parse(existing.expires_at) > Date.now()
+          ? Date.parse(existing.expires_at)
+          : Date.now();
+        nextExpires = new Date(baseMs + Number(body.addDays) * 86400 * 1000).toISOString();
+      } else if (body.expiresAt !== undefined) {
+        nextExpires = body.expiresAt ? String(body.expiresAt) : null;
+      }
+
+      if (body.newPassword && String(body.newPassword).length >= 6) {
+        const newHash = hashPassword(String(body.newPassword));
+        await env.DB
+          .prepare("UPDATE enok_users SET status = ?, plan_code = ?, plan_label = ?, expires_at = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?")
+          .bind(nextStatus, nextPlanCode, nextPlanLabel, nextExpires, newHash, targetId)
+          .run();
+      } else {
+        await env.DB
+          .prepare("UPDATE enok_users SET status = ?, plan_code = ?, plan_label = ?, expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+          .bind(nextStatus, nextPlanCode, nextPlanLabel, nextExpires, targetId)
+          .run();
+      }
+
+      const updated = await env.DB.prepare("SELECT * FROM enok_users WHERE id = ? LIMIT 1").bind(targetId).first();
+      return json(res, 200, { success: true, user: sanitizeUser(updated), message: "Akun ENOK berhasil diperbarui." });
+    }
+
+    if (method === "DELETE" && pathname.startsWith("/api/enok/admin/users/")) {
+      const targetId = Number(pathname.slice("/api/enok/admin/users/".length));
+      if (!targetId) return json(res, 400, { success: false, error: "ID user tidak valid." });
+      await env.DB.prepare("DELETE FROM enok_users WHERE id = ?").bind(targetId).run();
+      return json(res, 200, { success: true });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/entries") {
+      const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
+      const status = String(urlObj.searchParams.get("status") || "").trim().toUpperCase();
+      const userId = Number(urlObj.searchParams.get("userId") || 0);
+      const where = [];
+      const binds = [];
+      if (userId) {
+        where.push("e.user_id = ?");
+        binds.push(userId);
+      }
+      if (status && (status === "SUCCESS" || status === "FAILED" || status === "DRY_RUN")) {
+        where.push("e.status = ?");
+        binds.push(status);
+      }
+      if (q) {
+        where.push("(LOWER(e.patient_name) LIKE ? OR e.nik LIKE ? OR LOWER(e.vaccine_name) LIKE ? OR LOWER(u.username) LIKE ? OR LOWER(u.full_name) LIKE ?)");
+        const like = `%${q}%`;
+        binds.push(like, like, like, like, like);
+      }
+      const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      const rows = await env.DB
+        .prepare(`
+          SELECT
+            e.id, e.user_id, e.entry_date, e.source, e.patient_name, e.nik, e.dob,
+            e.pos_name, e.vaccine_name, e.batch_no, e.status, e.message, e.created_at,
+            u.username, u.full_name, u.institution_name
+          FROM enok_entries e
+          LEFT JOIN enok_users u ON u.id = e.user_id
+          ${whereSql}
+          ORDER BY e.entry_date DESC, e.id DESC
+          LIMIT 200
+        `)
+        .bind(...binds)
+        .all();
+
+      return json(res, 200, {
+        success: true,
+        entries: (rows?.results || []).map((r) => ({
+          id: r.id,
+          userId: r.user_id,
+          accountLabel: r.institution_name || r.full_name || r.username || "-",
+          username: r.username || "",
+          entryDate: r.entry_date,
+          source: r.source,
+          patientName: r.patient_name,
+          nik: r.nik || "",
+          posName: r.pos_name || "",
+          vaccineName: r.vaccine_name || "",
+          batchNo: r.batch_no || "",
+          status: r.status,
+          message: r.message || "",
+          createdAt: r.created_at
+        }))
+      });
+    }
+
+    return json(res, 404, { success: false, error: "Endpoint admin ENOK tidak ditemukan." });
+  }
 
   if (method === "GET" && pathname === "/api/enok/plans") {
     return json(res, 200, { success: true, plans: ENOK_PLANS });
@@ -215,12 +436,52 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
       return json(res, 400, { success: false, error: "Username/email dan password wajib diisi." });
     }
 
-    const user = await env.DB
+    let user = await env.DB
       .prepare("SELECT * FROM enok_users WHERE username = ? OR email = ? LIMIT 1")
       .bind(identifier, identifier.toLowerCase())
       .first();
 
-    if (!user || !verifyPassword(password, user.password_hash)) {
+    let authenticated = Boolean(user && verifyPassword(password, user.password_hash));
+
+    // Akun SUPERADMIN / ADMIN dari sistem utama (users) bisa masuk ke semua aplikasi termasuk ENOK
+    if (!authenticated) {
+      const saasAdmin = await env.DB
+        .prepare("SELECT id, email, full_name, password_hash, role, is_active FROM users WHERE LOWER(email) = ? AND is_active = 1 AND UPPER(role) IN ('SUPERADMIN', 'ADMIN') LIMIT 1")
+        .bind(identifier.toLowerCase())
+        .first();
+      if (saasAdmin && verifyPassword(password, saasAdmin.password_hash)) {
+        const adminUsername = String(saasAdmin.email).split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 32) || "superadmin";
+        if (user) {
+          await env.DB
+            .prepare("UPDATE enok_users SET role = ?, status = 'ACTIVE', plan_code = 'SUPERADMIN', plan_label = 'Superadmin All-Access', expires_at = NULL, password_hash = ?, updated_at = datetime('now') WHERE id = ?")
+            .bind(String(saasAdmin.role).toUpperCase(), saasAdmin.password_hash, user.id)
+            .run();
+        } else {
+          await env.DB
+            .prepare(`
+              INSERT INTO enok_users (username, email, full_name, phone, account_type, institution_name, password_hash, role, plan_code, plan_label, status, expires_at)
+              VALUES (?, ?, ?, '', 'INSTANSI', 'Superadmin All-Access', ?, ?, 'SUPERADMIN', 'Superadmin All-Access', 'ACTIVE', NULL)
+              ON CONFLICT(email) DO UPDATE SET
+                role = excluded.role,
+                status = 'ACTIVE',
+                plan_code = 'SUPERADMIN',
+                plan_label = 'Superadmin All-Access',
+                expires_at = NULL,
+                password_hash = excluded.password_hash,
+                updated_at = datetime('now')
+            `)
+            .bind(adminUsername, String(saasAdmin.email).toLowerCase(), saasAdmin.full_name || "Superadmin", saasAdmin.password_hash, String(saasAdmin.role).toUpperCase())
+            .run();
+        }
+        user = await env.DB
+          .prepare("SELECT * FROM enok_users WHERE email = ? LIMIT 1")
+          .bind(String(saasAdmin.email).toLowerCase())
+          .first();
+        authenticated = Boolean(user);
+      }
+    }
+
+    if (!user || !authenticated) {
       return json(res, 401, { success: false, error: "Username/email atau password salah." });
     }
     if (String(user.status || "").toUpperCase() === "SUSPENDED") {

@@ -75,6 +75,13 @@
             <span>Pengumuman</span>
           </span>
         </button>
+        <button class="tab-btn" data-tab="enok" type="button">
+          <span class="tab-btn-main">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>ENOK (Imunisasi)</span>
+          </span>
+          <span class="nav-count" id="nav-enok-count" hidden>0</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -545,6 +552,106 @@
                   <tbody id="ann-tbody"></tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab ENOK (Kontrol & Pantau Aplikasi ENOK Imunisasi) -->
+        <section id="tab-enok" class="panel-card" hidden>
+          <div class="cp-toolbar" style="margin-bottom: 14px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3>Kontrol &amp; Pantau ENOK</h3>
+                <span class="badge badge-pro" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#34d399;">Entry Otomatis ASIK</span>
+              </div>
+              <p class="cp-toolbar-sub">Kelola akun, masa aktif, dan pantau seluruh rekam hasil entry imunisasi ENOK. Akun Superadmin dapat langsung login ke dashboard &amp; APK ENOK.</p>
+            </div>
+            <div class="cp-toolbar-actions">
+              <a href="/dashboardenok" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;">Buka Dashboard ENOK ↗</a>
+              <button type="button" id="btn-enok-admin-refresh" class="btn btn-primary btn-sm">↻ Refresh ENOK</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom: 16px;">
+            <div class="kpi-card">
+              <div class="stat-label">Total Akun ENOK</div>
+              <div class="stat-value" id="enok-adm-users">0</div>
+              <div class="kpi-sub" id="enok-adm-users-sub">0 aktif</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Total Rekam Data</div>
+              <div class="stat-value" id="enok-adm-entries">0</div>
+              <div class="kpi-sub" id="enok-adm-entries-sub">0 berhasil</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Entry Hari Ini</div>
+              <div class="stat-value" id="enok-adm-today">0</div>
+              <div class="kpi-sub" id="enok-adm-failed-sub">0 gagal</div>
+            </div>
+            <div class="kpi-card">
+              <div class="stat-label">Perangkat Aktif</div>
+              <div class="stat-value" id="enok-adm-devices">0</div>
+              <div class="kpi-sub">HP Android &amp; Web</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-enok-sub-users">Kelola Akun ENOK</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-enok-sub-entries">Pantau Rekam Entry</button>
+          </div>
+
+          <div id="enok-sub-users">
+            <div class="cp-toolbar" style="margin-bottom: 10px;">
+              <input id="enok-adm-user-q" class="input" style="max-width: 280px;" placeholder="Cari nama, username, email, instansi..." />
+            </div>
+            <div class="table-wrap" style="margin-top:0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Akun / Instansi</th>
+                    <th>Username &amp; Email</th>
+                    <th>Paket &amp; Masa Aktif</th>
+                    <th>Statistik</th>
+                    <th>Status</th>
+                    <th>Aksi Kontrol</th>
+                  </tr>
+                </thead>
+                <tbody id="enok-adm-users-tbody">
+                  <tr><td colspan="6" class="empty-state">Memuat akun ENOK...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="enok-sub-entries" hidden>
+            <div class="cp-toolbar" style="margin-bottom: 10px;">
+              <div class="cp-toolbar-actions">
+                <select id="enok-adm-entry-status" class="select" style="width:140px;">
+                  <option value="">Semua Status</option>
+                  <option value="SUCCESS">Berhasil</option>
+                  <option value="FAILED">Gagal</option>
+                  <option value="DRY_RUN">Simulasi</option>
+                </select>
+                <input id="enok-adm-entry-q" class="input" style="width:240px;" placeholder="Cari sasaran / NIK / vaksin / akun..." />
+                <button type="button" id="btn-enok-adm-entry-filter" class="btn btn-secondary btn-sm">Filter</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="margin-top:0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Akun ENOK</th>
+                    <th>Sasaran &amp; NIK</th>
+                    <th>Pos Imunisasi</th>
+                    <th>Vaksin / Batch</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="enok-adm-entries-tbody">
+                  <tr><td colspan="6" class="empty-state">Belum ada rekam entry ENOK.</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
