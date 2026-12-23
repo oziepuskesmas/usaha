@@ -6,392 +6,555 @@
   <title>Tokozie · Pilih Aplikasi ENCO atau ENOK</title>
   <meta name="description" content="Portal resmi Tokozie. Pilih aplikasi sesuai kebutuhan Anda: ENCO (Entry CKG Otomatis) atau ENOK (Entry Otomatis ASIK)." />
   <link rel="icon" type="image/png" href="/logo-Tokozie.png" />
-  <link rel="stylesheet" href="/styles.css?v=20" />
   <style>
-    .hub-main {
-      min-height: calc(100vh - 150px);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 44px 20px 64px;
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #060b12;
+      color: #f8fafc;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .hub-head {
-      text-align: center;
-      max-width: 680px;
-      margin: 0 auto 42px;
+    /* Mobile top brand (hidden on desktop split-screen) */
+    .tz-mobile-head {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(8, 14, 24, 0.92);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
     }
-
-    .hub-pill {
+    .tz-mobile-brand {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      color: #6ee7b7;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      margin-bottom: 18px;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .tz-mobile-brand img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));
+    }
+    .tz-mobile-brand span {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(120deg, #34d399, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
-    .hub-pill-dot {
-      width: 8px;
-      height: 8px;
+    /* Split-Screen Shell */
+    .split-shell {
+      position: relative;
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      background: #050a10;
+    }
+
+    /* Individual Side Panel */
+    .split-pane {
+      position: relative;
+      flex: 1 1 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 44px 86px;
+      text-decoration: none;
+      color: inherit;
+      overflow: hidden;
+      transition: flex 0.52s cubic-bezier(0.22, 1, 0.36, 1), filter 0.38s ease, background-color 0.38s ease;
+      outline: none;
+    }
+
+    /* Left: ENCO (Blue) */
+    .split-pane--enco {
+      background:
+        radial-gradient(ellipse 80% 65% at 20% 25%, rgba(14, 165, 233, 0.24), transparent 62%),
+        radial-gradient(ellipse 65% 55% at 85% 90%, rgba(2, 132, 199, 0.16), transparent 65%),
+        linear-gradient(150deg, #071629 0%, #050d19 60%, #040912 100%);
+      border-right: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .split-pane--enco::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 80% 75% at 35% 45%, #000 30%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* Right: ENOK (Emerald Green) */
+    .split-pane--enok {
+      background:
+        radial-gradient(ellipse 80% 65% at 80% 25%, rgba(16, 185, 129, 0.24), transparent 62%),
+        radial-gradient(ellipse 65% 55% at 15% 90%, rgba(5, 150, 105, 0.16), transparent 65%),
+        linear-gradient(210deg, #061f18 0%, #04120e 60%, #030a08 100%);
+      border-left: 1px solid rgba(52, 211, 153, 0.2);
+    }
+    .split-pane--enok::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(52, 211, 153, 0.12) 1.2px, transparent 1.2px);
+      background-size: 26px 26px;
+      mask-image: radial-gradient(ellipse 80% 75% at 65% 45%, #000 30%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* Interactive Glow Orb inside each pane */
+    .pane-orb {
+      position: absolute;
+      width: 420px;
+      height: 420px;
       border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.35;
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .split-pane--enco .pane-orb {
+      background: #0ea5e9;
+      top: -120px;
+      left: -100px;
+    }
+    .split-pane--enok .pane-orb {
+      background: #10b981;
+      top: -120px;
+      right: -100px;
+    }
+
+    /* Hover / Focus expansion (Desktop) */
+    @media (min-width: 861px) {
+      .split-shell:hover .split-pane {
+        flex: 0.84 1 0%;
+        filter: brightness(0.76);
+      }
+      .split-shell .split-pane:hover,
+      .split-shell .split-pane:focus-visible {
+        flex: 1.32 1 0%;
+        filter: brightness(1.06);
+      }
+      .split-pane:hover .pane-orb,
+      .split-pane:focus-visible .pane-orb {
+        opacity: 0.62;
+        transform: scale(1.18);
+      }
+      .split-pane:hover .pane-preview,
+      .split-pane:focus-visible .pane-preview {
+        opacity: 0.96;
+        transform: translateY(-6px) rotate(0deg) scale(1.03);
+      }
+    }
+
+    .split-pane:focus-visible {
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.45);
+    }
+
+    /* Inner Content Layout */
+    .pane-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 470px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .pane-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .pane-badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .split-pane--enco .pane-badge {
+      background: rgba(14, 165, 233, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #7dd3fc;
+    }
+    .split-pane--enco .pane-badge-dot {
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+    }
+    .split-pane--enok .pane-badge {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      color: #6ee7b7;
+    }
+    .split-pane--enok .pane-badge-dot {
       background: #34d399;
       box-shadow: 0 0 10px #34d399;
     }
 
-    .hub-title {
-      font-size: clamp(28px, 4.4vw, 44px);
-      line-height: 1.16;
-      font-weight: 800;
-      margin: 0 0 14px;
-      letter-spacing: -0.02em;
+    .pane-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .pane-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+      flex-shrink: 0;
+    }
+    .pane-title {
+      margin: 0;
+      font-size: clamp(36px, 4.2vw, 54px);
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+    .split-pane--enco .pane-title { color: #f0f9ff; }
+    .split-pane--enok .pane-title { color: #ecfdf5; }
+
+    .pane-sub {
+      margin: 6px 0 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .split-pane--enco .pane-sub { color: #38bdf8; }
+    .split-pane--enok .pane-sub { color: #34d399; }
+
+    .pane-desc {
+      margin: 0 0 18px;
+      font-size: 15px;
+      line-height: 1.62;
+      color: #cbd5e1;
+      max-width: 440px;
     }
 
-    .hub-title .hub-accent {
+    .pane-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+    .pane-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pane-check {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .split-pane--enco .pane-check {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+    }
+    .split-pane--enok .pane-check {
+      background: rgba(52, 211, 153, 0.2);
+      color: #6ee7b7;
+    }
+
+    .pane-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 13px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffffff;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .split-pane--enco .pane-cta {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      box-shadow: 0 14px 32px rgba(14, 165, 233, 0.34);
+    }
+    .split-pane--enok .pane-cta {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 14px 32px rgba(16, 185, 129, 0.34);
+    }
+    .split-pane:hover .pane-cta {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    /* Subtle floating app preview */
+    .pane-preview {
+      position: absolute;
+      bottom: -24px;
+      width: 190px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
+      opacity: 0.42;
+      pointer-events: none;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      z-index: 1;
+    }
+    .pane-preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .split-pane--enco .pane-preview {
+      right: 26px;
+      transform: rotate(-4deg);
+    }
+    .split-pane--enok .pane-preview {
+      right: 26px;
+      width: 165px;
+      transform: rotate(4deg);
+    }
+
+    @media (max-width: 1200px) {
+      .pane-preview { display: none; }
+    }
+
+    /* Floating Center Tokozie Medallion */
+    .center-brand {
+      position: fixed;
+      top: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px 8px 12px;
+      border-radius: 999px;
+      background: rgba(6, 12, 20, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+    }
+    .center-brand img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      animation: tz-logo-pulse 3.2s ease-in-out infinite;
+    }
+    .center-brand span {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       background: linear-gradient(120deg, #34d399, #38bdf8, #34d399);
       background-size: 200% auto;
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      color: #34d399;
+      animation: tz-text-shift 4s linear infinite;
+    }
+    @keyframes tz-logo-pulse {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.65)); }
+      50% { filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.78)); }
+    }
+    @keyframes tz-text-shift {
+      0% { background-position: 0% center; }
+      100% { background-position: 200% center; }
     }
 
-    .hub-desc {
-      color: var(--text-soft);
-      font-size: 16px;
-      line-height: 1.65;
-      margin: 0;
-    }
-
-    .hub-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 24px;
-      max-width: 960px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    @media (max-width: 760px) {
-      .hub-main {
-        padding: 28px 16px 48px;
-      }
-      .hub-grid {
-        grid-template-columns: 1fr;
-        gap: 18px;
-      }
-    }
-
-    .hub-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      padding: 28px;
-      border-radius: 22px;
-      background: rgba(13, 18, 28, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      text-decoration: none;
-      color: inherit;
-      overflow: hidden;
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-      transform-style: preserve-3d;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
-    }
-
-    .hub-card--enco {
-      border-color: rgba(56, 189, 248, 0.34);
-      background: linear-gradient(160deg, rgba(14, 165, 233, 0.1), rgba(10, 16, 26, 0.94) 55%);
-    }
-    .hub-card--enco:hover {
-      border-color: rgba(56, 189, 248, 0.65);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 36px rgba(14, 165, 233, 0.22);
-    }
-
-    .hub-card--enok {
-      border-color: rgba(16, 185, 129, 0.36);
-      background: linear-gradient(160deg, rgba(16, 185, 129, 0.11), rgba(9, 20, 16, 0.94) 55%);
-    }
-    .hub-card--enok:hover {
-      border-color: rgba(52, 211, 153, 0.68);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 36px rgba(16, 185, 129, 0.22);
-    }
-
-    .hub-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-    }
-    .hub-card:hover::before {
-      opacity: 1;
-    }
-    .hub-card--enco::before {
-      background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.18), transparent 65%);
-    }
-    .hub-card--enok::before {
-      background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(16, 185, 129, 0.2), transparent 65%);
-    }
-
-    .hub-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
-      position: relative;
-      z-index: 1;
-    }
-
-    .hub-app-icon {
-      width: 64px;
-      height: 64px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .hub-status {
+    /* Floating Bottom Footer Bar */
+    .split-footer {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
+      gap: 16px;
+      padding: 8px 18px;
       border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      background: rgba(6, 12, 20, 0.74);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      backdrop-filter: blur(12px);
+      font-size: 12px;
       white-space: nowrap;
     }
-    .hub-status--live {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.42);
-      color: #7dd3fc;
+    .split-footer a {
+      color: #cbd5e1;
+      text-decoration: none;
+      transition: color 0.16s ease;
     }
-    .hub-status--soon {
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(52, 211, 153, 0.42);
-      color: #6ee7b7;
+    .split-footer a:hover { color: #ffffff; }
+    .split-footer-sep { color: rgba(148, 163, 184, 0.45); }
+
+    /* Responsive Mobile Stack */
+    @media (max-width: 860px) {
+      html, body { height: auto; }
+      .tz-mobile-head { display: flex; }
+      .center-brand { display: none; }
+      .split-shell {
+        flex-direction: column;
+        min-height: auto;
+        overflow: visible;
+      }
+      .split-pane {
+        flex: none;
+        width: 100%;
+        padding: 40px 22px 42px;
+        border-right: 0;
+        border-left: 0;
+      }
+      .split-pane--enco { border-bottom: 1px solid rgba(56, 189, 248, 0.22); }
+      .split-pane--enok { border-top: 1px solid rgba(52, 211, 153, 0.22); }
+      .pane-cta { width: 100%; }
+      .split-footer {
+        position: static;
+        transform: none;
+        width: 100%;
+        border-radius: 0;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        padding: 16px 16px 24px;
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        white-space: normal;
+      }
     }
 
-    .hub-card-name {
-      font-size: 26px;
-      font-weight: 800;
-      margin: 0 0 4px;
-      position: relative;
-      z-index: 1;
-    }
-    .hub-card--enco .hub-card-name { color: #e0f2fe; }
-    .hub-card--enok .hub-card-name { color: #d1fae5; }
-
-    .hub-card-sub {
-      font-size: 14px;
-      font-weight: 600;
-      margin: 0 0 14px;
-      position: relative;
-      z-index: 1;
-    }
-    .hub-card--enco .hub-card-sub { color: #38bdf8; }
-    .hub-card--enok .hub-card-sub { color: #34d399; }
-
-    .hub-card-desc {
-      color: var(--text-soft);
-      font-size: 14.5px;
-      line-height: 1.6;
-      margin: 0 0 18px;
-      position: relative;
-      z-index: 1;
-    }
-
-    .hub-points {
-      list-style: none;
-      padding: 0;
-      margin: 0 0 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      position: relative;
-      z-index: 1;
-      font-size: 13.5px;
-      color: var(--text-soft);
-    }
-    .hub-points li {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-    .hub-check {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .hub-card--enco .hub-check {
-      background: rgba(56, 189, 248, 0.16);
-      color: #7dd3fc;
-    }
-    .hub-card--enok .hub-check {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-    }
-
-    .hub-cta {
-      margin-top: auto;
-      position: relative;
-      z-index: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 100%;
-      padding: 13px 18px;
-      border-radius: 12px;
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #ffffff;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
-    }
-    .hub-card--enco .hub-cta {
-      background: linear-gradient(135deg, #0ea5e9, #0284c7);
-      box-shadow: 0 10px 26px rgba(14, 165, 233, 0.28);
-    }
-    .hub-card--enok .hub-cta {
-      background: linear-gradient(135deg, #10b981, #059669);
-      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
-    }
-    .hub-card:hover .hub-cta {
-      filter: brightness(1.08);
-      transform: translateY(-1px);
+    @media (prefers-reduced-motion: reduce) {
+      .split-pane, .pane-orb, .pane-preview, .pane-cta, .center-brand img, .center-brand span {
+        transition: none !important;
+        animation: none !important;
+      }
     }
   </style>
 </head>
 <body>
-  <header class="topbar" id="site-topbar">
-    <a href="/" class="brand" style="text-decoration: none;">
-      <img src="/logo-Tokozie.png" alt="Tokozie" class="brand-logo" />
-      <span class="brand-tokozie">Tokozie</span>
+  <!-- Compact Mobile Header -->
+  <header class="tz-mobile-head">
+    <a href="/" class="tz-mobile-brand" aria-label="Tokozie">
+      <img src="/logo-Tokozie.png" alt="Logo Tokozie" />
+      <span>Tokozie</span>
     </a>
-    <div class="nav-actions">
-      <a href="/enco" class="btn btn-secondary btn-sm" style="text-decoration: none;">ENCO</a>
-      <a href="/enok" class="btn btn-success btn-sm" style="text-decoration: none; color: #ffffff;">ENOK</a>
-    </div>
+    <span style="font-size:11px;color:#94a3b8;font-weight:600;">Pilih Aplikasi</span>
   </header>
 
-  <main class="container hub-main">
-    <div class="hub-head">
-      <h1 class="hub-title">
-        Pilih Aplikasi <span class="hub-accent">Tokozie</span>
-      </h1>
-      <p class="hub-desc">
-        Silakan pilih aplikasi sesuai kebutuhan pekerjaan Anda hari ini · keduanya dirancang agar input data jadi lebih cepat, rapi, dan mudah dipakai.
-      </p>
-    </div>
+  <!-- Desktop Floating Center Brand -->
+  <div class="center-brand" aria-hidden="true">
+    <img src="/logo-Tokozie.png" alt="Tokozie" />
+    <span>Tokozie</span>
+  </div>
 
-    <div class="hub-grid">
-      <!-- Pilihan 1: ENCO -->
-      <a href="/enco" class="hub-card hub-card--enco" aria-label="Buka halaman ENCO Entry CKG Otomatis">
-        <div class="hub-card-top">
-          <img src="/iconenco.png" alt="Logo ENCO" class="hub-app-icon" />
-          <span class="hub-status hub-status--live">Tersedia • Android &amp; Desktop</span>
+  <!-- Interactive Split-Screen -->
+  <main class="split-shell" aria-label="Pilihan Aplikasi Tokozie">
+    <!-- LEFT: ENCO (Blue) -->
+    <a href="/enco" class="split-pane split-pane--enco" aria-label="Buka ENCO Entry CKG Otomatis">
+      <div class="pane-orb" aria-hidden="true"></div>
+      <div class="pane-inner">
+        <span class="pane-badge">
+          <span class="pane-badge-dot" aria-hidden="true"></span>
+          <span>Tersedia · Android &amp; Desktop</span>
+        </span>
+        <div class="pane-brand-row">
+          <img src="/iconenco.png" alt="Logo ENCO" class="pane-icon" />
+          <div>
+            <h1 class="pane-title">ENCO</h1>
+            <p class="pane-sub">Entry CKG Otomatis</p>
+          </div>
         </div>
-        <h2 class="hub-card-name">ENCO</h2>
-        <p class="hub-card-sub">Entry CKG Otomatis</p>
-        <p class="hub-card-desc">
-          Bantu selesaikan pendaftaran, pemeriksaan skrining, hingga tatalaksana <strong>Cek Kesehatan Gratis (CKG)</strong> di SehatIndonesiaKu tanpa buka tab browser.
+        <p class="pane-desc">
+          Selesaikan pendaftaran, skrining, hingga tatalaksana <strong>Cek Kesehatan Gratis (CKG)</strong> di SehatIndonesiaKu tanpa buka banyak tab browser.
         </p>
-        <ul class="hub-points">
-          <li><span class="hub-check">✓</span><span>Jalan langsung di dalam aplikasi tanpa banyak tab</span></li>
-          <li><span class="hub-check">✓</span><span>Proses hingga 5 data sekaligus dalam 1 waktu</span></li>
-          <li><span class="hub-check">✓</span><span>Tersedia export laporan Excel, PDF &amp; CSV</span></li>
+        <ul class="pane-list">
+          <li><span class="pane-check">✓</span><span>Berjalan langsung di aplikasi, ringan &amp; stabil</span></li>
+          <li><span class="pane-check">✓</span><span>Proses hingga 5 data sekaligus dalam 1 waktu</span></li>
+          <li><span class="pane-check">✓</span><span>Rekam hasil &amp; export Excel, PDF, atau CSV</span></li>
         </ul>
-        <span class="hub-cta">
+        <span class="pane-cta">
           <span>Buka ENCO</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </span>
-      </a>
+      </div>
+      <div class="pane-preview" aria-hidden="true">
+        <img src="/enco-preview.jpg" alt="" />
+      </div>
+    </a>
 
-      <!-- Pilihan 2: ENOK -->
-      <a href="/enok" class="hub-card hub-card--enok" aria-label="Buka halaman ENOK Entry Otomatis ASIK">
-        <div class="hub-card-top">
-          <img src="/iconenok.png" alt="Logo ENOK" class="hub-app-icon" />
-          <span class="hub-status hub-status--soon">Coming Soon • Android</span>
-        </div>
-        <h2 class="hub-card-name">ENOK</h2>
-        <p class="hub-card-sub">Entry Otomatis ASIK</p>
-        <p class="hub-card-desc">
-          Aplikasi Android untuk membantu petugas kesehatan dan kader mempercepat pencatatan data <strong>imunisasi</strong> ke sistem ASIK langsung dari HP.
-        </p>
-        <ul class="hub-points">
-          <li><span class="hub-check">✓</span><span>Input data imunisasi otomatis dari file Excel</span></li>
-          <li><span class="hub-check">✓</span><span>Aman dengan mode uji coba sebelum disimpan</span></li>
-          <li><span class="hub-check">✓</span><span>Rapihkan Excel, rekap balita &amp; scan barcode</span></li>
-        </ul>
-        <span class="hub-cta">
-          <span>Lihat Preview ENOK</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    <!-- RIGHT: ENOK (Green) -->
+    <a href="/enok" class="split-pane split-pane--enok" aria-label="Buka ENOK Entry Otomatis ASIK">
+      <div class="pane-orb" aria-hidden="true"></div>
+      <div class="pane-inner">
+        <span class="pane-badge">
+          <span class="pane-badge-dot" aria-hidden="true"></span>
+          <span>Coming Soon · Android</span>
         </span>
-      </a>
-    </div>
+        <div class="pane-brand-row">
+          <img src="/iconenok.png" alt="Logo ENOK" class="pane-icon" />
+          <div>
+            <h1 class="pane-title">ENOK</h1>
+            <p class="pane-sub">Entry Otomatis ASIK</p>
+          </div>
+        </div>
+        <p class="pane-desc">
+          Aplikasi Android untuk mempercepat pencatatan data <strong>imunisasi</strong> ke sistem ASIK langsung dari HP, rapi, dan tanpa ketik satu per satu.
+        </p>
+        <ul class="pane-list">
+          <li><span class="pane-check">✓</span><span>Input data imunisasi otomatis dari file Excel</span></li>
+          <li><span class="pane-check">✓</span><span>Mode uji coba aman sebelum data dikirim</span></li>
+          <li><span class="pane-check">✓</span><span>Rapihkan Excel, rekap balita &amp; scan barcode</span></li>
+        </ul>
+        <span class="pane-cta">
+          <span>Lihat ENOK</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </span>
+      </div>
+      <div class="pane-preview" aria-hidden="true">
+        <img src="/enok-preview-v2.png" alt="" />
+      </div>
+    </a>
   </main>
 
-  <footer class="container" style="padding: 24px 20px 36px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted);">
-    <div style="line-height: 1.6;">
-      <div><strong style="color: var(--text);">Tokozie</strong> · ENCO &amp; ENOK</div>
-    </div>
-    <nav style="display: flex; gap: 18px; flex-wrap: wrap;">
-      <a href="/syarat-ketentuan" style="color: var(--text-soft); text-decoration: none;">Syarat &amp; Ketentuan</a>
-      <a href="/refund-policy" style="color: var(--text-soft); text-decoration: none;">Kebijakan Pengembalian Dana</a>
-      <a href="/faq" style="color: var(--text-soft); text-decoration: none;">FAQ</a>
-      <a href="/kontak" style="color: var(--text-soft); text-decoration: none;">Kontak</a>
-    </nav>
+  <footer class="split-footer">
+    <a href="/faq">FAQ</a>
+    <span class="split-footer-sep">·</span>
+    <a href="/kontak">Kontak</a>
+    <span class="split-footer-sep">·</span>
+    <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+    <span class="split-footer-sep">·</span>
+    <a href="/refund-policy">Kebijakan Refund</a>
   </footer>
-
-  <script>
-    (function () {
-      var tb = document.getElementById("site-topbar");
-      if (tb) {
-        var sync = function () { tb.classList.toggle("is-scrolled", window.scrollY > 12); };
-        window.addEventListener("scroll", sync, { passive: true });
-        sync();
-      }
-
-      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var finePtr = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
-      if (reduced || !finePtr) return;
-
-      // Spotlight + subtle 3D tilt on choice cards
-      document.querySelectorAll(".hub-card").forEach(function (card) {
-        card.addEventListener("mousemove", function (e) {
-          var rect = card.getBoundingClientRect();
-          var x = e.clientX - rect.left;
-          var y = e.clientY - rect.top;
-          var px = x / rect.width;
-          var py = y / rect.height;
-          var rotY = ((px - 0.5) * 8).toFixed(2);
-          var rotX = ((0.5 - py) * 6).toFixed(2);
-          card.style.setProperty("--mx", x + "px");
-          card.style.setProperty("--my", y + "px");
-          card.style.transform = "perspective(1000px) rotateX(" + rotX + "deg) rotateY(" + rotY + "deg) translateY(-4px)";
-        });
-        card.addEventListener("mouseleave", function () {
-          card.style.transform = "";
-        });
-      });
-    })();
-  </script>
 </body>
 </html>
