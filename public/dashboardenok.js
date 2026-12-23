@@ -10,6 +10,10 @@
   const tabLoginBtn = document.getElementById("auth-tab-login");
   const tabRegBtn = document.getElementById("auth-tab-register");
   const regInstansiWrap = document.getElementById("reg-instansi-wrap");
+  const sidebar = document.querySelector(".sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  const profilePopover = document.getElementById("profile-popover");
+  const modalPw = document.getElementById("modal-change-pw");
 
   let selectedAccountType = "INSTANSI";
   let lastEntries = [];
@@ -22,15 +26,18 @@
       .replace(/"/g, "&quot;");
   }
 
-  function getToken() {
-    return localStorage.getItem(TOKEN_KEY) || "";
+  function initials(name) {
+    const clean = String(name || "EK").trim().split(/\s+/).filter(Boolean);
+    if (!clean.length) return "EK";
+    if (clean.length === 1) return clean[0].slice(0, 2).toUpperCase();
+    return (clean[0][0] + clean[1][0]).toUpperCase();
   }
 
+  function getToken() { return localStorage.getItem(TOKEN_KEY) || ""; }
   function setSession(token, user) {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user || {}));
   }
-
   function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
@@ -86,15 +93,35 @@
     panelView.hidden = false;
   }
 
+  function switchTab(tab) {
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+    });
+    ["account", "entries", "devices", "download"].forEach((t) => {
+      const el = document.getElementById("tab-" + t);
+      if (el) el.hidden = t !== tab;
+    });
+    const eyebrows = {
+      account: "AKUN & MASA AKTIF ENOK",
+      entries: "REKAM HASIL ENTRY IMUNISASI",
+      devices: "PERANGKAT TERHUBUNG",
+      download: "APLIKASI ANDROID ENOK"
+    };
+    document.getElementById("hdr-page-eyebrow").textContent = eyebrows[tab] || "CONTROL PANEL ENOK";
+    if (tab === "entries") loadEntries().catch(() => {});
+    if (tab === "devices") loadDevices().catch(() => {});
+    if (sidebar) sidebar.classList.remove("is-open");
+    if (backdrop) backdrop.hidden = true;
+    if (profilePopover) profilePopover.hidden = true;
+  }
+
   function formatDate(iso) {
     if (!iso) return "-";
     try {
       const d = new Date(iso);
       if (isNaN(d.getTime())) return iso;
       return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-    } catch {
-      return iso;
-    }
+    } catch { return iso; }
   }
 
   function formatDateTime(raw) {
@@ -104,9 +131,13 @@
       const d = new Date(s);
       if (isNaN(d.getTime())) return raw;
       return d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    } catch {
-      return raw;
-    }
+    } catch { return raw; }
+  }
+
+  function calcRemainingDays(expiresAt) {
+    if (!expiresAt) return null;
+    const ms = Date.parse(expiresAt) - Date.now();
+    return Math.max(0, Math.ceil(ms / 86400000));
   }
 
   async function loadMe() {
@@ -115,30 +146,42 @@
     const st = data.stats || {};
     localStorage.setItem(USER_KEY, JSON.stringify(u));
 
-    document.getElementById("hdr-title").textContent = u.institutionName || u.fullName || u.username || "Dashboard ENOK";
-    const statusBadge = document.getElementById("hdr-status-badge");
-    const profBadge = document.getElementById("prof-status-badge");
-    const isOk = u.status === "ACTIVE";
-    const badgeCls = "enok-badge " + (isOk ? "enok-badge-ok" : "enok-badge-warn");
-    statusBadge.className = badgeCls;
-    statusBadge.textContent = u.status || "ACTIVE";
-    profBadge.className = badgeCls;
-    profBadge.textContent = u.status || "ACTIVE";
+    const displayTitle = u.institutionName || u.fullName || u.username || "Control Panel ENOK";
+    const init = initials(displayTitle);
+    document.getElementById("hdr-tenant-name").textContent = displayTitle;
+    document.getElementById("hdr-avatar-initials").textContent = init;
+    document.getElementById("prof-avatar-initials").textContent = init;
+    document.getElementById("acc-avatar-initials").textContent = init;
+    document.getElementById("prof-name").textContent = u.fullName || u.username || "-";
+    document.getElementById("prof-email").textContent = u.email || "-";
+    document.getElementById("prof-role-badge").textContent = u.accountType || "PERSONAL";
+    document.getElementById("prof-plan-badge").textContent = `${u.planCode || "TRIAL"} · ${u.status || "ACTIVE"}`;
 
-    document.getElementById("kpi-total").textContent = String(st.total ?? 0);
-    document.getElementById("kpi-success").textContent = String(st.success ?? 0);
-    document.getElementById("kpi-failed").textContent = String(st.failed ?? 0);
-    document.getElementById("kpi-today").textContent = String(st.today ?? 0);
+    const remDays = calcRemainingDays(u.expiresAt);
+    document.getElementById("lh-title").textContent = `${u.planLabel || "Trial"} — ${u.status || "ACTIVE"}`;
+    document.getElementById("lh-badge").textContent = u.status || "ACTIVE";
+    document.getElementById("lh-sub").textContent = u.expiresAt
+      ? `Berlaku hingga ${formatDate(u.expiresAt)} · Login APK menggunakan username: ${u.username}`
+      : `Login APK menggunakan username: ${u.username}`;
+    document.getElementById("st-quota").textContent = remDays !== null ? `${remDays} Hari` : "Aktif";
+    document.getElementById("st-quota-bar").style.width = remDays !== null ? `${Math.min(100, Math.round((remDays / 14) * 100))}%` : "100%";
 
-    document.getElementById("prof-details").innerHTML = `
-      <div><span style="color:#6ee7b7aa;">Nama:</span> <strong>${esc(u.fullName)}</strong></div>
-      <div><span style="color:#6ee7b7aa;">Username (APK):</span> <strong>${esc(u.username)}</strong></div>
-      <div><span style="color:#6ee7b7aa;">Email:</span> ${esc(u.email)}</div>
-      <div><span style="color:#6ee7b7aa;">Tipe Akun:</span> ${esc(u.accountType === "INSTANSI" ? "Instansi (" + (u.institutionName || "-") + ")" : "Personal")}</div>
-      <div><span style="color:#6ee7b7aa;">Paket:</span> <strong>${esc(u.planLabel)}</strong></div>
-      <div><span style="color:#6ee7b7aa;">Masa Aktif Hingga:</span> ${esc(u.expiresAt ? formatDate(u.expiresAt) : "Tidak dibatasi")}</div>
-      <div><span style="color:#6ee7b7aa;">Perangkat Aktif:</span> ${esc(st.activeDevices ?? 0)}</div>
-    `;
+    document.getElementById("st-total-entries").textContent = String(st.total ?? 0);
+    document.getElementById("st-selesai-entries").textContent = `${st.success ?? 0} berhasil disimpan`;
+    document.getElementById("st-plan").textContent = u.status || "ACTIVE";
+    document.getElementById("st-expiry").textContent = u.expiresAt ? `s/d ${formatDate(u.expiresAt)}` : "Aktif";
+    document.getElementById("st-devices").textContent = String(st.activeDevices ?? 0);
+    document.getElementById("nav-devices-count").textContent = String(st.activeDevices ?? 0);
+    document.getElementById("st-today-entries").textContent = String(st.today ?? 0);
+    document.getElementById("st-failed-entries").textContent = `${st.failed ?? 0} gagal / perlu cek`;
+
+    document.getElementById("acc-pkm-hero").textContent = displayTitle;
+    document.getElementById("acc-role-badge").textContent = u.accountType || "PERSONAL";
+    document.getElementById("acc-status-badge").textContent = `${u.planCode || "TRIAL"} · ${u.status || "ACTIVE"}`;
+    document.getElementById("acc-pkm").textContent = u.accountType === "INSTANSI" ? (u.institutionName || "-") : "Personal";
+    document.getElementById("acc-username").textContent = u.username || "-";
+    document.getElementById("acc-user").textContent = u.fullName || "-";
+    document.getElementById("acc-email").textContent = u.email || "-";
   }
 
   async function loadEntries() {
@@ -164,34 +207,29 @@
 
     const tbody = document.getElementById("entries-tbody");
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#6ee7b7aa;padding:24px;">Belum ada data rekam entry imunisasi.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Belum ada data rekam entry imunisasi.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = rows.map((r) => {
       const badge = r.status === "SUCCESS"
-        ? `<span class="enok-badge enok-badge-ok">Berhasil</span>`
+        ? `<span class="badge badge-pro">Berhasil</span>`
         : (r.status === "FAILED"
-          ? `<span class="enok-badge enok-badge-err">Gagal</span>`
-          : `<span class="enok-badge enok-badge-warn">Simulasi</span>`);
-      const errNote = r.message ? `<div style="font-size:11px;color:#fca5a5;margin-top:3px;">${esc(r.message)}</div>` : "";
+          ? `<span class="badge enok-badge-err">Gagal</span>`
+          : `<span class="badge enok-badge-warn">Simulasi</span>`);
+      const errNote = r.message && r.status === "FAILED"
+        ? `<div style="font-size:11px;color:#fca5a5;margin-top:3px;">${esc(r.message)}</div>`
+        : "";
       return `
         <tr>
           <td style="white-space:nowrap;">${esc(r.entryDate)}</td>
-          <td>
-            <div style="font-weight:700;color:#ecfdf5;">${esc(r.patientName || "-")}</div>
-            <div style="font-size:11.5px;color:#6ee7b7aa;">${esc(r.nik || "-")}${r.dob ? " • " + esc(r.dob) : ""}</div>
-          </td>
+          <td><strong>${esc(r.patientName || "-")}</strong>${r.dob ? `<div style="font-size:11px;color:var(--p-muted);">${esc(r.dob)}</div>` : ""}</td>
+          <td><code>${esc(r.nik || "-")}</code></td>
           <td>${esc(r.posName || "-")}</td>
-          <td>
-            <div>${esc(r.vaccineName || "-")}</div>
-            <div style="font-size:11px;color:#6ee7b7aa;">Batch: ${esc(r.batchNo || "-")}</div>
-          </td>
-          <td>${esc(r.source || "BOT")}</td>
+          <td><div>${esc(r.vaccineName || "-")}</div><div style="font-size:11px;color:var(--p-muted);">Batch: ${esc(r.batchNo || "-")}</div></td>
+          <td><span class="badge badge-plus">${esc(r.source || "BOT")}</span></td>
           <td>${badge}${errNote}</td>
-          <td>
-            <button type="button" class="enok-btn enok-btn-danger enok-btn-sm" data-del-entry="${r.id}">Hapus</button>
-          </td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-del-entry="${r.id}">Hapus</button></td>
         </tr>
       `;
     }).join("");
@@ -210,35 +248,39 @@
     const data = await api("/api/enok/devices");
     const rows = data.devices || [];
     const curId = data.currentDeviceId || "";
-    const tbody = document.getElementById("devices-tbody");
+    const grid = document.getElementById("devices-grid");
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#6ee7b7aa;padding:20px;">Belum ada perangkat terdaftar.</td></tr>`;
+      grid.innerHTML = `<div class="empty-state">Belum ada perangkat terdaftar.</div>`;
       return;
     }
-    tbody.innerHTML = rows.map((d) => {
-      const status = d.isActive
-        ? `<span class="enok-badge enok-badge-ok">Aktif</span>`
-        : `<span class="enok-badge enok-badge-warn">Keluar</span>`;
+    grid.innerHTML = rows.map((d) => {
       const isMe = d.deviceId === curId;
+      const badge = d.isActive
+        ? `<span class="badge badge-pro">Aktif</span>`
+        : `<span class="badge enok-badge-warn">Keluar</span>`;
       const action = d.isActive
-        ? `<button type="button" class="enok-btn enok-btn-danger enok-btn-sm" data-kick-dev="${esc(d.deviceId)}">${isMe ? "Logout" : "Putuskan"}</button>`
-        : `<span style="color:#6ee7b766;font-size:12px;">-</span>`;
+        ? `<button type="button" class="btn btn-danger btn-sm" data-kick-dev="${esc(d.deviceId)}">${isMe ? "Logout Perangkat Ini" : "Putuskan Sesi"}</button>`
+        : "";
       return `
-        <tr>
-          <td>
-            <div style="font-weight:700;color:#ecfdf5;">${esc(d.deviceName || "Perangkat")}${isMe ? " <small style='color:#34d399;'>(Ini)</small>" : ""}</div>
-            <div style="font-size:11px;color:#6ee7b788;">${esc(d.deviceId)}</div>
-          </td>
-          <td>${esc(d.appVersion || "-")}</td>
-          <td>${esc(d.ipAddress || "-")}</td>
-          <td style="white-space:nowrap;">${esc(formatDateTime(d.lastSeenAt))}</td>
-          <td>${status}</td>
-          <td>${action}</td>
-        </tr>
+        <div class="device-card-enok">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <strong>${esc(d.deviceName || "Perangkat")}${isMe ? " (Ini)" : ""}</strong>
+              <div style="font-size:11.5px;color:var(--p-muted);">${esc(d.deviceId)}</div>
+            </div>
+            ${badge}
+          </div>
+          <div style="font-size:12.5px;color:var(--p-muted);line-height:1.6;">
+            <div>Versi: ${esc(d.appVersion || "-")}</div>
+            <div>IP: ${esc(d.ipAddress || "-")}</div>
+            <div>Terakhir Aktif: ${esc(formatDateTime(d.lastSeenAt))}</div>
+          </div>
+          ${action}
+        </div>
       `;
     }).join("");
 
-    tbody.querySelectorAll("[data-kick-dev]").forEach((btn) => {
+    grid.querySelectorAll("[data-kick-dev]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const deviceId = btn.getAttribute("data-kick-dev");
         if (!confirm("Putuskan sesi perangkat ini?")) return;
@@ -259,12 +301,10 @@
       return;
     }
     const headers = ["Tanggal", "Nama Sasaran", "NIK", "Tanggal Lahir", "Pos Imunisasi", "Vaksin", "Batch", "Sumber", "Status", "Keterangan"];
-    const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [headers.map(csvCell).join(",")];
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [headers.map(cell).join(",")];
     for (const r of lastEntries) {
-      lines.push([
-        r.entryDate, r.patientName, r.nik, r.dob, r.posName, r.vaccineName, r.batchNo, r.source, r.status, r.message
-      ].map(csvCell).join(","));
+      lines.push([r.entryDate, r.patientName, r.nik, r.dob, r.posName, r.vaccineName, r.batchNo, r.source, r.status, r.message].map(cell).join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -275,10 +315,9 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // Event bindings
+  // Auth Events
   tabLoginBtn.addEventListener("click", () => switchAuthMode("login"));
   tabRegBtn.addEventListener("click", () => switchAuthMode("register"));
-
   document.querySelectorAll(".enok-type-card").forEach((card) => {
     card.addEventListener("click", () => {
       document.querySelectorAll(".enok-type-card").forEach((c) => c.classList.remove("active"));
@@ -294,16 +333,17 @@
     const btn = document.getElementById("btn-login-submit");
     btn.disabled = true;
     try {
+      const did = localStorage.getItem("enok_web_did") || (() => {
+        const id = "web-" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem("enok_web_did", id);
+        return id;
+      })();
       const data = await api("/api/enok/auth/login", {
         method: "POST",
         body: JSON.stringify({
           identifier: document.getElementById("login-identifier").value.trim(),
           password: document.getElementById("login-password").value,
-          deviceId: "web-" + (localStorage.getItem("enok_web_did") || (() => {
-            const id = Math.random().toString(36).slice(2, 10);
-            localStorage.setItem("enok_web_did", id);
-            return id;
-          })()),
+          deviceId: did,
           deviceName: "Web Browser"
         })
       });
@@ -345,38 +385,49 @@
     }
   });
 
-  document.querySelectorAll(".enok-nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const tab = btn.getAttribute("data-tab");
-      document.querySelectorAll(".enok-nav-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      ["account", "entries", "devices", "download"].forEach((t) => {
-        document.getElementById("tab-" + t).hidden = t !== tab;
-      });
-      const eyebrows = {
-        account: "RINGKASAN AKUN ENOK",
-        entries: "RIWAYAT & EXPORT REKAM DATA",
-        devices: "MANAJEMEN PERANGKAT",
-        download: "INFORMASI APLIKASI ANDROID"
-      };
-      document.getElementById("hdr-eyebrow").textContent = eyebrows[tab] || "ENOK PANEL";
-      if (tab === "entries") loadEntries().catch(() => {});
-      if (tab === "devices") loadDevices().catch(() => {});
-      document.getElementById("enok-sidebar").classList.remove("open");
-      document.getElementById("enok-backdrop").classList.remove("open");
-    });
+  // Panel Navigation (persis ENCO)
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+  });
+  document.getElementById("kpi-card-entries").addEventListener("click", () => switchTab("entries"));
+  document.getElementById("kpi-card-devices").addEventListener("click", () => switchTab("devices"));
+  document.getElementById("btn-prof-account").addEventListener("click", () => switchTab("account"));
+
+  document.getElementById("btn-collapse-sidebar").addEventListener("click", () => {
+    panelView.classList.toggle("is-collapsed");
+  });
+  document.getElementById("btn-mobile-menu").addEventListener("click", () => {
+    sidebar.classList.add("is-open");
+    backdrop.hidden = false;
+  });
+  document.getElementById("btn-close-sidebar").addEventListener("click", () => {
+    sidebar.classList.remove("is-open");
+    backdrop.hidden = true;
+  });
+  backdrop.addEventListener("click", () => {
+    sidebar.classList.remove("is-open");
+    backdrop.hidden = true;
   });
 
-  document.getElementById("btn-enok-menu").addEventListener("click", () => {
-    document.getElementById("enok-sidebar").classList.add("open");
-    document.getElementById("enok-backdrop").classList.add("open");
+  document.getElementById("btn-profile-menu").addEventListener("click", (e) => {
+    e.stopPropagation();
+    profilePopover.hidden = !profilePopover.hidden;
   });
-  document.getElementById("enok-backdrop").addEventListener("click", () => {
-    document.getElementById("enok-sidebar").classList.remove("open");
-    document.getElementById("enok-backdrop").classList.remove("open");
+  document.addEventListener("click", (e) => {
+    if (!document.getElementById("profile-wrap").contains(e.target)) {
+      profilePopover.hidden = true;
+    }
   });
 
-  document.getElementById("btn-enok-logout").addEventListener("click", async () => {
+  document.getElementById("btn-theme-toggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("enok_theme", next);
+    const label = document.querySelector("[data-theme-label]");
+    if (label) label.textContent = next === "light" ? "Mode Gelap" : "Mode Terang";
+  });
+
+  document.getElementById("btn-logout").addEventListener("click", async () => {
     try { await api("/api/enok/auth/logout", { method: "POST" }); } catch {}
     clearSession();
     showAuth();
@@ -386,6 +437,13 @@
   document.getElementById("btn-export-csv").addEventListener("click", exportEntriesCsv);
   document.getElementById("btn-devices-refresh").addEventListener("click", () => loadDevices().catch((e) => alert(e.message)));
 
+  document.getElementById("btn-open-change-password").addEventListener("click", () => {
+    document.getElementById("pw-msg").hidden = true;
+    modalPw.hidden = false;
+  });
+  document.getElementById("btn-close-pw").addEventListener("click", () => {
+    modalPw.hidden = true;
+  });
   document.getElementById("enok-pw-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = document.getElementById("pw-msg");
@@ -409,7 +467,6 @@
     }
   });
 
-  // Init
   if (getToken()) {
     showPanel();
     loadMe().then(() => loadEntries()).catch(() => showAuth());
