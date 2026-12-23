@@ -198,6 +198,150 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
       return json(res, 200, { success: true, updated, controls, message: `Kontrol akses ${appKey.toUpperCase()} berhasil disimpan.` });
     }
 
+    // ---- Unified Global Multi-App Admin Endpoints (ENCO + ENOK) ----
+    if (method === "GET" && pathname === "/api/enok/admin/global/orders") {
+      const rows = await env.DB
+        .prepare(`
+          SELECT o.*, u.username, u.email, u.full_name, u.institution_name
+          FROM enok_orders o
+          LEFT JOIN enok_users u ON u.id = o.user_id
+          ORDER BY o.created_at DESC
+          LIMIT 200
+        `)
+        .all();
+      return json(res, 200, {
+        success: true,
+        orders: (rows?.results || []).map((o) => ({
+          id: o.id,
+          appScope: "ENOK",
+          userId: o.user_id,
+          accountLabel: o.institution_name || o.full_name || o.username || "-",
+          email: o.email || "",
+          packageCode: o.package_code,
+          planLabel: o.plan_label,
+          durationDays: Number(o.duration_days || 0),
+          amount: Number(o.amount || 0),
+          status: o.status,
+          paymentMethod: o.payment_method || "MANUAL",
+          createdAt: o.created_at,
+          paidAt: o.paid_at || null
+        }))
+      });
+    }
+
+    if (method === "POST" && pathname.startsWith("/api/enok/admin/global/orders/") && pathname.endsWith("/approve")) {
+      const orderId = pathname.slice("/api/enok/admin/global/orders/".length, -"/approve".length);
+      const ord = await env.DB.prepare("SELECT * FROM enok_orders WHERE id = ? LIMIT 1").bind(orderId).first();
+      if (!ord) return json(res, 404, { success: false, error: "Order ENOK tidak ditemukan." });
+      if (ord.status !== "PAID") {
+        await env.DB.prepare("UPDATE enok_orders SET status = 'PAID', paid_at = datetime('now') WHERE id = ?").bind(orderId).run();
+        const usr = await env.DB.prepare("SELECT * FROM enok_users WHERE id = ? LIMIT 1").bind(ord.user_id).first();
+        if (usr) {
+          const baseMs = usr.expires_at && Date.parse(usr.expires_at) > Date.now() ? Date.parse(usr.expires_at) : Date.now();
+          const nextExp = new Date(baseMs + Number(ord.duration_days || 30) * 86400 * 1000).toISOString();
+          await env.DB.prepare("UPDATE enok_users SET status = 'ACTIVE', plan_code = ?, plan_label = ?, expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+            .bind(ord.package_code || "PRO_30D", ord.plan_label || "ENOK Pro", nextExp, usr.id).run();
+        }
+      }
+      return json(res, 200, { success: true, message: "Order ENOK disetujui dan masa aktif ditambahkan." });
+    }
+
+    if (method === "POST" && pathname.startsWith("/api/enok/admin/global/orders/") && pathname.endsWith("/reject")) {
+      const orderId = pathname.slice("/api/enok/admin/global/orders/".length, -"/reject".length);
+      await env.DB.prepare("UPDATE enok_orders SET status = 'REJECTED' WHERE id = ?").bind(orderId).run();
+      return json(res, 200, { success: true, message: "Order ENOK ditolak." });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/global/revenue") {
+      const stats = await env.DB
+        .prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total FROM enok_orders WHERE status = 'PAID'")
+        .first();
+      return json(res, 200, {
+        success: true,
+        revenue: {
+          paidCount: Number(stats?.cnt || 0),
+          totalAmount: Number(stats?.total || 0)
+        }
+      });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/bans/scope") {
+      const banId = String(body.id || "").trim();
+      const appScope = ["ENCO", "ENOK", "ALL"].includes(String(body.appScope || "").toUpperCase())
+        ? String(body.appScope).toUpperCase()
+        : "ENCO";
+      if (!banId) return json(res, 400, { success: false, error: "ID ban wajib diisi." });
+      await env.DB.prepare("UPDATE bans SET app_scope = ?, updated_at = datetime('now') WHERE id = ?").bind(appScope, banId).run();
+      return json(res, 200, { success: true, appScope });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/global/bans") {
+      const rows = await env.DB.prepare("SELECT * FROM bans ORDER BY created_at DESC LIMIT 200").all();
+      return json(res, 200, { success: true, bans: rows?.results || [] });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/bans") {
+      const banType = String(body.banType || "ACCOUNT").toUpperCase();
+      const banValue = String(body.banValue || "").trim();
+      const reason = String(body.reason || "").trim().slice(0, 240);
+      const appScope = ["ENCO", "ENOK", "ALL"].includes(String(body.appScope || "").toUpperCase())
+        ? String(body.appScope).toUpperCase()
+        : "ALL";
+      if (!banValue) return json(res, 400, { success: false, error: "Nilai blokir wajib diisi." });
+      const id = "ban_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      const nowIso = new Date().toISOString();
+      await env.DB
+        .prepare(`
+          INSERT INTO bans (id, ban_type, ban_value, tenant_id, reason, is_active, created_by, created_at, updated_at, app_scope)
+          VALUES (?, ?, ?, NULL, ?, 1, ?, ?, ?, ?)
+          ON CONFLICT(ban_type, ban_value) DO UPDATE SET
+            reason = excluded.reason,
+            is_active = 1,
+            app_scope = excluded.app_scope,
+            updated_at = excluded.updated_at
+        `)
+        .bind(id, banType, banValue, reason, admin.email || "superadmin", nowIso, nowIso, appScope)
+        .run();
+      return json(res, 201, { success: true, message: `Blokir ${banType} (${appScope}) berhasil disimpan.` });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/global/redeem") {
+      const rows = await env.DB.prepare("SELECT * FROM redeem_codes ORDER BY created_at DESC LIMIT 200").all();
+      return json(res, 200, { success: true, codes: rows?.results || [] });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/redeem/scope") {
+      const id = String(body.id || "").trim();
+      const appScope = ["ENCO", "ENOK", "ALL"].includes(String(body.appScope || "").toUpperCase())
+        ? String(body.appScope).toUpperCase()
+        : "ALL";
+      if (!id) return json(res, 400, { success: false, error: "ID kode wajib diisi." });
+      await env.DB.prepare("UPDATE redeem_codes SET app_scope = ? WHERE id = ?").bind(appScope, id).run();
+      return json(res, 200, { success: true, appScope });
+    }
+
+    if (method === "GET" && pathname === "/api/enok/admin/global/announcements") {
+      const rows = await env.DB.prepare("SELECT * FROM announcements ORDER BY created_at DESC LIMIT 100").all();
+      return json(res, 200, { success: true, announcements: rows?.results || [] });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/announcements") {
+      const title = String(body.title || "").trim().slice(0, 160);
+      const message = String(body.message || "").trim().slice(0, 1000);
+      const level = String(body.level || "info").toLowerCase();
+      const appScope = ["ENCO", "ENOK", "ALL"].includes(String(body.appScope || "").toUpperCase())
+        ? String(body.appScope).toUpperCase()
+        : "ALL";
+      if (!title || !message) return json(res, 400, { success: false, error: "Judul dan isi pengumuman wajib diisi." });
+      const id = "ann_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      const nowIso = new Date().toISOString();
+      await env.DB
+        .prepare("INSERT INTO announcements (id, title, message, level, is_active, created_at, target_type, app_scope) VALUES (?, ?, ?, ?, 1, ?, 'GLOBAL', ?)")
+        .bind(id, title, message, level, nowIso, appScope)
+        .run();
+      return json(res, 201, { success: true, message: `Pengumuman (${appScope}) berhasil dipublikasikan.` });
+    }
+
     if (method === "GET" && pathname === "/api/enok/admin/overview") {
       const today = normalizeDateIso("");
       const uStats = await env.DB
@@ -521,6 +665,23 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
       if (!enokAccess.allowLogin) {
         return json(res, 403, { success: false, error: enokAccess.noticeMessage || "Login ENOK sedang ditutup sementara untuk pemeliharaan." });
       }
+      const ipCheck = getClientIp(req);
+      const banHit = await env.DB
+        .prepare(`
+          SELECT reason FROM bans
+          WHERE is_active = 1
+            AND app_scope IN ('ENOK', 'ALL')
+            AND (
+              (UPPER(ban_type) IN ('ACCOUNT', 'EMAIL') AND (LOWER(ban_value) = ? OR LOWER(ban_value) = ?))
+              OR (UPPER(ban_type) = 'IP' AND ban_value = ?)
+            )
+          LIMIT 1
+        `)
+        .bind(String(user.email || "").toLowerCase(), String(user.username || "").toLowerCase(), ipCheck)
+        .first();
+      if (banHit) {
+        return json(res, 403, { success: false, error: "Akun atau IP Anda sedang diblokir." + (banHit.reason ? " Alasan: " + banHit.reason : "") });
+      }
     }
     if (String(user.status || "").toUpperCase() === "SUSPENDED") {
       return json(res, 403, { success: false, error: "Akun ENOK Anda sedang dinonaktifkan." });
@@ -604,6 +765,51 @@ async function handleEnokApi({ env, req, res, urlObj, method, body }) {
         .run();
     }
     return json(res, 200, { success: true });
+  }
+
+  // GET /api/enok/announcements (pengumuman target ENOK atau ALL)
+  if (method === "GET" && pathname === "/api/enok/announcements") {
+    const rows = await env.DB
+      .prepare("SELECT id, title, message, level, app_scope, created_at FROM announcements WHERE is_active = 1 AND app_scope IN ('ENOK', 'ALL') ORDER BY created_at DESC LIMIT 30")
+      .all();
+    return json(res, 200, { success: true, announcements: rows?.results || [] });
+  }
+
+  // POST /api/enok/redeem/claim (claim kode redeem target ENOK atau ALL)
+  if (method === "POST" && pathname === "/api/enok/redeem/claim") {
+    const code = String(body.code || "").trim();
+    if (!code) return json(res, 400, { success: false, error: "Kode redeem wajib diisi." });
+    const rc = await env.DB
+      .prepare("SELECT * FROM redeem_codes WHERE code = ? AND is_active = 1 AND app_scope IN ('ENOK', 'ALL') LIMIT 1")
+      .bind(code)
+      .first();
+    if (!rc) return json(res, 404, { success: false, error: "Kode redeem tidak ditemukan atau tidak berlaku untuk ENOK." });
+    if (rc.expires_at && Date.parse(rc.expires_at) < Date.now()) {
+      return json(res, 400, { success: false, error: "Kode redeem sudah kedaluwarsa." });
+    }
+    if (Number(rc.used_count || 0) >= Number(rc.max_uses || 1)) {
+      return json(res, 400, { success: false, error: "Kuota pemakaian kode redeem sudah habis." });
+    }
+    const tenantKey = `enok_${user.id}`;
+    const already = await env.DB
+      .prepare("SELECT id FROM redeem_claims WHERE redeem_code_id = ? AND tenant_id = ? LIMIT 1")
+      .bind(rc.id, tenantKey)
+      .first();
+    if (already) return json(res, 400, { success: false, error: "Akun Anda sudah pernah menggunakan kode redeem ini." });
+
+    const days = Number(rc.duration_days || 0);
+    const baseMs = user.expires_at && Date.parse(user.expires_at) > Date.now() ? Date.parse(user.expires_at) : Date.now();
+    const newExpires = new Date(baseMs + days * 86400 * 1000).toISOString();
+    const nowIso = new Date().toISOString();
+    const claimId = "clm_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+
+    await env.DB.prepare("UPDATE redeem_codes SET used_count = used_count + 1 WHERE id = ?").bind(rc.id).run();
+    await env.DB.prepare("INSERT INTO redeem_claims (id, redeem_code_id, code, tenant_id, user_id, duration_days, new_expires_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(claimId, rc.id, rc.code, tenantKey, String(user.id), days, newExpires, nowIso).run();
+    await env.DB.prepare("UPDATE enok_users SET status = 'ACTIVE', expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(newExpires, user.id).run();
+
+    return json(res, 200, { success: true, durationDays: days, newExpiresAt: newExpires, message: `Berhasil! Masa aktif ENOK bertambah ${days} hari.` });
   }
 
   // POST /api/enok/auth/change-password

@@ -15,13 +15,13 @@ if (!token) {
 const ADMIN_TAB_TITLES = {
   tenants: "ENCO · Puskesmas & Paket",
   entries: "ENCO · Hasil Entrian ASIK",
-  orders: "ENCO · Persetujuan Order",
-  revenue: "ENCO · Laporan Pendapatan",
-  bans: "ENCO · Blokir & Ban",
-  redeem: "ENCO · Kode Redeem",
-  announce: "ENCO · Pengumuman",
+  orders: "Global · Persetujuan Order (ENCO & ENOK)",
+  revenue: "Global · Laporan Pendapatan (ENCO & ENOK)",
+  bans: "Global · Blokir & Ban (ENCO & ENOK)",
+  redeem: "Global · Kode Redeem (ENCO & ENOK)",
+  announce: "Global · Pengumuman (ENCO & ENOK)",
   enok: "ENOK · Kontrol & Pantau Imunisasi",
-  access: "Tokozie · Kontrol Akses Pendaftaran & Login"
+  access: "Global · Kontrol Akses Pendaftaran & Login"
 };
 
 function esc(val) {
@@ -94,9 +94,10 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const target = btn.dataset.tab;
     switchAdminTab(target);
     if (target === "entries") loadAdminEntries();
-    if (target === "revenue") loadRevenue();
+    if (target === "orders") loadGlobalEnokOrders();
+    if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); }
     if (target === "bans") loadBans();
-    if (target === "redeem") loadRedeemCodes();
+    if (target === "redeem") { loadRedeemCodes(); loadGlobalRedeemScopes(); }
     if (target === "announce") loadAnnouncements();
     if (target === "enok") loadEnokAdmin();
     if (target === "access") loadAccessControls();
@@ -357,10 +358,116 @@ document.addEventListener("click", (e) => {
   }
 });
 
+// ---- Global Multi-App Sync Handlers (ENCO + ENOK) ----
+async function loadGlobalEnokOrders() {
+  const tbody = document.getElementById("global-enok-orders-tbody");
+  if (!tbody) return;
+  try {
+    const { ok, data } = await apiFetch("/api/enok/admin/global/orders");
+    const rows = (ok && data?.orders) ? data.orders : [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada order ENOK masuk.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(o => {
+      const rp = "Rp " + Number(o.amount || 0).toLocaleString("id-ID");
+      const cls = o.status === "PAID" ? "badge-pro" : (o.status === "PENDING" ? "badge-warn" : "badge-err");
+      const acts = o.status === "PENDING"
+        ? `<div style="display:flex;gap:6px;"><button type="button" class="btn btn-primary btn-sm enok-btn-emerald" data-ge-app="${esc(o.id)}">Setujui</button><button type="button" class="btn btn-danger btn-sm" data-ge-rej="${esc(o.id)}">Tolak</button></div>`
+        : "-";
+      return `<tr><td><code>${esc(o.id)}</code></td><td><strong>${esc(o.accountLabel)}</strong><div style="font-size:11px;color:var(--p-muted);">${esc(o.email)}</div></td><td>${esc(o.planLabel)} (${o.durationDays} hr)</td><td>${rp}</td><td><span class="badge ${cls}">${esc(o.status)}</span></td><td>${acts}</td></tr>`;
+    }).join("");
+    tbody.querySelectorAll("[data-ge-app]").forEach(b => b.addEventListener("click", async () => {
+      await apiFetch(`/api/enok/admin/global/orders/${encodeURIComponent(b.dataset.geApp)}/approve`, { method: "POST" });
+      loadGlobalEnokOrders(); loadGlobalEnokRevenue();
+    }));
+    tbody.querySelectorAll("[data-ge-rej]").forEach(b => b.addEventListener("click", async () => {
+      await apiFetch(`/api/enok/admin/global/orders/${encodeURIComponent(b.dataset.geRej)}/reject`, { method: "POST" });
+      loadGlobalEnokOrders();
+    }));
+  } catch (_) {}
+}
+
+async function loadGlobalEnokRevenue() {
+  try {
+    const { ok, data } = await apiFetch("/api/enok/admin/global/revenue");
+    if (!ok || !data?.revenue) return;
+    const sub = document.getElementById("global-enok-rev-sub");
+    const tot = document.getElementById("global-enok-rev-total");
+    if (sub) sub.textContent = `${data.revenue.paidCount || 0} transaksi lunas ENOK`;
+    if (tot) tot.textContent = "Rp " + Number(data.revenue.totalAmount || 0).toLocaleString("id-ID");
+  } catch (_) {}
+}
+
+async function loadGlobalRedeemScopes() {
+  const wrap = document.getElementById("global-redeem-scope-list");
+  if (!wrap) return;
+  try {
+    const { ok, data } = await apiFetch("/api/enok/admin/global/redeem");
+    const codes = (ok && data?.codes) ? data.codes : [];
+    if (!codes.length) {
+      wrap.textContent = "Belum ada kode redeem.";
+      return;
+    }
+    wrap.innerHTML = codes.map(c => {
+      const sc = String(c.app_scope || "ENCO").toUpperCase();
+      return `<div style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,0.22);border:1px solid var(--p-border);">
+        <code style="font-weight:700;color:#ecfdf5;">${esc(c.code)}</code>
+        <select class="select" style="width:92px;padding:3px 6px;font-size:11px;min-height:26px;" data-rc-scope="${esc(c.id)}">
+          <option value="ENCO" ${sc === "ENCO" ? "selected" : ""}>ENCO</option>
+          <option value="ENOK" ${sc === "ENOK" ? "selected" : ""}>ENOK</option>
+          <option value="ALL" ${sc === "ALL" ? "selected" : ""}>ALL</option>
+        </select>
+      </div>`;
+    }).join("");
+    wrap.querySelectorAll("[data-rc-scope]").forEach(sel => sel.addEventListener("change", async () => {
+      await apiFetch("/api/enok/admin/global/redeem/scope", {
+        method: "POST",
+        body: JSON.stringify({ id: sel.dataset.rcScope, appScope: sel.value })
+      });
+    }));
+  } catch (_) {}
+}
+
+document.getElementById("btn-global-orders-refresh")?.addEventListener("click", loadGlobalEnokOrders);
+document.getElementById("btn-global-redeem-refresh")?.addEventListener("click", loadGlobalRedeemScopes);
+
+document.getElementById("global-ban-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("gb-msg");
+  const { ok, data } = await apiFetch("/api/enok/admin/global/bans", {
+    method: "POST",
+    body: JSON.stringify({
+      appScope: document.getElementById("gb-scope")?.value || "ALL",
+      banType: document.getElementById("gb-type")?.value || "ACCOUNT",
+      banValue: document.getElementById("gb-value")?.value.trim() || "",
+      reason: document.getElementById("gb-reason")?.value.trim() || ""
+    })
+  });
+  if (msg) { msg.textContent = ok ? (data?.message || "Blokir disimpan.") : (data?.error || "Gagal menyimpan."); msg.hidden = false; }
+  if (ok) { e.target.reset(); if (typeof loadBans === "function") loadBans(); }
+});
+
+document.getElementById("global-ann-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("ga-msg");
+  const { ok, data } = await apiFetch("/api/enok/admin/global/announcements", {
+    method: "POST",
+    body: JSON.stringify({
+      appScope: document.getElementById("ga-scope")?.value || "ALL",
+      title: document.getElementById("ga-title")?.value.trim() || "",
+      message: document.getElementById("ga-message")?.value.trim() || ""
+    })
+  });
+  if (msg) { msg.textContent = ok ? (data?.message || "Pengumuman dipublikasikan.") : (data?.error || "Gagal mempublikasikan."); msg.hidden = false; }
+  if (ok) { e.target.reset(); if (typeof loadAnnouncements === "function") loadAnnouncements(); }
+});
+
 // Muat ringkasan ENOK & kontrol akses di latar belakang agar badge & kartu ekosistem langsung live
 setTimeout(() => {
   loadEnokAdmin().catch(() => {});
   loadAccessControls().catch(() => {});
+  loadGlobalEnokRevenue().catch(() => {});
 }, 350);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {
