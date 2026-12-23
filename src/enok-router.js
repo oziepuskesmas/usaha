@@ -371,11 +371,18 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
     if (method === "GET" && pathname === "/api/enok/admin/global/accounts") {
       const q = String(urlObj.searchParams.get("q") || "").trim().toLowerCase();
       const scopeFilter = String(urlObj.searchParams.get("scope") || "ALL").toUpperCase();
+      const nowMs = Date.now();
+      const onlineCutoffMs = 3 * 60 * 1000;
 
       const encoRes = await env.DB
         .prepare(`
           SELECT u.id, u.email, u.full_name, u.role, u.is_active, u.created_at,
-                 t.id AS tenant_id, t.name AS tenant_name, t.plan, t.status AS tenant_status, t.expires_at
+                 t.id AS tenant_id, t.name AS tenant_name, t.faskes_code, t.plan, t.status AS tenant_status, t.expires_at,
+                 (SELECT COUNT(*) FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0) AS active_devices,
+                 (SELECT MAX(d.last_seen_at) FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0) AS last_seen_at,
+                 (SELECT d.ip_address FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_ip,
+                 (SELECT d.device_name FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_device_name,
+                 (SELECT COALESCE(SUM(s.total_count), 0) FROM entry_daily_summary s WHERE s.tenant_id = t.id) AS total_entries
           FROM users u
           LEFT JOIN tenants t ON t.id = u.tenant_id
           ORDER BY u.created_at DESC
@@ -385,17 +392,30 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
 
       const enokRes = await env.DB
         .prepare(`
-          SELECT id, username, email, full_name, institution_name, role, status, plan_label, expires_at, created_at
-          FROM enok_users
-          ORDER BY id DESC
+          SELECT u.id, u.username, u.email, u.full_name, u.institution_name, u.role, u.status, u.plan_label, u.expires_at, u.created_at,
+                 (SELECT COUNT(*) FROM enok_devices d WHERE d.user_id = u.id AND d.is_active = 1) AS active_devices,
+                 (SELECT MAX(d.last_seen_at) FROM enok_devices d WHERE d.user_id = u.id AND d.is_active = 1) AS last_seen_at,
+                 (SELECT d.ip_address FROM enok_devices d WHERE d.user_id = u.id AND d.is_active = 1 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_ip,
+                 (SELECT d.device_name FROM enok_devices d WHERE d.user_id = u.id AND d.is_active = 1 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_device_name,
+                 (SELECT COUNT(*) FROM enok_entries e WHERE e.user_id = u.id) AS total_entries
+          FROM enok_users u
+          ORDER BY u.id DESC
           LIMIT 300
         `)
         .all();
+
+      const parseSeenMs = (raw) => {
+        if (!raw) return 0;
+        const s = String(raw).includes("T") ? String(raw) : String(raw).replace(" ", "T") + "Z";
+        const ms = Date.parse(s);
+        return Number.isFinite(ms) ? ms : 0;
+      };
 
       const allAccounts = [];
       let countGlobal = 0;
       let countEnco = 0;
       let countEnok = 0;
+      let countOnline = 0;
 
       for (const u of (encoRes?.results || [])) {
         const rUpper = String(u.role || "").toUpperCase();
@@ -405,19 +425,31 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
         if (isGlobal) countGlobal++;
         else if (normalizedRole === "ENOK") countEnok++;
         else countEnco++;
+        const seenMs = parseSeenMs(u.last_seen_at);
+        const isOnline = seenMs > 0 && (nowMs - seenMs) <= onlineCutoffMs;
+        if (isOnline) countOnline++;
+        const isExpired = Boolean(u.expires_at && Date.parse(u.expires_at) <= nowMs);
+        const rawStatus = Number(u.is_active) === 1 ? (u.tenant_status || "ACTIVE") : "SUSPENDED";
+        const effStatus = rawStatus !== "ACTIVE" ? "SUSPENDED" : (isExpired ? "EXPIRED" : "ACTIVE");
         allAccounts.push({
           source: "ENCO_USERS",
           id: String(u.id),
           tenantId: u.tenant_id || "",
+          faskesCode: u.faskes_code || "",
           appScope,
           displayName: u.tenant_name || u.full_name || u.email,
           fullName: u.full_name || "",
           username: "",
           email: u.email || "",
           role: normalizedRole,
-          status: Number(u.is_active) === 1 ? (u.tenant_status || "ACTIVE") : "SUSPENDED",
+          status: effStatus,
           planLabel: isGlobal ? "All-Access" : (u.plan || "TRIAL"),
           expiresAt: u.expires_at || null,
+          activeDevices: Number(u.active_devices || 0),
+          totalEntries: Number(u.total_entries || 0),
+          isOnline,
+          lastIp: u.last_ip || "",
+          lastDeviceName: u.last_device_name || "",
           createdAt: u.created_at || null
         });
       }
@@ -430,19 +462,31 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
         if (isGlobal) countGlobal++;
         else if (normalizedRole === "ENCO") countEnco++;
         else countEnok++;
+        const seenMs = parseSeenMs(e.last_seen_at);
+        const isOnline = seenMs > 0 && (nowMs - seenMs) <= onlineCutoffMs;
+        if (isOnline) countOnline++;
+        const isExpired = Boolean(e.expires_at && Date.parse(e.expires_at) <= nowMs);
+        const rawStatus = String(e.status || "ACTIVE").toUpperCase();
+        const effStatus = rawStatus !== "ACTIVE" ? "SUSPENDED" : (isExpired ? "EXPIRED" : "ACTIVE");
         allAccounts.push({
           source: "ENOK_USERS",
           id: String(e.id),
           tenantId: "",
+          faskesCode: "",
           appScope,
           displayName: e.institution_name || e.full_name || e.username,
           fullName: e.full_name || "",
           username: e.username || "",
           email: e.email || "",
           role: normalizedRole,
-          status: String(e.status || "ACTIVE").toUpperCase(),
+          status: effStatus,
           planLabel: isGlobal ? "All-Access" : (e.plan_label || "Trial"),
           expiresAt: e.expires_at || null,
+          activeDevices: Number(e.active_devices || 0),
+          totalEntries: Number(e.total_entries || 0),
+          isOnline,
+          lastIp: e.last_ip || "",
+          lastDeviceName: e.last_device_name || "",
           createdAt: e.created_at || null
         });
       }
@@ -455,6 +499,8 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
           a.fullName.toLowerCase().includes(q) ||
           a.username.toLowerCase().includes(q) ||
           a.email.toLowerCase().includes(q) ||
+          a.faskesCode.toLowerCase().includes(q) ||
+          a.lastIp.toLowerCase().includes(q) ||
           a.role.toLowerCase().includes(q)
         );
       });
@@ -465,10 +511,69 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
           total: allAccounts.length,
           global: countGlobal,
           enco: countEnco,
-          enok: countEnok
+          enok: countEnok,
+          online: countOnline
         },
         accounts: filtered
       });
+    }
+
+    if (method === "POST" && pathname === "/api/enok/admin/global/accounts/extend") {
+      const source = String(body.source || "").toUpperCase();
+      const id = String(body.id || "").trim();
+      const tenantId = String(body.tenantId || "").trim();
+      const days = Math.min(Math.max(Number(body.days || 30), 1), 3650);
+      if (!id) return json(res, 400, { success: false, error: "ID akun wajib diisi." });
+
+      if (source === "ENCO_USERS") {
+        let tid = tenantId;
+        if (!tid) {
+          const u = await env.DB.prepare("SELECT tenant_id FROM users WHERE id = ? LIMIT 1").bind(id).first();
+          tid = u?.tenant_id || "";
+        }
+        if (!tid) return json(res, 404, { success: false, error: "Tenant ENCO tidak ditemukan." });
+        const t = await env.DB.prepare("SELECT expires_at FROM tenants WHERE id = ? LIMIT 1").bind(tid).first();
+        const baseMs = t?.expires_at && Date.parse(t.expires_at) > Date.now() ? Date.parse(t.expires_at) : Date.now();
+        const nextExp = new Date(baseMs + days * 86400 * 1000).toISOString();
+        await env.DB.prepare("UPDATE tenants SET status = 'ACTIVE', expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+          .bind(nextExp, tid).run();
+        await env.DB.prepare("UPDATE users SET is_active = 1 WHERE id = ?").bind(id).run();
+        return json(res, 200, { success: true, expiresAt: nextExp, message: `Masa aktif ENCO ditambah +${days} hari.` });
+      }
+      if (source === "ENOK_USERS") {
+        const eu = await env.DB.prepare("SELECT expires_at FROM enok_users WHERE id = ? LIMIT 1").bind(Number(id)).first();
+        if (!eu) return json(res, 404, { success: false, error: "Akun ENOK tidak ditemukan." });
+        const baseMs = eu.expires_at && Date.parse(eu.expires_at) > Date.now() ? Date.parse(eu.expires_at) : Date.now();
+        const nextExp = new Date(baseMs + days * 86400 * 1000).toISOString();
+        await env.DB.prepare("UPDATE enok_users SET status = 'ACTIVE', expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+          .bind(nextExp, Number(id)).run();
+        return json(res, 200, { success: true, expiresAt: nextExp, message: `Masa aktif ENOK ditambah +${days} hari.` });
+      }
+      return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
+    }
+
+    if (method === "DELETE" && pathname === "/api/enok/admin/global/accounts") {
+      const source = String(urlObj.searchParams.get("source") || body.source || "").toUpperCase();
+      const id = String(urlObj.searchParams.get("id") || body.id || "").trim();
+      const tenantId = String(urlObj.searchParams.get("tenantId") || body.tenantId || "").trim();
+      if (!id) return json(res, 400, { success: false, error: "ID akun wajib diisi." });
+
+      if (source === "ENCO_USERS") {
+        if (id === String(admin.id)) {
+          return json(res, 400, { success: false, error: "Tidak bisa menghapus akun Anda sendiri." });
+        }
+        if (tenantId) {
+          await env.DB.prepare("DELETE FROM tenants WHERE id = ?").bind(tenantId).run();
+        } else {
+          await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+        }
+        return json(res, 200, { success: true, message: "Akun ENCO berhasil dihapus." });
+      }
+      if (source === "ENOK_USERS") {
+        await env.DB.prepare("DELETE FROM enok_users WHERE id = ?").bind(Number(id)).run();
+        return json(res, 200, { success: true, message: "Akun ENOK berhasil dihapus." });
+      }
+      return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
     }
 
     if (method === "POST" && pathname === "/api/enok/admin/global/accounts/status") {

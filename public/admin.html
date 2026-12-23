@@ -284,7 +284,7 @@
             <span class="tab-btn-label">Kontrol Akses</span>
           </span>
         </button>
-        <button class="tab-btn" data-tab="accounts" type="button" title="Manajemen Akun">
+        <button class="tab-btn active" data-tab="accounts" type="button" title="Manajemen Akun">
           <span class="tab-btn-main">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span class="tab-btn-label">Manajemen Akun</span>
@@ -327,13 +327,6 @@
 
       <div class="sidebar-section-label">ENCO · CKG</div>
       <nav class="sidebar-nav">
-        <button class="tab-btn active" data-tab="tenants" type="button" title="Puskesmas & Paket">
-          <span class="tab-btn-main">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
-            <span class="tab-btn-label">Puskesmas &amp; Paket</span>
-          </span>
-          <span class="nav-count" id="nav-tenants-count">0</span>
-        </button>
         <button class="tab-btn" data-tab="entries" type="button" title="Hasil Entrian ASIK">
           <span class="tab-btn-main">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -363,7 +356,7 @@
           </button>
           <div style="min-width:0;">
             <div class="header-eyebrow">TOKOZIE ECOSYSTEM CONTROL</div>
-            <div class="header-title" id="hdr-admin-section">ENCO · Puskesmas &amp; Paket</div>
+            <div class="header-title" id="hdr-admin-section">Global · Manajemen Akun (Global, ENCO &amp; ENOK)</div>
           </div>
         </div>
         <div class="header-right">
@@ -508,7 +501,8 @@
         </section>
 
         <!-- Tab 1: Puskesmas & Paket -->
-        <section id="tab-tenants" class="panel-card">
+        <!-- Tab lama Puskesmas & Paket disembunyikan karena sudah disatukan ke Manajemen Akun Global -->
+        <section id="tab-tenants" class="panel-card" hidden>
           <div class="cp-toolbar">
             <div>
               <h3>Daftar Puskesmas / Pelanggan</h3>
@@ -947,16 +941,19 @@
         </section>
 
         <!-- Tab Manajemen Akun Global (Global / ENCO / ENOK) -->
-        <section id="tab-accounts" class="panel-card" hidden>
+        <section id="tab-accounts" class="panel-card">
           <div class="enok-head-bar">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 style="margin:0;">Manajemen Akun Global</h3>
                 <span class="badge" style="background:rgba(139,92,246,0.16);border:1px solid rgba(167,139,250,0.42);color:#c4b5fd;">Global · ENCO · ENOK</span>
               </div>
-              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Kelola seluruh akun Superadmin/Admin global, pengguna ENCO, dan pengguna ENOK dari satu tempat.</p>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Pantau status online, kelola role, masa aktif, perangkat, dan hapus akun Global, ENCO, maupun ENOK dari satu tempat.</p>
             </div>
-            <button type="button" id="btn-accounts-refresh" class="btn btn-primary btn-sm">↻ Refresh Akun</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0;">
+              <button type="button" id="btn-gacc-add" class="btn btn-success btn-sm">+ Tambah Akun ENCO</button>
+              <button type="button" id="btn-accounts-refresh" class="btn btn-primary btn-sm">↻ Refresh Akun</button>
+            </div>
           </div>
 
           <div class="kpi-grid" style="margin-bottom: 16px;">
@@ -968,7 +965,7 @@
             <div class="kpi-card">
               <div class="stat-label">Akun Global (Admin)</div>
               <div class="stat-value" id="gacc-global" style="color:#c4b5fd;">0</div>
-              <div class="kpi-sub">Superadmin &amp; Admin</div>
+              <div class="kpi-sub">Superadmin</div>
             </div>
             <div class="kpi-card">
               <div class="stat-label">Akun ENCO</div>
@@ -984,13 +981,20 @@
 
           <div class="cp-toolbar" style="margin-bottom: 12px;">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select id="gacc-scope" class="select" style="width:160px;">
+              <select id="gacc-scope" class="select" style="width:155px;">
                 <option value="ALL">Semua Aplikasi</option>
                 <option value="GLOBAL">Global (Admin)</option>
                 <option value="ENCO">ENCO Saja</option>
                 <option value="ENOK">ENOK Saja</option>
               </select>
-              <input id="gacc-q" class="input" style="width:260px;" placeholder="Cari nama, email, username, role..." />
+              <div class="filter-pills" id="gacc-status-pills">
+                <button type="button" class="filter-pill is-active" data-gstatus="ALL">Semua</button>
+                <button type="button" class="filter-pill" data-gstatus="ONLINE">Online <span id="gacc-pill-online">(0)</span></button>
+                <button type="button" class="filter-pill" data-gstatus="ACTIVE">Aktif</button>
+                <button type="button" class="filter-pill" data-gstatus="EXPIRED">Expired</button>
+                <button type="button" class="filter-pill" data-gstatus="SUSPENDED">Suspend</button>
+              </div>
+              <input id="gacc-q" class="input" style="width:230px;" placeholder="Cari nama, email, kode, IP..." />
               <button type="button" id="btn-gacc-filter" class="btn btn-secondary btn-sm">Cari</button>
             </div>
           </div>
@@ -1002,15 +1006,16 @@
               <thead>
                 <tr>
                   <th>Aplikasi</th>
-                  <th>Nama / Instansi</th>
+                  <th>Nama / Instansi &amp; Live</th>
                   <th>Email / Username</th>
                   <th>Role</th>
-                  <th>Paket &amp; Status</th>
-                  <th>Aksi Kontrol</th>
+                  <th>Paket &amp; Masa Aktif</th>
+                  <th>Perangkat &amp; Entry</th>
+                  <th style="text-align:right;">Aksi Kontrol</th>
                 </tr>
               </thead>
               <tbody id="gacc-tbody">
-                <tr><td colspan="6" class="empty-state">Memuat daftar akun...</td></tr>
+                <tr><td colspan="7" class="empty-state">Memuat daftar akun...</td></tr>
               </tbody>
             </table>
           </div>
@@ -1488,6 +1493,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=25"></script>
+  <script src="/admin.js?v=26"></script>
 </body>
 </html>

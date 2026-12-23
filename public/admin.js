@@ -338,7 +338,12 @@ document.getElementById("btn-save-access-enco")?.addEventListener("click", () =>
 document.getElementById("btn-save-access-enok")?.addEventListener("click", () => saveAccessControl("enok"));
 document.getElementById("btn-access-refresh")?.addEventListener("click", () => loadAccessControls());
 
-document.getElementById("eco-card-enco")?.addEventListener("click", () => switchAdminTab("tenants"));
+document.getElementById("eco-card-enco")?.addEventListener("click", () => {
+  switchAdminTab("accounts");
+  const sc = document.getElementById("gacc-scope");
+  if (sc) sc.value = "ENCO";
+  loadGlobalAccounts();
+});
 document.getElementById("eco-card-enok")?.addEventListener("click", () => {
   switchAdminTab("enok");
   loadEnokAdmin();
@@ -466,6 +471,9 @@ document.getElementById("global-ann-form")?.addEventListener("submit", async (e)
 });
 
 // ---- Global Account Management (Global + ENCO + ENOK) ----
+let gaccStatusFilter = "ALL";
+let gaccCache = [];
+
 function showGaccToast(msg, isErr = false) {
   const el = document.getElementById("gacc-toast");
   if (!el) return;
@@ -475,33 +483,18 @@ function showGaccToast(msg, isErr = false) {
   setTimeout(() => { el.hidden = true; }, 3500);
 }
 
-async function loadGlobalAccounts() {
-  const scope = document.getElementById("gacc-scope")?.value || "ALL";
-  const q = (document.getElementById("gacc-q")?.value || "").trim();
-  const params = new URLSearchParams();
-  if (scope) params.set("scope", scope);
-  if (q) params.set("q", q);
-
-  const { ok, data } = await apiFetch("/api/enok/admin/global/accounts?" + params.toString());
-  if (!ok || !data?.success) return;
-
-  const s = data.summary || {};
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
-  set("gacc-total", s.total);
-  set("gacc-global", s.global);
-  set("gacc-enco", s.enco);
-  set("gacc-enok", s.enok);
-  const navCnt = document.getElementById("nav-accounts-count");
-  if (navCnt) {
-    navCnt.textContent = String(s.total || 0);
-    navCnt.hidden = !s.total;
-  }
-
+function renderGlobalAccountsTable() {
   const tbody = document.getElementById("gacc-tbody");
   if (!tbody) return;
-  const rows = data.accounts || [];
+  const rows = gaccCache.filter(a => {
+    if (gaccStatusFilter === "ONLINE") return Boolean(a.isOnline);
+    if (gaccStatusFilter === "ACTIVE") return a.status === "ACTIVE";
+    if (gaccStatusFilter === "EXPIRED") return a.status === "EXPIRED";
+    if (gaccStatusFilter === "SUSPENDED") return a.status === "SUSPENDED";
+    return true;
+  });
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Tidak ada akun yang cocok.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Tidak ada akun yang cocok dengan filter saat ini.</td></tr>`;
     return;
   }
 
@@ -511,18 +504,35 @@ async function loadGlobalAccounts() {
       : (a.appScope === "ENOK"
         ? `<span class="badge" style="background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.42);color:#34d399;">ENOK</span>`
         : `<span class="badge badge-plus">ENCO</span>`);
-    const stCls = a.status === "ACTIVE" ? "badge-pro" : (a.status === "SUSPENDED" ? "badge-err" : "badge-warn");
+    const stCls = a.status === "ACTIVE" ? "badge-pro" : (a.status === "SUSPENDED" ? "badge-banned" : "badge-warn");
     const toggleTarget = a.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
-    const toggleLabel = a.status === "SUSPENDED" ? "Aktifkan" : "Nonaktifkan";
-    const expStr = a.expiresAt ? ` · s/d ${new Date(a.expiresAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}` : "";
+    const toggleLabel = a.status === "SUSPENDED" ? "Aktifkan" : "Suspend";
+    const expStr = a.expiresAt ? new Date(a.expiresAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "∞";
     const ident = [a.email, a.username ? `@${a.username}` : ""].filter(Boolean).join(" · ");
+    const onlinePill = `<span class="online-badge ${a.isOnline ? "is-online" : "is-offline"}"><span class="online-dot"></span>${a.isOnline ? "ONLINE" : "Offline"}</span>`;
+    const lastHint = a.lastDeviceName || a.lastIp
+      ? `<div style="font-size:11px;color:var(--p-muted);margin-top:3px;">${esc(a.lastDeviceName || "-")} · ${esc(a.lastIp || "-")}</div>`
+      : "";
+    const detailBtn = a.source === "ENCO_USERS" && a.tenantId
+      ? `<button type="button" class="btn btn-secondary btn-sm" data-gacc-detail="${esc(a.tenantId)}">Detail</button>`
+      : `<button type="button" class="btn btn-secondary btn-sm" data-gacc-enok-go="1">Detail</button>`;
+    const deleteBtn = a.role === "SUPERADMIN"
+      ? ""
+      : `<button type="button" class="btn btn-danger btn-sm" data-gacc-del="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-tid="${esc(a.tenantId)}" data-gacc-name="${esc(a.displayName)}">Hapus</button>`;
     return `
       <tr>
         <td>${appBadge}</td>
-        <td><strong>${esc(a.displayName)}</strong>${a.fullName && a.fullName !== a.displayName ? `<div style="font-size:11px;color:var(--p-muted);">${esc(a.fullName)}</div>` : ""}</td>
+        <td>
+          <div style="font-weight:700;color:var(--p-text);">${esc(a.displayName)}</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
+            ${a.faskesCode ? `<span class="mono" style="font-size:11px;color:var(--p-muted);">${esc(a.faskesCode)}</span>` : ""}
+            ${onlinePill}
+          </div>
+          ${lastHint}
+        </td>
         <td><span style="font-size:12.5px;">${esc(ident || "-")}</span></td>
         <td>
-          <select class="select" style="width:136px;padding:4px 8px;font-size:11.5px;min-height:28px;" data-gacc-role="${esc(a.id)}" data-gacc-src="${esc(a.source)}">
+          <select class="select" style="width:130px;padding:4px 8px;font-size:11.5px;min-height:28px;" data-gacc-role="${esc(a.id)}" data-gacc-src="${esc(a.source)}">
             <option value="SUPERADMIN" ${a.role === "SUPERADMIN" ? "selected" : ""}>SUPERADMIN</option>
             <option value="ENCO" ${a.role === "ENCO" ? "selected" : ""}>ENCO</option>
             <option value="ENOK" ${a.role === "ENOK" ? "selected" : ""}>ENOK</option>
@@ -530,10 +540,19 @@ async function loadGlobalAccounts() {
         </td>
         <td>
           <span class="badge ${stCls}">${esc(a.status)}</span>
-          <div style="font-size:11px;color:var(--p-muted);margin-top:3px;">${esc(a.planLabel)}${esc(expStr)}</div>
+          <div style="font-size:11px;color:var(--p-muted);margin-top:3px;">${esc(a.planLabel)} · s/d ${esc(expStr)}</div>
         </td>
         <td>
-          <button type="button" class="btn ${a.status === "SUSPENDED" ? "btn-primary enok-btn-emerald" : "btn-danger"} btn-sm" data-gacc-toggle="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-next="${toggleTarget}">${toggleLabel}</button>
+          <div style="font-size:12px;">${a.activeDevices || 0} perangkat</div>
+          <div style="font-size:11px;color:var(--p-muted);">${a.totalEntries || 0} entry</div>
+        </td>
+        <td style="text-align:right;">
+          <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;">
+            ${detailBtn}
+            <button type="button" class="btn btn-secondary btn-sm" data-gacc-ext="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-tid="${esc(a.tenantId)}">+30 Hr</button>
+            <button type="button" class="btn ${a.status === "SUSPENDED" ? "btn-primary enok-btn-emerald" : "btn-danger"} btn-sm" data-gacc-toggle="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-next="${toggleTarget}">${toggleLabel}</button>
+            ${deleteBtn}
+          </div>
         </td>
       </tr>
     `;
@@ -560,8 +579,80 @@ async function loadGlobalAccounts() {
       else { showGaccToast(res.data?.error || "Gagal ubah status.", true); }
     });
   });
+
+  tbody.querySelectorAll("[data-gacc-ext]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const res = await apiFetch("/api/enok/admin/global/accounts/extend", {
+        method: "POST",
+        body: JSON.stringify({ source: btn.dataset.gaccSrc, id: btn.dataset.gaccExt, tenantId: btn.dataset.gaccTid, days: 30 })
+      });
+      if (res.ok) { showGaccToast(res.data?.message || "Masa aktif +30 hari."); loadGlobalAccounts(); }
+      else { showGaccToast(res.data?.error || "Gagal tambah masa aktif.", true); }
+    });
+  });
+
+  tbody.querySelectorAll("[data-gacc-detail]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (typeof window.openTenantDetail === "function") window.openTenantDetail(btn.dataset.gaccDetail);
+    });
+  });
+
+  tbody.querySelectorAll("[data-gacc-enok-go]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      switchAdminTab("enok");
+      loadEnokAdmin();
+    });
+  });
+
+  tbody.querySelectorAll("[data-gacc-del]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      if (!confirm(`Hapus akun "${btn.dataset.gaccName}" secara permanen?`)) return;
+      const qp = new URLSearchParams({ source: btn.dataset.gaccSrc, id: btn.dataset.gaccDel, tenantId: btn.dataset.gaccTid || "" });
+      const res = await apiFetch("/api/enok/admin/global/accounts?" + qp.toString(), { method: "DELETE" });
+      if (res.ok) { showGaccToast(res.data?.message || "Akun dihapus."); loadGlobalAccounts(); loadTenants?.(); }
+      else { showGaccToast(res.data?.error || "Gagal menghapus akun.", true); }
+    });
+  });
 }
 
+async function loadGlobalAccounts() {
+  const scope = document.getElementById("gacc-scope")?.value || "ALL";
+  const q = (document.getElementById("gacc-q")?.value || "").trim();
+  const params = new URLSearchParams();
+  if (scope) params.set("scope", scope);
+  if (q) params.set("q", q);
+
+  const { ok, data } = await apiFetch("/api/enok/admin/global/accounts?" + params.toString());
+  if (!ok || !data?.success) return;
+
+  const s = data.summary || {};
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
+  set("gacc-total", s.total);
+  set("gacc-global", s.global);
+  set("gacc-enco", s.enco);
+  set("gacc-enok", s.enok);
+  const pillOn = document.getElementById("gacc-pill-online");
+  if (pillOn) pillOn.textContent = `(${s.online || 0})`;
+  const navCnt = document.getElementById("nav-accounts-count");
+  if (navCnt) {
+    navCnt.textContent = String(s.total || 0);
+    navCnt.hidden = !s.total;
+  }
+
+  gaccCache = data.accounts || [];
+  renderGlobalAccountsTable();
+}
+
+document.getElementById("btn-gacc-add")?.addEventListener("click", () => {
+  document.getElementById("btn-add-tenant")?.click();
+});
+document.querySelectorAll("#gacc-status-pills .filter-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    gaccStatusFilter = btn.dataset.gstatus || "ALL";
+    document.querySelectorAll("#gacc-status-pills .filter-pill").forEach(b => b.classList.toggle("is-active", b === btn));
+    renderGlobalAccountsTable();
+  });
+});
 document.getElementById("btn-accounts-refresh")?.addEventListener("click", loadGlobalAccounts);
 document.getElementById("btn-gacc-filter")?.addEventListener("click", loadGlobalAccounts);
 document.getElementById("gacc-scope")?.addEventListener("change", loadGlobalAccounts);
@@ -571,19 +662,20 @@ document.getElementById("gacc-q")?.addEventListener("keydown", (e) => {
 
 // Muat ringkasan ENOK & kontrol akses di latar belakang agar badge & kartu ekosistem langsung live
 setTimeout(() => {
+  switchAdminTab("accounts");
   loadEnokAdmin().catch(() => {});
   loadAccessControls().catch(() => {});
   loadGlobalEnokRevenue().catch(() => {});
   loadGlobalAccounts().catch(() => {});
-}, 350);
+}, 250);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {
-  switchAdminTab("tenants");
-  tenantFilter = "ONLINE";
-  document.querySelectorAll("#tenant-filter-pills .filter-pill").forEach(b => {
-    b.classList.toggle("is-active", b.dataset.filter === "ONLINE");
+  switchAdminTab("accounts");
+  gaccStatusFilter = "ONLINE";
+  document.querySelectorAll("#gacc-status-pills .filter-pill").forEach(b => {
+    b.classList.toggle("is-active", b.dataset.gstatus === "ONLINE");
   });
-  renderTenantsTable();
+  renderGlobalAccountsTable();
 });
 
 document.getElementById("kpi-adm-orders")?.addEventListener("click", () => {
