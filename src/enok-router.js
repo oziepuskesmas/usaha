@@ -378,10 +378,10 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
         .prepare(`
           SELECT u.id, u.email, u.full_name, u.role, u.is_active, u.created_at,
                  t.id AS tenant_id, t.name AS tenant_name, t.faskes_code, t.plan, t.status AS tenant_status, t.expires_at,
-                 (SELECT COUNT(*) FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0) AS active_devices,
-                 (SELECT MAX(d.last_seen_at) FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0) AS last_seen_at,
-                 (SELECT d.ip_address FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_ip,
-                 (SELECT d.device_name FROM devices d WHERE d.tenant_id = t.id AND d.is_revoked = 0 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_device_name,
+                 (SELECT COUNT(*) FROM devices d WHERE d.tenant_id = t.id AND d.is_active = 1) AS active_devices,
+                 (SELECT MAX(d.last_seen_at) FROM devices d WHERE d.tenant_id = t.id AND d.is_active = 1) AS last_seen_at,
+                 (SELECT d.ip_address FROM devices d WHERE d.tenant_id = t.id AND d.is_active = 1 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_ip,
+                 (SELECT d.device_name FROM devices d WHERE d.tenant_id = t.id AND d.is_active = 1 ORDER BY d.last_seen_at DESC LIMIT 1) AS last_device_name,
                  (SELECT COALESCE(SUM(s.total_count), 0) FROM entry_daily_summary s WHERE s.tenant_id = t.id) AS total_entries
           FROM users u
           LEFT JOIN tenants t ON t.id = u.tenant_id

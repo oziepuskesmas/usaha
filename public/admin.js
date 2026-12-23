@@ -622,8 +622,19 @@ async function loadGlobalAccounts() {
   if (scope) params.set("scope", scope);
   if (q) params.set("q", q);
 
-  const { ok, data } = await apiFetch("/api/enok/admin/global/accounts?" + params.toString());
-  if (!ok || !data?.success) return;
+  const tbody = document.getElementById("gacc-tbody");
+  let res;
+  try {
+    res = await apiFetch("/api/enok/admin/global/accounts?" + params.toString());
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Gagal memuat akun: ${esc(err?.message || "Error")}</td></tr>`;
+    return;
+  }
+  const { ok, data } = res;
+  if (!ok || !data?.success) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Gagal memuat akun: ${esc(data?.error || "Respon tidak valid")}</td></tr>`;
+    return;
+  }
 
   const s = data.summary || {};
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
