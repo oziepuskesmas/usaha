@@ -200,7 +200,7 @@
     document.getElementById("prof-plan-badge").textContent = `${u.planCode || "TRIAL"} · ${u.status || "ACTIVE"}`;
 
     const remDays = calcRemainingDays(u.expiresAt);
-    document.getElementById("lh-title").textContent = `${u.planLabel || "Trial"} — ${u.status || "ACTIVE"}`;
+    document.getElementById("lh-title").textContent = `${u.planLabel || "Trial"} · ${u.status || "ACTIVE"}`;
     document.getElementById("lh-badge").textContent = u.status || "ACTIVE";
     document.getElementById("lh-sub").textContent = u.expiresAt
       ? `Berlaku hingga ${formatDate(u.expiresAt)} · Login APK menggunakan username: ${u.username}`
@@ -245,7 +245,7 @@
     const s = data.summary || {};
 
     document.getElementById("entries-summary").textContent =
-      `Menampilkan ${rows.length} dari ${s.total ?? 0} data — Berhasil: ${s.success ?? 0} | Gagal: ${s.failed ?? 0}`;
+      `Menampilkan ${rows.length} dari ${s.total ?? 0} data · Berhasil: ${s.success ?? 0} | Gagal: ${s.failed ?? 0}`;
 
     const tbody = document.getElementById("entries-tbody");
     if (!rows.length) {

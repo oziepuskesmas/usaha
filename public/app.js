@@ -572,7 +572,7 @@ document.getElementById("btn-reg-voucher-apply")?.addEventListener("click", asyn
     const label = data.redeem.discount_type === "FIXED"
       ? `Diskon Rp ${Number(data.redeem.discount_value).toLocaleString("id-ID")}`
       : `Diskon ${Number(data.redeem.discount_value)}%`;
-    if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} — ${data.redeem.title})`; msgEl.hidden = false; }
+    if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} · ${data.redeem.title})`; msgEl.hidden = false; }
     if (clearBtn) clearBtn.hidden = false;
     renderPlansGridPrices(appliedRegVoucher);
   } catch (err) {

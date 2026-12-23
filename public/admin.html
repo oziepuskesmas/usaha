@@ -3,20 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tokozie Admin — Pusat Kendali Semua Aplikasi</title>
+  <title>Tokozie Admin · Pusat Kendali Semua Aplikasi</title>
   <link rel="icon" type="image/png" href="/logo-Tokozie.png" />
   <style id="admin-auth-gate-style">html{visibility:hidden !important;}</style>
   <script>(function(){try{var t=localStorage.getItem("enco_saas_token");var u=JSON.parse(localStorage.getItem("enco_saas_user")||"null");if(!t){location.replace("/");return;}if(!u||String(u.role||"").toUpperCase()!=="SUPERADMIN"){location.replace("/dashboard");return;}}catch(e){location.replace("/");}})();</script>
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
   <link rel="stylesheet" href="/panel.css?v=12" />
   <style id="tokozie-admin-theme">
-    /* Layout Tokozie Admin — lega, rapi, tanpa scrollbar sempit di sidebar */
+    /* Layout Tokozie Admin · lega, rapi, tanpa scrollbar sempit di sidebar */
     .sidebar {
       display: flex !important;
       flex-direction: column !important;
       padding: 12px 10px !important;
       gap: 0 !important;
-      overflow-y: auto;
+      overflow: visible !important;
+    }
+    .sidebar-collapse-btn {
+      z-index: 45 !important;
+      display: inline-flex !important;
+    }
+    .app-shell.is-collapsed .sidebar-collapse-btn svg {
+      transform: rotate(180deg);
     }
     .sidebar-top { padding: 4px 6px 12px !important; margin-bottom: 6px !important; }
     .sidebar-scroll-area { flex: 1 1 auto; overflow-y: auto; padding-right: 2px; }
@@ -283,7 +290,7 @@
         </button>
       </nav>
 
-      <div class="sidebar-section-label">ENCO — CKG</div>
+      <div class="sidebar-section-label">ENCO · CKG</div>
       <nav class="sidebar-nav">
         <button class="tab-btn active" data-tab="tenants" type="button" title="Puskesmas & Paket">
           <span class="tab-btn-main">
@@ -332,7 +339,7 @@
         </button>
       </nav>
 
-      <div class="sidebar-section-label">ENOK — ASIK</div>
+      <div class="sidebar-section-label">ENOK · ASIK</div>
       <nav class="sidebar-nav">
         <button class="tab-btn" data-tab="enok" type="button" title="Kontrol & Pantau ENOK">
           <span class="tab-btn-main">
@@ -353,7 +360,7 @@
           </button>
           <div style="min-width:0;">
             <div class="header-eyebrow">TOKOZIE ECOSYSTEM CONTROL</div>
-            <div class="header-title" id="hdr-admin-section">ENCO — Puskesmas &amp; Paket</div>
+            <div class="header-title" id="hdr-admin-section">ENCO · Puskesmas &amp; Paket</div>
           </div>
         </div>
         <div class="header-right">

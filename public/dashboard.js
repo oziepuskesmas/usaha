@@ -1011,7 +1011,7 @@ function exportEntriesPdf() {
   const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const tenantName = document.getElementById("hdr-tenant-name")?.textContent || "Puskesmas";
   doc.setFontSize(14);
-  doc.text(`Rekam Hasil Entry Pasien — ${tenantName}`, 14, 14);
+  doc.text(`Rekam Hasil Entry Pasien · ${tenantName}`, 14, 14);
   doc.setFontSize(9);
   doc.text(`Hanya data selesai diperiksa · Total: ${currentEntries.length} data · Dicetak: ${formatDateTime24(new Date().toISOString())}`, 14, 20);
   const body = getExportRows().map(r => [
@@ -1226,7 +1226,7 @@ document.getElementById("btn-dash-voucher-apply")?.addEventListener("click", asy
   const label = data.redeem.discount_type === "FIXED"
     ? `Diskon Rp ${Number(data.redeem.discount_value).toLocaleString("id-ID")}`
     : `Diskon ${Number(data.redeem.discount_value)}%`;
-  if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} — ${data.redeem.title})`; msgEl.hidden = false; }
+  if (msgEl) { msgEl.style.color = "#34d399"; msgEl.textContent = `Voucher ${data.redeem.code} aktif (${label} · ${data.redeem.title})`; msgEl.hidden = false; }
   if (clearBtn) clearBtn.hidden = false;
   renderDashPackagePrices(appliedDashVoucher);
 });

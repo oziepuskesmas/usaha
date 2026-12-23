@@ -13,15 +13,15 @@ if (!token) {
 }
 
 const ADMIN_TAB_TITLES = {
-  tenants: "ENCO — Puskesmas & Paket",
-  entries: "ENCO — Hasil Entrian ASIK",
-  orders: "ENCO — Persetujuan Order",
-  revenue: "ENCO — Laporan Pendapatan",
-  bans: "ENCO — Blokir & Ban",
-  redeem: "ENCO — Kode Redeem",
-  announce: "ENCO — Pengumuman",
-  enok: "ENOK — Kontrol & Pantau Imunisasi",
-  access: "Tokozie — Kontrol Akses Pendaftaran & Login"
+  tenants: "ENCO · Puskesmas & Paket",
+  entries: "ENCO · Hasil Entrian ASIK",
+  orders: "ENCO · Persetujuan Order",
+  revenue: "ENCO · Laporan Pendapatan",
+  bans: "ENCO · Blokir & Ban",
+  redeem: "ENCO · Kode Redeem",
+  announce: "ENCO · Pengumuman",
+  enok: "ENOK · Kontrol & Pantau Imunisasi",
+  access: "Tokozie · Kontrol Akses Pendaftaran & Login"
 };
 
 function esc(val) {
@@ -608,7 +608,7 @@ async function refreshTenantDetail(tenantId, { silent = false } = {}) {
   }
 
   const { tenant, owner, is_account_banned, is_online, devices = [], login_history = [], bans = [], announcements = [] } = data;
-  titleEl.textContent = `Kelola — ${tenant.name}`;
+  titleEl.textContent = `Kelola · ${tenant.name}`;
   subEl.textContent = `${owner?.email || "-"} · Kode Faskes: ${tenant.faskes_code || "-"} · Role: ${owner?.role || "CLIENT"}`;
 
   const devicesHtml = devices.length
