@@ -665,12 +665,21 @@
 
         <!-- Tab 2b: Pendapatan -->
         <section id="tab-revenue" class="panel-card" hidden>
-          <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(52,211,153,0.34);background:rgba(16,185,129,0.08);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="margin-bottom:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(52,211,153,0.34);background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(14,165,233,0.08));display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
             <div>
-              <strong style="color:#34d399;font-size:13.5px;">Pendapatan ENOK (Tersinkronisasi)</strong>
+              <strong style="color:#ecfdf5;font-size:14px;">Total Pendapatan Gabungan (ENCO + ENOK)</strong>
               <div style="font-size:12px;color:var(--p-muted);" id="global-enok-rev-sub">0 transaksi lunas ENOK</div>
             </div>
-            <div style="font-size:20px;font-weight:800;color:#6ee7b7;" id="global-enok-rev-total">Rp 0</div>
+            <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
+              <div style="text-align:right;">
+                <div style="font-size:10.5px;color:#34d399;font-weight:700;text-transform:uppercase;">ENOK</div>
+                <div style="font-size:16px;font-weight:800;color:#6ee7b7;" id="global-enok-rev-total">Rp 0</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:10.5px;color:#38bdf8;font-weight:700;text-transform:uppercase;">Total Gabungan</div>
+                <div style="font-size:22px;font-weight:800;color:#ffffff;" id="global-combined-rev-total">Rp 0</div>
+              </div>
+            </div>
           </div>
           <div class="cp-toolbar">
             <div>
@@ -1493,6 +1502,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=27"></script>
+  <script src="/admin.js?v=28"></script>
 </body>
 </html>

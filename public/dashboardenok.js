@@ -598,10 +598,126 @@
     }
   });
 
+  // ---- Claim Redeem ENOK ----
+  const modalRedeem = document.getElementById("modal-enok-redeem");
+  const redeemMsg = document.getElementById("enok-redeem-msg");
+  const redeemForm = document.getElementById("enok-redeem-form");
+  const redeemInput = document.getElementById("enok-redeem-code");
+  const redeemSubmit = document.getElementById("btn-enok-redeem-submit");
+
+  document.getElementById("btn-open-enok-redeem")?.addEventListener("click", () => {
+    if (redeemMsg) redeemMsg.hidden = true;
+    if (redeemInput) redeemInput.value = "";
+    if (modalRedeem) modalRedeem.hidden = false;
+    setTimeout(() => redeemInput?.focus(), 60);
+  });
+  document.getElementById("btn-close-enok-redeem")?.addEventListener("click", () => {
+    if (modalRedeem) modalRedeem.hidden = true;
+  });
+  redeemForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = (redeemInput?.value || "").trim();
+    if (!code) return;
+    if (redeemMsg) redeemMsg.hidden = true;
+    if (redeemSubmit) redeemSubmit.disabled = true;
+    try {
+      const data = await api("/api/enok/redeem/claim", {
+        method: "POST",
+        body: JSON.stringify({ code })
+      });
+      if (redeemMsg) {
+        redeemMsg.className = "enok-alert enok-alert-ok";
+        redeemMsg.textContent = data.message || "Kode redeem berhasil diklaim.";
+        redeemMsg.hidden = false;
+      }
+      if (redeemInput) redeemInput.value = "";
+      await loadMe();
+    } catch (err) {
+      if (redeemMsg) {
+        redeemMsg.className = "enok-alert enok-alert-err";
+        redeemMsg.textContent = err.message || "Gagal klaim kode redeem.";
+        redeemMsg.hidden = false;
+      }
+    } finally {
+      if (redeemSubmit) redeemSubmit.disabled = false;
+    }
+  });
+
+  // ---- Lonceng Pengumuman ENOK ----
+  const notifWrap = document.getElementById("enok-notif-wrap");
+  const notifBtn = document.getElementById("btn-enok-notif");
+  const notifPop = document.getElementById("enok-notif-popover");
+  const notifBadge = document.getElementById("enok-notif-badge");
+  const notifSub = document.getElementById("enok-notif-sub");
+  const notifList = document.getElementById("enok-notif-list");
+  const READ_KEY = "enok_ann_read_at";
+  let enokAnnCache = [];
+
+  function renderEnokAnnouncements() {
+    const readAtMs = Number(localStorage.getItem(READ_KEY) || 0);
+    const unread = enokAnnCache.filter((a) => {
+      const ms = Date.parse(a.created_at || "") || 0;
+      return ms > readAtMs;
+    }).length;
+    if (notifBadge) {
+      notifBadge.textContent = String(unread);
+      notifBadge.hidden = unread <= 0;
+    }
+    if (notifSub) {
+      notifSub.textContent = enokAnnCache.length ? `${enokAnnCache.length} pengumuman · ${unread} baru` : "Belum ada pengumuman";
+    }
+    if (!notifList) return;
+    if (!enokAnnCache.length) {
+      notifList.innerHTML = `<div class="empty-state" style="padding:18px 12px;font-size:12.5px;">Belum ada pengumuman untuk ENOK.</div>`;
+      return;
+    }
+    notifList.innerHTML = enokAnnCache.map((a) => {
+      const dt = a.created_at ? formatDateTime(a.created_at) : "";
+      const scopeTag = a.app_scope === "ALL" ? "Global" : "ENOK";
+      return `<div class="notif-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <strong style="font-size:12.5px;color:var(--p-text);">${esc(a.title)}</strong>
+          <span class="badge badge-pro" style="font-size:9.5px;padding:2px 6px;">${scopeTag}</span>
+        </div>
+        <div style="font-size:12px;color:var(--p-muted);line-height:1.45;">${esc(a.message)}</div>
+        ${dt ? `<div style="font-size:10.5px;color:var(--p-muted);opacity:0.75;margin-top:4px;">${esc(dt)}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  async function loadEnokAnnouncements() {
+    if (!getToken()) return;
+    try {
+      const data = await api("/api/enok/announcements");
+      enokAnnCache = data.announcements || [];
+      renderEnokAnnouncements();
+    } catch (_) {}
+  }
+
+  notifBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!notifPop) return;
+    const willOpen = notifPop.hidden;
+    notifPop.hidden = !willOpen;
+    notifBtn.setAttribute("aria-expanded", String(willOpen));
+    if (profilePopover) profilePopover.hidden = true;
+    if (willOpen) loadEnokAnnouncements();
+  });
+  document.getElementById("btn-enok-notif-read")?.addEventListener("click", () => {
+    localStorage.setItem(READ_KEY, String(Date.now()));
+    renderEnokAnnouncements();
+  });
+  document.addEventListener("click", (e) => {
+    if (notifPop && !notifPop.hidden && notifWrap && !notifWrap.contains(e.target)) {
+      notifPop.hidden = true;
+      notifBtn?.setAttribute("aria-expanded", "false");
+    }
+  });
+
   fetchEnokAccessStatus();
   if (getToken()) {
     showPanel();
-    loadMe().then(() => loadEntries()).catch(() => showAuth());
+    loadMe().then(() => { loadEntries(); loadEnokAnnouncements(); }).catch(() => showAuth());
   } else {
     showAuth();
   }

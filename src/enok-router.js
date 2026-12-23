@@ -597,6 +597,25 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
       return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
     }
 
+    if (method === "POST" && pathname === "/api/enok/admin/global/accounts/reset-password") {
+      const source = String(body.source || "").toUpperCase();
+      const id = String(body.id || "").trim();
+      const newPassword = String(body.newPassword || "");
+      if (!id || newPassword.length < 6) {
+        return json(res, 400, { success: false, error: "Password baru minimal 6 karakter." });
+      }
+      const nextHash = hashPassword(newPassword);
+      if (source === "ENCO_USERS") {
+        await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(nextHash, id).run();
+        return json(res, 200, { success: true, message: "Password akun ENCO/Global berhasil direset." });
+      }
+      if (source === "ENOK_USERS") {
+        await env.DB.prepare("UPDATE enok_users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?").bind(nextHash, Number(id)).run();
+        return json(res, 200, { success: true, message: "Password akun ENOK berhasil direset." });
+      }
+      return json(res, 400, { success: false, error: "Sumber akun tidak valid." });
+    }
+
     if (method === "POST" && pathname === "/api/enok/admin/global/accounts/role") {
       const source = String(body.source || "").toUpperCase();
       const id = String(body.id || "").trim();

@@ -395,14 +395,25 @@ async function loadGlobalEnokOrders() {
   } catch (_) {}
 }
 
+let lastEnokRevenueTotal = 0;
+function updateCombinedRevenueBanner() {
+  const el = document.getElementById("global-combined-rev-total");
+  if (!el) return;
+  const encoTxt = document.getElementById("rev-total-all")?.textContent || "0";
+  const encoNum = Number(String(encoTxt).replace(/[^\d]/g, "")) || 0;
+  el.textContent = "Rp " + (encoNum + lastEnokRevenueTotal).toLocaleString("id-ID");
+}
+
 async function loadGlobalEnokRevenue() {
   try {
     const { ok, data } = await apiFetch("/api/enok/admin/global/revenue");
     if (!ok || !data?.revenue) return;
+    lastEnokRevenueTotal = Number(data.revenue.totalAmount || 0);
     const sub = document.getElementById("global-enok-rev-sub");
     const tot = document.getElementById("global-enok-rev-total");
     if (sub) sub.textContent = `${data.revenue.paidCount || 0} transaksi lunas ENOK`;
-    if (tot) tot.textContent = "Rp " + Number(data.revenue.totalAmount || 0).toLocaleString("id-ID");
+    if (tot) tot.textContent = "Rp " + lastEnokRevenueTotal.toLocaleString("id-ID");
+    updateCombinedRevenueBanner();
   } catch (_) {}
 }
 
@@ -550,6 +561,7 @@ function renderGlobalAccountsTable() {
           <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;">
             ${detailBtn}
             <button type="button" class="btn btn-secondary btn-sm" data-gacc-ext="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-tid="${esc(a.tenantId)}">+30 Hr</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-gacc-pw="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-name="${esc(a.displayName)}">Reset PW</button>
             <button type="button" class="btn ${a.status === "SUSPENDED" ? "btn-primary enok-btn-emerald" : "btn-danger"} btn-sm" data-gacc-toggle="${esc(a.id)}" data-gacc-src="${esc(a.source)}" data-gacc-next="${toggleTarget}">${toggleLabel}</button>
             ${deleteBtn}
           </div>
@@ -588,6 +600,20 @@ function renderGlobalAccountsTable() {
       });
       if (res.ok) { showGaccToast(res.data?.message || "Masa aktif +30 hari."); loadGlobalAccounts(); }
       else { showGaccToast(res.data?.error || "Gagal tambah masa aktif.", true); }
+    });
+  });
+
+  tbody.querySelectorAll("[data-gacc-pw]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const newPassword = prompt(`Masukkan password baru untuk "${btn.dataset.gaccName}" (min. 6 karakter):`);
+      if (newPassword === null) return;
+      if (newPassword.length < 6) { showGaccToast("Password baru minimal 6 karakter.", true); return; }
+      const res = await apiFetch("/api/enok/admin/global/accounts/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ source: btn.dataset.gaccSrc, id: btn.dataset.gaccPw, newPassword })
+      });
+      if (res.ok) showGaccToast(res.data?.message || "Password berhasil direset.");
+      else showGaccToast(res.data?.error || "Gagal reset password.", true);
     });
   });
 
@@ -704,9 +730,6 @@ async function loadOverview() {
   document.getElementById("adm-paid").textContent = `${s.activeProCount} Aktif / ${s.expiredCount} Expired`;
   document.getElementById("adm-entries").textContent = `${s.todayEntries} / ${s.totalEntries}`;
   document.getElementById("adm-pending").textContent = s.pendingOrders;
-
-  const navTenants = document.getElementById("nav-tenants-count");
-  if (navTenants) navTenants.textContent = s.totalTenants;
 
   const navPending = document.getElementById("nav-pending-count");
   if (navPending) {
