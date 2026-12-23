@@ -522,11 +522,10 @@ async function loadGlobalAccounts() {
         <td><strong>${esc(a.displayName)}</strong>${a.fullName && a.fullName !== a.displayName ? `<div style="font-size:11px;color:var(--p-muted);">${esc(a.fullName)}</div>` : ""}</td>
         <td><span style="font-size:12.5px;">${esc(ident || "-")}</span></td>
         <td>
-          <select class="select" style="width:130px;padding:4px 8px;font-size:11.5px;min-height:28px;" data-gacc-role="${esc(a.id)}" data-gacc-src="${esc(a.source)}">
+          <select class="select" style="width:136px;padding:4px 8px;font-size:11.5px;min-height:28px;" data-gacc-role="${esc(a.id)}" data-gacc-src="${esc(a.source)}">
             <option value="SUPERADMIN" ${a.role === "SUPERADMIN" ? "selected" : ""}>SUPERADMIN</option>
-            <option value="ADMIN" ${a.role === "ADMIN" ? "selected" : ""}>ADMIN</option>
-            <option value="TENANT_ADMIN" ${a.role === "TENANT_ADMIN" ? "selected" : ""}>TENANT_ADMIN</option>
-            <option value="USER" ${a.role === "USER" ? "selected" : ""}>USER</option>
+            <option value="ENCO" ${a.role === "ENCO" ? "selected" : ""}>ENCO</option>
+            <option value="ENOK" ${a.role === "ENOK" ? "selected" : ""}>ENOK</option>
           </select>
         </td>
         <td>

@@ -964,6 +964,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
       return sendJson(res, 401, { success: false, error: "Email atau password salah." });
     }
     const roleUpper = String(user.role || "").toUpperCase();
+    if (roleUpper === "ENOK") {
+      return sendJson(res, 403, { success: false, error: "Akun ini hanya memiliki akses ke aplikasi ENOK." });
+    }
     if (roleUpper !== "SUPERADMIN" && roleUpper !== "ADMIN") {
       try {
         const encoAccess = await db.prepare("SELECT allow_login, notice_message FROM app_access_controls WHERE app_key = 'enco' LIMIT 1").get();

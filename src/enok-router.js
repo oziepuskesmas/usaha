@@ -400,8 +400,11 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
       for (const u of (encoRes?.results || [])) {
         const rUpper = String(u.role || "").toUpperCase();
         const isGlobal = rUpper === "SUPERADMIN" || rUpper === "ADMIN";
-        const appScope = isGlobal ? "GLOBAL" : "ENCO";
-        if (isGlobal) countGlobal++; else countEnco++;
+        const normalizedRole = isGlobal ? "SUPERADMIN" : (rUpper === "ENOK" ? "ENOK" : "ENCO");
+        const appScope = isGlobal ? "GLOBAL" : (normalizedRole === "ENOK" ? "ENOK" : "ENCO");
+        if (isGlobal) countGlobal++;
+        else if (normalizedRole === "ENOK") countEnok++;
+        else countEnco++;
         allAccounts.push({
           source: "ENCO_USERS",
           id: String(u.id),
@@ -411,7 +414,7 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
           fullName: u.full_name || "",
           username: "",
           email: u.email || "",
-          role: rUpper || "USER",
+          role: normalizedRole,
           status: Number(u.is_active) === 1 ? (u.tenant_status || "ACTIVE") : "SUSPENDED",
           planLabel: isGlobal ? "All-Access" : (u.plan || "TRIAL"),
           expiresAt: u.expires_at || null,
@@ -420,19 +423,25 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
       }
 
       for (const e of (enokRes?.results || [])) {
-        countEnok++;
+        const rUpper = String(e.role || "").toUpperCase();
+        const isGlobal = rUpper === "SUPERADMIN" || rUpper === "ADMIN";
+        const normalizedRole = isGlobal ? "SUPERADMIN" : (rUpper === "ENCO" ? "ENCO" : "ENOK");
+        const appScope = isGlobal ? "GLOBAL" : (normalizedRole === "ENCO" ? "ENCO" : "ENOK");
+        if (isGlobal) countGlobal++;
+        else if (normalizedRole === "ENCO") countEnco++;
+        else countEnok++;
         allAccounts.push({
           source: "ENOK_USERS",
           id: String(e.id),
           tenantId: "",
-          appScope: "ENOK",
+          appScope,
           displayName: e.institution_name || e.full_name || e.username,
           fullName: e.full_name || "",
           username: e.username || "",
           email: e.email || "",
-          role: String(e.role || "USER").toUpperCase(),
+          role: normalizedRole,
           status: String(e.status || "ACTIVE").toUpperCase(),
-          planLabel: e.plan_label || "Trial",
+          planLabel: isGlobal ? "All-Access" : (e.plan_label || "Trial"),
           expiresAt: e.expires_at || null,
           createdAt: e.created_at || null
         });
@@ -486,13 +495,13 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
     if (method === "POST" && pathname === "/api/enok/admin/global/accounts/role") {
       const source = String(body.source || "").toUpperCase();
       const id = String(body.id || "").trim();
-      const nextRole = String(body.role || "USER").toUpperCase();
-      const allowedRoles = ["SUPERADMIN", "ADMIN", "TENANT_ADMIN", "USER"];
+      const nextRole = String(body.role || "ENCO").toUpperCase();
+      const allowedRoles = ["SUPERADMIN", "ENCO", "ENOK"];
       if (!id || !allowedRoles.includes(nextRole)) {
-        return json(res, 400, { success: false, error: "ID atau role tidak valid." });
+        return json(res, 400, { success: false, error: "Role harus SUPERADMIN, ENCO, atau ENOK." });
       }
       if (source === "ENCO_USERS") {
-        if (id === String(admin.id) && nextRole !== "SUPERADMIN" && nextRole !== "ADMIN") {
+        if (id === String(admin.id) && nextRole !== "SUPERADMIN") {
           return json(res, 400, { success: false, error: "Tidak bisa menurunkan role akun Anda sendiri." });
         }
         await env.DB.prepare("UPDATE users SET role = ? WHERE id = ?").bind(nextRole, id).run();
@@ -834,6 +843,9 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
       return json(res, 401, { success: false, error: "Username/email atau password salah." });
     }
     const roleUpper = String(user.role || "").toUpperCase();
+    if (roleUpper === "ENCO") {
+      return json(res, 403, { success: false, error: "Akun ini hanya memiliki akses ke aplikasi ENCO." });
+    }
     if (roleUpper !== "SUPERADMIN" && roleUpper !== "ADMIN") {
       const enokAccess = await getAppAccess(env.DB, "enok");
       if (!enokAccess.allowLogin) {
