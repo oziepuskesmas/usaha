@@ -13,14 +13,14 @@ if (!token) {
 }
 
 const ADMIN_TAB_TITLES = {
-  tenants: "Puskesmas & Paket",
-  entries: "Hasil Entrian ASIK per Puskesmas",
-  orders: "Persetujuan Order",
-  revenue: "Laporan Pendapatan",
-  bans: "Blokir & Ban",
-  redeem: "Kode Redeem",
-  announce: "Pengumuman Global & Personal",
-  enok: "Kontrol & Pantau ENOK (Imunisasi)"
+  tenants: "ENCO — Puskesmas & Paket",
+  entries: "ENCO — Hasil Entrian ASIK",
+  orders: "ENCO — Persetujuan Order",
+  revenue: "ENCO — Laporan Pendapatan",
+  bans: "ENCO — Blokir & Ban",
+  redeem: "ENCO — Kode Redeem",
+  announce: "ENCO — Pengumuman",
+  enok: "ENOK — Kontrol & Pantau Imunisasi"
 };
 
 function esc(val) {
@@ -115,6 +115,10 @@ async function loadEnokAdmin() {
     if (navCnt) {
       navCnt.textContent = String(ov.totalUsers || 0);
       navCnt.hidden = !ov.totalUsers;
+    }
+    const ecoSub = document.getElementById("eco-enok-sub");
+    if (ecoSub) {
+      ecoSub.textContent = `${ov.totalUsers || 0} akun · ${ov.totalEntries || 0} rekam data`;
     }
   }
   const tbody = document.getElementById("enok-adm-users-tbody");
@@ -241,6 +245,13 @@ document.getElementById("enok-adm-user-q")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter") loadEnokAdmin();
 });
 document.getElementById("btn-enok-adm-entry-filter")?.addEventListener("click", loadEnokAdminEntries);
+document.getElementById("eco-card-enco")?.addEventListener("click", () => switchAdminTab("tenants"));
+document.getElementById("eco-card-enok")?.addEventListener("click", () => {
+  switchAdminTab("enok");
+  loadEnokAdmin();
+});
+// Muat ringkasan ENOK di latar belakang agar kartu ekosistem & badge sidebar langsung aktif
+setTimeout(() => { loadEnokAdmin().catch(() => {}); }, 350);
 
 document.getElementById("kpi-adm-online")?.addEventListener("click", () => {
   switchAdminTab("tenants");

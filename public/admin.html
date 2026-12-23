@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Superadmin Control Panel — ENCO SaaS</title>
-  <link rel="icon" type="image/png" href="/iconenco.png" />
+  <title>Tokozie Admin — Pusat Kendali Semua Aplikasi</title>
+  <link rel="icon" type="image/png" href="/logo-Tokozie.png" />
   <style id="admin-auth-gate-style">html{visibility:hidden !important;}</style>
   <script>(function(){try{var t=localStorage.getItem("enco_saas_token");var u=JSON.parse(localStorage.getItem("enco_saas_user")||"null");if(!t){location.replace("/");return;}if(!u||String(u.role||"").toUpperCase()!=="SUPERADMIN"){location.replace("/dashboard");return;}}catch(e){location.replace("/");}})();</script>
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
@@ -17,10 +17,10 @@
     <aside class="sidebar" aria-label="Navigasi Superadmin">
       <div class="sidebar-top">
         <div class="brand">
-          <img src="/iconenco.png" alt="ENCO" class="brand-logo" />
+          <img src="/logo-Tokozie.png" alt="Tokozie" class="brand-logo" style="object-fit:contain;background:transparent;" />
           <div class="brand-text">
-            <span class="brand-title">ENCO Admin</span>
-            <span class="brand-sub">Pusat Kendali Utama</span>
+            <span class="brand-title">Tokozie Admin</span>
+            <span class="brand-sub">Semua Aplikasi Tokozie</span>
           </div>
         </div>
         <button id="btn-close-sidebar" class="sidebar-close-btn" type="button" aria-label="Tutup menu">
@@ -28,7 +28,7 @@
         </button>
       </div>
 
-      <div class="sidebar-section-label">Menu Utama</div>
+      <div class="sidebar-section-label">ENCO — CKG Otomatis</div>
       <nav class="sidebar-nav">
         <button class="tab-btn active" data-tab="tenants" type="button">
           <span class="tab-btn-main">
@@ -75,10 +75,14 @@
             <span>Pengumuman</span>
           </span>
         </button>
+      </nav>
+
+      <div class="sidebar-section-label" style="margin-top: 12px;">ENOK — Entry ASIK</div>
+      <nav class="sidebar-nav">
         <button class="tab-btn" data-tab="enok" type="button">
           <span class="tab-btn-main">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-            <span>ENOK (Imunisasi)</span>
+            <span>Kontrol &amp; Pantau ENOK</span>
           </span>
           <span class="nav-count" id="nav-enok-count" hidden>0</span>
         </button>
@@ -86,10 +90,12 @@
 
       <div class="sidebar-footer">
         <div class="sidebar-profile">
-          <div class="sidebar-profile-name" id="sb-admin-name">Superadmin ENCO</div>
+          <div class="sidebar-profile-name" id="sb-admin-name">Superadmin Tokozie</div>
           <div class="sidebar-profile-meta" id="sb-admin-email">HQ-001 · SUPERADMIN</div>
         </div>
-        <a href="/dashboard" class="btn btn-secondary btn-sm">Dashboard Saya</a>
+        <a href="/dashboard" class="btn btn-secondary btn-sm">Dashboard ENCO</a>
+        <a href="/dashboardenok" class="btn btn-secondary btn-sm" style="border-color:rgba(52,211,153,0.38);color:#34d399;">Dashboard ENOK</a>
+        <a href="/" class="btn btn-secondary btn-sm">Portal Tokozie ↗</a>
         <button id="btn-logout" class="btn btn-danger btn-sm" type="button">Keluar Akun</button>
       </div>
     </aside>
@@ -101,8 +107,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div style="min-width:0;">
-            <div class="header-eyebrow">PUSAT KENDALI UTAMA</div>
-            <div class="header-title" id="hdr-admin-section">Puskesmas &amp; Paket</div>
+            <div class="header-eyebrow">TOKOZIE ECOSYSTEM CONTROL</div>
+            <div class="header-title" id="hdr-admin-section">ENCO — Puskesmas &amp; Paket</div>
           </div>
         </div>
         <div class="header-right">
@@ -118,6 +124,35 @@
       </header>
 
       <main class="main-content">
+        <!-- Ringkasan Cepat Ekosistem Tokozie -->
+        <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px;">
+          <button type="button" id="eco-card-enco" class="kpi-card is-clickable" style="text-align:left;border:1px solid rgba(56,189,248,0.32);background:linear-gradient(135deg,rgba(14,165,233,0.10),var(--p-surface));">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <img src="/iconenco.png" alt="ENCO" style="width:36px;height:36px;border-radius:10px;object-fit:cover;" />
+                <div>
+                  <div style="font-size:14.5px;font-weight:800;color:var(--p-text);">ENCO</div>
+                  <div style="font-size:11.5px;color:#38bdf8;font-weight:600;">Entry CKG Otomatis</div>
+                </div>
+              </div>
+              <span class="badge badge-plus">Kelola →</span>
+            </div>
+          </button>
+
+          <button type="button" id="eco-card-enok" class="kpi-card is-clickable" style="text-align:left;border:1px solid rgba(16,185,129,0.36);background:linear-gradient(135deg,rgba(16,185,129,0.12),var(--p-surface));">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <img src="/iconenok.png" alt="ENOK" style="width:36px;height:36px;border-radius:10px;object-fit:cover;" />
+                <div>
+                  <div style="font-size:14.5px;font-weight:800;color:var(--p-text);">ENOK</div>
+                  <div style="font-size:11.5px;color:#34d399;font-weight:600;" id="eco-enok-sub">Entry Otomatis ASIK</div>
+                </div>
+              </div>
+              <span class="badge badge-pro" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#34d399;">Kelola →</span>
+            </div>
+          </button>
+        </section>
+
         <section class="kpi-grid kpi-grid--5">
           <div class="kpi-card">
             <div class="kpi-head">
