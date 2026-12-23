@@ -344,10 +344,7 @@ document.getElementById("eco-card-access")?.addEventListener("click", () => {
   switchAdminTab("access");
   loadAccessControls();
 });
-// Sidebar collapse & profile popover (gaya sama seperti dashboard ENCO)
-document.getElementById("btn-collapse-sidebar")?.addEventListener("click", () => {
-  document.querySelector(".app-shell")?.classList.toggle("is-collapsed");
-});
+// Profile popover (collapse sidebar sudah ditangani otomatis oleh panel-ui.js; hindari double-toggle!)
 const _admProfBtn = document.getElementById("btn-admin-profile-menu");
 const _admProfPop = document.getElementById("admin-profile-popover");
 _admProfBtn?.addEventListener("click", (e) => {
