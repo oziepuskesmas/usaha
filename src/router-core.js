@@ -1977,7 +1977,8 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         const rawHost = String(req.headers.host || "").trim().toLowerCase();
         const isLocal = rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1");
         const configuredBase = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
-        const origin = configuredBase || (isLocal ? `http://${rawHost}` : "https://tokozie.web.id");
+        // Sementara tetap pakai enco.web.id untuk callback/return iPaymu hingga tokozie.web.id selesai dikonfirmasi iPaymu.
+        const origin = configuredBase || (isLocal ? `http://${rawHost}` : "https://enco.web.id");
         payment = await paymentGateway.createRedirectPayment({
           orderId,
           amount: finalAmount,
