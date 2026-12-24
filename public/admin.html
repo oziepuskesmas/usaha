@@ -539,85 +539,108 @@
 
         <!-- Tab 1b: Hasil Entrian ASIK per Puskesmas -->
         <section id="tab-entries" class="panel-card" hidden>
-          <div class="cp-toolbar">
+          <!-- Header Ringkas -->
+          <div class="fin-head">
             <div>
-              <h3>Hasil Entrian Valid ASIK (Semua Puskesmas)</h3>
-              <p class="cp-toolbar-sub">Rekap hasil scan pasien valid dari APK, Extension, dan Desktop App dikelompokkan per Puskesmas.</p>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 style="margin:0;">Hasil Entrian Valid ASIK</h3>
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;padding:2px 8px;border-radius:999px;background:rgba(14,165,233,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);">ENCO</span>
+              </div>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Rekap hasil scan pasien valid dari APK, Extension, dan Desktop App.</p>
             </div>
-            <div class="cp-toolbar-actions">
-              <button type="button" id="btn-adm-all-tenants" class="btn btn-secondary btn-sm">Semua Puskesmas</button>
+            <div class="fin-head-actions">
+              <button type="button" id="btn-adm-all-tenants" class="btn btn-secondary btn-sm">Reset Filter</button>
               <button type="button" id="btn-adm-export-entries" class="btn btn-primary btn-sm">Export CSV</button>
             </div>
           </div>
 
-          <div class="grid-3" style="margin-bottom: 16px;">
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">Total Data (Sesuai Filter)</div>
-              <div class="stat-value" id="adm-ent-total" style="font-size:20px;margin-top:4px;">0</div>
+          <!-- 3 Kartu KPI Utama -->
+          <div class="fin-mini-grid" style="margin-bottom:18px;">
+            <div class="fin-kpi-card fin-kpi-card--balance">
+              <div class="fin-kpi-label">Total Data Valid</div>
+              <div class="fin-kpi-val" id="adm-ent-total" style="color:#38bdf8;">0</div>
+              <div class="fin-kpi-meta" id="adm-entries-filter-label">Menampilkan semua Puskesmas</div>
             </div>
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">Selesai Pelayanan</div>
-              <div class="stat-value" id="adm-ent-selesai" style="font-size:20px;margin-top:4px;color:var(--p-green);">0</div>
+            <div class="fin-kpi-card fin-kpi-card--income">
+              <div class="fin-kpi-label">Selesai Pelayanan</div>
+              <div class="fin-kpi-val" id="adm-ent-selesai" style="color:#34d399;">0</div>
+              <div class="fin-kpi-meta" id="adm-ent-selesai-pct">0% dari total data</div>
             </div>
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">Entrian Hari Ini</div>
-              <div class="stat-value" id="adm-ent-today" style="font-size:20px;margin-top:4px;">0</div>
-            </div>
-          </div>
-
-          <h4 style="margin: 0 0 8px;">Rekap per Puskesmas</h4>
-          <div class="table-wrap" style="margin-bottom: 18px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Puskesmas</th>
-                  <th>Kode Faskes</th>
-                  <th>Hari Ini</th>
-                  <th>Selesai</th>
-                  <th>Total</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="adm-entries-tenants-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="cp-toolbar" style="margin-top: 8px;">
-            <div>
-              <h4 style="margin: 0;">Rincian Pasien Tervalidasi</h4>
-              <p class="cp-toolbar-sub" id="adm-entries-filter-label">Menampilkan semua Puskesmas</p>
-            </div>
-            <div class="cp-toolbar-actions">
-              <select id="adm-entry-tenant" class="select" style="width: 210px;">
-                <option value="">Semua Puskesmas</option>
-              </select>
-              <select id="adm-entry-kategori" class="select" style="width: 130px;">
-                <option value="ALL">Semua Kategori</option>
-                <option value="UMUM">UMUM</option>
-                <option value="SEKOLAH">SEKOLAH</option>
-              </select>
-              <input id="adm-entry-start" type="date" class="input" style="width: 145px;" title="Dari tanggal" />
-              <input id="adm-entry-end" type="date" class="input" style="width: 145px;" title="Sampai tanggal" />
-              <input id="adm-entry-search" class="input" style="width: 190px;" placeholder="Cari NIK / Nama / Tiket..." />
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">Entrian Hari Ini</div>
+              <div class="fin-kpi-val" id="adm-ent-today">0</div>
+              <div class="fin-kpi-meta">Akumulasi scan hari ini</div>
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tgl Layanan / Waktu</th>
-                  <th>Puskesmas</th>
-                  <th>Nama Pasien</th>
-                  <th>NIK</th>
-                  <th>Kategori</th>
-                  <th>No. Tiket</th>
-                  <th>Pelayanan</th>
-                  <th>Petugas</th>
-                </tr>
-              </thead>
-              <tbody id="adm-entries-tbody"></tbody>
-            </table>
+          <!-- Sub-Tab Entrian -->
+          <div class="fin-subtabs" role="tablist" aria-label="Bagian Entrian ASIK">
+            <button type="button" class="fin-subtab is-active" data-ent-subtab="summary" role="tab" aria-selected="true">
+              <span>Rekap per Puskesmas</span>
+              <span class="fin-subtab-badge" id="ent-badge-faskes">0</span>
+            </button>
+            <button type="button" class="fin-subtab" data-ent-subtab="detail" role="tab" aria-selected="false">
+              <span>Rincian Pasien</span>
+              <span class="fin-subtab-badge" id="ent-badge-rows">0</span>
+            </button>
+          </div>
+
+          <!-- Sub-tab 1: Rekap per Puskesmas -->
+          <div id="ent-pane-summary">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Puskesmas</th>
+                    <th>Kode Faskes</th>
+                    <th>Hari Ini</th>
+                    <th>Selesai</th>
+                    <th>Total &amp; Proporsi</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-entries-tenants-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Rincian Pasien -->
+          <div id="ent-pane-detail" hidden>
+            <div class="fin-filter-bar">
+              <div class="fin-filter-group">
+                <select id="adm-entry-tenant" class="select" style="width:220px;" aria-label="Filter Puskesmas">
+                  <option value="">Semua Puskesmas</option>
+                </select>
+                <select id="adm-entry-kategori" class="select" style="width:160px;" aria-label="Filter Kategori">
+                  <option value="ALL">Semua Kategori</option>
+                  <option value="UMUM">UMUM</option>
+                  <option value="SEKOLAH">SEKOLAH</option>
+                </select>
+              </div>
+              <div class="fin-filter-group">
+                <input id="adm-entry-start" type="date" class="input" style="width:142px;" title="Dari tanggal" />
+                <input id="adm-entry-end" type="date" class="input" style="width:142px;" title="Sampai tanggal" />
+                <input id="adm-entry-search" class="input" style="width:210px;" placeholder="Cari NIK / Nama / Tiket..." />
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tgl Layanan / Waktu</th>
+                    <th>Puskesmas</th>
+                    <th>Nama Pasien</th>
+                    <th>NIK</th>
+                    <th>Kategori</th>
+                    <th>No. Tiket</th>
+                    <th>Pelayanan</th>
+                    <th>Petugas</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-entries-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -1648,6 +1671,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=32"></script>
+  <script src="/admin.js?v=33"></script>
 </body>
 </html>

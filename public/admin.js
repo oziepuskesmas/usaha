@@ -82,7 +82,7 @@ function switchAdminTab(target) {
     if (el) el.hidden = t !== target;
   });
   const encoKpi = document.getElementById("enco-kpi-strip");
-  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries");
   document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
   document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
   document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
@@ -1638,9 +1638,19 @@ async function loadAdminEntries() {
     tenantEl.value = prevTenant;
   }
 
-  document.getElementById("adm-ent-total").textContent = data.stats?.total ?? 0;
-  document.getElementById("adm-ent-selesai").textContent = data.stats?.selesai ?? 0;
-  document.getElementById("adm-ent-today").textContent = data.stats?.today ?? 0;
+  const totalNum = Number(data.stats?.total ?? 0);
+  const selesaiNum = Number(data.stats?.selesai ?? 0);
+  const todayNum = Number(data.stats?.today ?? 0);
+  const pctDone = totalNum > 0 ? Math.round((selesaiNum / totalNum) * 100) : 0;
+
+  document.getElementById("adm-ent-total").textContent = totalNum.toLocaleString("id-ID");
+  document.getElementById("adm-ent-selesai").textContent = selesaiNum.toLocaleString("id-ID");
+  document.getElementById("adm-ent-today").textContent = todayNum.toLocaleString("id-ID");
+  const pctEl = document.getElementById("adm-ent-selesai-pct");
+  if (pctEl) pctEl.textContent = `${pctDone}% dari total data`;
+
+  const faskesBadge = document.getElementById("ent-badge-faskes");
+  if (faskesBadge) faskesBadge.textContent = String(byTenant.length);
 
   const lbl = document.getElementById("adm-entries-filter-label");
   if (lbl) {
@@ -1648,27 +1658,46 @@ async function loadAdminEntries() {
     lbl.textContent = selOpt ? `Menampilkan data: ${selOpt.tenant_name}` : "Menampilkan semua Puskesmas";
   }
 
+  const maxTotal = Math.max(...byTenant.map(bt => Number(bt.total_entries || 0)), 1);
   const tTbody = document.getElementById("adm-entries-tenants-tbody");
   if (tTbody) {
     tTbody.innerHTML = byTenant.length
-      ? byTenant.map(bt => `
-          <tr>
+      ? byTenant.map(bt => {
+          const tVal = Number(bt.total_entries || 0);
+          const sVal = Number(bt.selesai_entries || 0);
+          const hVal = Number(bt.today_entries || 0);
+          const sharePct = totalNum > 0 ? Math.round((tVal / totalNum) * 100) : 0;
+          const barPct = tVal > 0 ? Math.max(4, Math.round((tVal / maxTotal) * 100)) : 0;
+          const dimStyle = tVal === 0 ? "opacity:0.58;" : "";
+          return `
+          <tr style="${dimStyle}">
             <td><strong>${esc(bt.tenant_name)}</strong></td>
             <td class="mono">${esc(bt.faskes_code || "-")}</td>
-            <td><strong>${bt.today_entries}</strong></td>
-            <td><span class="badge badge-pro">${bt.selesai_entries}</span></td>
-            <td><strong>${bt.total_entries}</strong></td>
+            <td><strong>${hVal.toLocaleString("id-ID")}</strong></td>
+            <td><span class="badge badge-pro">${sVal.toLocaleString("id-ID")}</span></td>
+            <td style="min-width:150px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <strong>${tVal.toLocaleString("id-ID")}</strong>
+                <span style="font-size:11px;color:var(--p-muted);">${sharePct}%</span>
+              </div>
+              <div class="progress-track" style="height:5px;margin-top:4px;">
+                <div class="progress-fill" style="width:${barPct}%;"></div>
+              </div>
+            </td>
             <td>
-              <button type="button" class="btn ${tenantEl.value === bt.tenant_id ? "btn-primary" : "btn-secondary"} btn-sm" onclick="selectAdminEntryTenant('${esc(bt.tenant_id)}')">
-                ${tenantEl.value === bt.tenant_id ? "Dipilih" : "Lihat Data"}
+              <button type="button" class="btn ${tenantEl.value === bt.tenant_id ? "btn-primary" : "btn-secondary"} btn-sm" onclick="selectAdminEntryTenant('${esc(bt.tenant_id)}', true)">
+                ${tenantEl.value === bt.tenant_id ? "Lihat Rincian" : "Lihat Data"}
               </button>
             </td>
           </tr>
-        `).join("")
+        `;
+        }).join("")
       : `<tr><td colspan="6" class="empty-state">Belum ada Puskesmas terdaftar.</td></tr>`;
   }
 
   adminEntriesCache = data.data || [];
+  const rowsBadge = document.getElementById("ent-badge-rows");
+  if (rowsBadge) rowsBadge.textContent = String(adminEntriesCache.length);
   const tbody = document.getElementById("adm-entries-tbody");
   if (tbody) {
     tbody.innerHTML = adminEntriesCache.length
@@ -1688,9 +1717,26 @@ async function loadAdminEntries() {
   }
 }
 
-window.selectAdminEntryTenant = tenantId => {
+function switchEntSubtab(key) {
+  document.querySelectorAll("[data-ent-subtab]").forEach(b => {
+    const active = b.dataset.entSubtab === key;
+    b.classList.toggle("is-active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+  ["summary", "detail"].forEach(k => {
+    const pane = document.getElementById(`ent-pane-${k}`);
+    if (pane) pane.hidden = (k !== key);
+  });
+}
+
+document.querySelectorAll("[data-ent-subtab]").forEach(btn => {
+  btn.addEventListener("click", () => switchEntSubtab(btn.dataset.entSubtab));
+});
+
+window.selectAdminEntryTenant = (tenantId, openDetail = false) => {
   const sel = document.getElementById("adm-entry-tenant");
   if (sel) sel.value = tenantId || "";
+  if (openDetail) switchEntSubtab("detail");
   loadAdminEntries();
 };
 
