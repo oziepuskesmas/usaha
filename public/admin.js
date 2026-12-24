@@ -96,7 +96,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     switchAdminTab(target);
     if (target === "entries") loadAdminEntries();
     if (target === "orders") loadGlobalEnokOrders();
-    if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); loadWithdrawals(); }
+    if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); loadWithdrawals(); loadIpaymuBalance({ silent: true }); }
     if (target === "bans") loadBans();
     if (target === "redeem") { loadRedeemCodes(); loadGlobalRedeemScopes(); }
     if (target === "announce") loadAnnouncements();
@@ -2613,18 +2613,20 @@ document.getElementById("withdraw-form")?.addEventListener("submit", async e => 
   }
 });
 
-document.getElementById("btn-check-ipaymu-balance")?.addEventListener("click", async () => {
+async function loadIpaymuBalance({ silent = false } = {}) {
   const btn = document.getElementById("btn-check-ipaymu-balance");
   const valEl = document.getElementById("wd-ipaymu-live");
   const subEl = document.getElementById("wd-ipaymu-live-sub");
   const prevText = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "Mengecek..."; }
+  if (btn && !silent) { btn.disabled = true; btn.textContent = "Mengecek..."; }
+  if (valEl && valEl.textContent.trim() === "-") valEl.textContent = "Memuat...";
+  if (subEl && silent) subEl.textContent = "Mengambil saldo live iPaymu...";
   try {
     const { ok, data } = await apiFetch("/api/saas/admin/ipaymu/balance");
     if (!ok || !data?.success || !data.balance) {
       if (valEl) valEl.textContent = "Gagal";
       if (subEl) subEl.textContent = data?.error || "Tidak dapat menghubungi iPaymu";
-      window.notifyError?.("Cek Saldo Gagal", data?.error || "Gagal memeriksa saldo iPaymu.");
+      if (!silent) window.notifyError?.("Cek Saldo Gagal", data?.error || "Gagal memeriksa saldo iPaymu.");
       return;
     }
     const b = data.balance;
@@ -2633,10 +2635,18 @@ document.getElementById("btn-check-ipaymu-balance")?.addEventListener("click", a
       const pend = Number(b.pendingBalance || 0);
       subEl.textContent = pend > 0
         ? `Pending: ${fmtRupiah(pend)}`
-        : `VA: ${b.account || "-"} · Diperbarui barusan`;
+        : `VA: ${b.account || "-"} · Live`;
     }
-    window.notifyToast?.("success", `Saldo iPaymu: ${fmtRupiah(b.merchantBalance || 0)}`);
+    if (!silent) window.notifyToast?.("success", `Saldo iPaymu: ${fmtRupiah(b.merchantBalance || 0)}`);
+  } catch (err) {
+    if (valEl) valEl.textContent = "Gagal";
+    if (subEl) subEl.textContent = err?.message || "Tidak dapat menghubungi iPaymu";
+    if (!silent) window.notifyError?.("Cek Saldo Gagal", err?.message || "Gagal memeriksa saldo iPaymu.");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = prevText || "Cek Saldo iPaymu"; }
+    if (btn && !silent) { btn.disabled = false; btn.textContent = prevText || "Cek Saldo iPaymu"; }
   }
+}
+
+document.getElementById("btn-check-ipaymu-balance")?.addEventListener("click", () => {
+  loadIpaymuBalance({ silent: false });
 });
