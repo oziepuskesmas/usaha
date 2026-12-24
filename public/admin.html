@@ -8,7 +8,7 @@
   <style id="admin-auth-gate-style">html{visibility:hidden !important;}</style>
   <script>(function(){try{var t=localStorage.getItem("enco_saas_token");var u=JSON.parse(localStorage.getItem("enco_saas_user")||"null");if(!t){location.replace("/");return;}if(!u||String(u.role||"").toUpperCase()!=="SUPERADMIN"){location.replace("/dashboard");return;}}catch(e){location.replace("/");}})();</script>
   <script>try{var t=localStorage.getItem("enco_theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}</script>
-  <link rel="stylesheet" href="/panel.css?v=12" />
+  <link rel="stylesheet" href="/panel.css?v=13" />
   <style id="tokozie-admin-theme">
     /* Layout Tokozie Admin · lega, rapi, tanpa scrollbar sempit di sidebar */
     .sidebar {
@@ -663,49 +663,19 @@
           </div>
         </section>
 
-        <!-- Tab 2b: Pendapatan -->
+        <!-- Tab 2b: Keuangan & Pendapatan -->
         <section id="tab-revenue" class="panel-card" hidden>
-          <div style="margin-bottom:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(52,211,153,0.34);background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(14,165,233,0.08));display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+          <!-- Header Ringkas -->
+          <div class="fin-head">
             <div>
-              <strong style="color:#ecfdf5;font-size:14px;">Total Pendapatan Gabungan (ENCO + ENOK)</strong>
-              <div style="font-size:12px;color:var(--p-muted);" id="global-enok-rev-sub">0 transaksi lunas ENOK</div>
+              <h3>Keuangan &amp; Pendapatan</h3>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Pantau pemasukan ENCO &amp; ENOK, penarikan dana, dan saldo iPaymu dalam satu tempat.</p>
             </div>
-            <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
-              <div style="text-align:right;">
-                <div style="font-size:10.5px;color:#34d399;font-weight:700;text-transform:uppercase;">ENOK</div>
-                <div style="font-size:16px;font-weight:800;color:#6ee7b7;" id="global-enok-rev-total">Rp 0</div>
-              </div>
-              <div style="text-align:right;">
-                <div style="font-size:10.5px;color:#38bdf8;font-weight:700;text-transform:uppercase;">Total Gabungan</div>
-                <div style="font-size:22px;font-weight:800;color:#ffffff;" id="global-combined-rev-total">Rp 0</div>
-              </div>
-            </div>
-          </div>
-          <div class="cp-toolbar">
-            <div>
-              <h3>Laporan Pendapatan</h3>
-              <p class="cp-toolbar-sub">Rekap otomatis seluruh transaksi paket ENCO Pro yang berstatus <strong>LUNAS (PAID)</strong>.</p>
-            </div>
-            <div class="cp-toolbar-actions">
-              <div class="filter-pills" id="rev-preset-pills">
-                <button type="button" class="filter-pill is-active" data-rev-preset="ALL">Semua</button>
-                <button type="button" class="filter-pill" data-rev-preset="TODAY">Hari Ini</button>
-                <button type="button" class="filter-pill" data-rev-preset="7D">7 Hari</button>
-                <button type="button" class="filter-pill" data-rev-preset="MONTH">Bulan Ini</button>
-              </div>
-              <select id="rev-tenant-filter" class="select" style="width: 195px;" aria-label="Filter Puskesmas">
-                <option value="">Semua Puskesmas</option>
-              </select>
-              <div class="entry-date-group">
-                <label for="rev-start-date" class="entry-date-label">Dari</label>
-                <input id="rev-start-date" type="date" class="input" style="width: 138px;" />
-              </div>
-              <div class="entry-date-group">
-                <label for="rev-end-date" class="entry-date-label">s/d</label>
-                <input id="rev-end-date" type="date" class="input" style="width: 138px;" />
-              </div>
+            <div class="fin-head-actions">
+              <button id="btn-check-ipaymu-balance" class="btn btn-secondary btn-sm" type="button">Cek Saldo iPaymu</button>
+              <button id="btn-open-withdraw-modal" class="btn btn-primary btn-sm" type="button">+ Catat Penarikan</button>
               <div class="export-wrap" id="rev-export-wrap">
-                <button id="btn-rev-export-menu" class="btn btn-primary btn-sm" type="button" aria-expanded="false">
+                <button id="btn-rev-export-menu" class="btn btn-secondary btn-sm" type="button" aria-expanded="false">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   <span>Export</span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
@@ -728,105 +698,169 @@
             </div>
           </div>
 
-          <div class="rev-kpi-grid">
-            <div class="section-subcard rev-kpi-card">
-              <div class="stat-label">Total Pendapatan (Semua)</div>
-              <div class="stat-value rev-val-green" id="rev-total-all">Rp 0</div>
-              <div class="kpi-sub" id="rev-total-all-sub">0 transaksi lunas</div>
-            </div>
-            <div class="section-subcard rev-kpi-card">
-              <div class="stat-label">Pendapatan Bulan Ini</div>
-              <div class="stat-value" id="rev-total-month">Rp 0</div>
-              <div class="kpi-sub">Akumulasi bulan berjalan</div>
-            </div>
-            <div class="section-subcard rev-kpi-card">
-              <div class="stat-label">Pendapatan Hari Ini</div>
-              <div class="stat-value" id="rev-total-today">Rp 0</div>
-              <div class="kpi-sub">Transaksi lunas hari ini</div>
-            </div>
-            <div class="section-subcard rev-kpi-card">
-              <div class="stat-label">Sesuai Filter / Pending</div>
-              <div class="stat-value" id="rev-total-filtered">Rp 0</div>
-              <div class="kpi-sub" id="rev-pending-sub">Pending: Rp 0 (0)</div>
-            </div>
-          </div>
-
-          <div class="rev-grid-split">
-            <div class="section-subcard">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-                <h4 style="margin:0;font-size:14.5px;">Tren Pemasukan Harian</h4>
-                <span style="font-size:11.5px;color:var(--p-muted);" id="rev-chart-sub">14 hari aktif terakhir</span>
-              </div>
-              <div id="rev-bar-chart" class="rev-bar-chart">
-                <div class="empty-state" style="padding:28px 8px;">Belum ada data pemasukan.</div>
+          <!-- 4 Kartu Ringkasan Utama -->
+          <div class="fin-kpi-grid">
+            <div class="fin-kpi-card fin-kpi-card--income">
+              <div class="fin-kpi-label">Total Uang Masuk</div>
+              <div class="fin-kpi-val" id="global-combined-rev-total" style="color:#34d399;">Rp 0</div>
+              <div class="fin-kpi-meta">
+                <span>ENCO <strong id="rev-total-all">Rp 0</strong></span>
+                <span>·</span>
+                <span>ENOK <strong id="global-enok-rev-total">Rp 0</strong></span>
               </div>
             </div>
 
-            <div class="section-subcard">
-              <h4 style="margin:0 0 12px;font-size:14.5px;">Rekap per Paket</h4>
-              <div id="rev-pkg-list" class="rev-pkg-list">
-                <div class="empty-state" style="padding:28px 8px;">Belum ada transaksi.</div>
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">Sudah Ditarik</div>
+              <div class="fin-kpi-val" id="wd-total-amount">Rp 0</div>
+              <div class="fin-kpi-meta">
+                <span id="wd-total-count">0 kali penarikan</span>
+                <span>·</span>
+                <span>Fee <strong id="wd-total-fee" style="color:#fbbf24;">Rp 0</strong></span>
+              </div>
+            </div>
+
+            <div class="fin-kpi-card fin-kpi-card--balance">
+              <div class="fin-kpi-label">Estimasi Sisa Saldo</div>
+              <div class="fin-kpi-val" id="wd-remaining-est" style="color:#38bdf8;">Rp 0</div>
+              <div class="fin-kpi-meta">Masuk dikurangi ditarik &amp; fee</div>
+            </div>
+
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">Saldo Live iPaymu</div>
+              <div class="fin-kpi-val" id="wd-ipaymu-live" style="color:#6ee7b7;">-</div>
+              <div class="fin-kpi-meta" id="wd-ipaymu-live-sub">Klik Cek Saldo iPaymu</div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab Keuangan -->
+          <div class="fin-subtabs" role="tablist" aria-label="Bagian Keuangan">
+            <button type="button" class="fin-subtab is-active" data-fin-subtab="summary" role="tab" aria-selected="true">
+              <span>Ringkasan</span>
+            </button>
+            <button type="button" class="fin-subtab" data-fin-subtab="transactions" role="tab" aria-selected="false">
+              <span>Transaksi Masuk</span>
+              <span class="fin-subtab-badge" id="fin-badge-tx">0</span>
+            </button>
+            <button type="button" class="fin-subtab" data-fin-subtab="withdrawals" role="tab" aria-selected="false">
+              <span>Penarikan Dana</span>
+              <span class="fin-subtab-badge" id="fin-badge-wd">0</span>
+            </button>
+          </div>
+
+          <!-- Sub-tab 1: Ringkasan -->
+          <div id="fin-pane-summary">
+            <div class="fin-mini-grid">
+              <div class="fin-mini-card">
+                <div>
+                  <div class="stat-label">ENCO Hari Ini</div>
+                  <div class="kpi-sub">Transaksi lunas hari ini</div>
+                </div>
+                <div class="fin-mini-val" id="rev-total-today">Rp 0</div>
+              </div>
+              <div class="fin-mini-card">
+                <div>
+                  <div class="stat-label">ENCO Bulan Ini</div>
+                  <div class="kpi-sub">Akumulasi bulan berjalan</div>
+                </div>
+                <div class="fin-mini-val" id="rev-total-month">Rp 0</div>
+              </div>
+              <div class="fin-mini-card">
+                <div>
+                  <div class="stat-label">Belum Dibayar (Pending)</div>
+                  <div class="kpi-sub" id="rev-pending-sub">Pending: Rp 0 (0)</div>
+                </div>
+                <div class="fin-mini-val" id="rev-total-filtered" style="color:#fbbf24;">Rp 0</div>
+              </div>
+            </div>
+
+            <div class="rev-grid-split">
+              <div class="section-subcard">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+                  <h4 style="margin:0;font-size:14.5px;">Tren Pemasukan Harian</h4>
+                  <span style="font-size:11.5px;color:var(--p-muted);" id="rev-chart-sub">14 hari aktif terakhir</span>
+                </div>
+                <div id="rev-bar-chart" class="rev-bar-chart">
+                  <div class="empty-state" style="padding:28px 8px;">Belum ada data pemasukan.</div>
+                </div>
+              </div>
+
+              <div class="section-subcard">
+                <h4 style="margin:0 0 12px;font-size:14.5px;">Rekap per Paket &amp; Aplikasi</h4>
+                <div id="rev-pkg-list" class="rev-pkg-list">
+                  <div class="empty-state" style="padding:28px 8px;">Belum ada transaksi.</div>
+                </div>
+                <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--p-border);">
+                  <div class="fin-breakdown-row">
+                    <span style="color:#38bdf8;font-weight:700;">ENCO</span>
+                    <span id="rev-total-all-sub" style="color:var(--p-muted);">0 transaksi lunas</span>
+                  </div>
+                  <div class="fin-breakdown-row">
+                    <span style="color:#34d399;font-weight:700;">ENOK</span>
+                    <span id="global-enok-rev-sub" style="color:var(--p-muted);">0 transaksi lunas ENOK</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <h4 style="margin: 18px 0 10px; font-size: 14.5px;">Rincian Transaksi Lunas</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>No. Invoice</th>
-                  <th>Tanggal Bayar</th>
-                  <th>Puskesmas</th>
-                  <th>Paket / Durasi</th>
-                  <th>Nominal</th>
-                  <th>Pembayaran</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="rev-tbody"></tbody>
-            </table>
-          </div>
-          <div id="rev-pagination" class="entries-pagination" hidden>
-            <div id="rev-page-info" class="entries-page-info">Menampilkan 0 transaksi</div>
-            <div id="rev-page-buttons" class="entries-page-buttons"></div>
+          <!-- Sub-tab 2: Transaksi Masuk -->
+          <div id="fin-pane-transactions" hidden>
+            <div class="fin-filter-bar">
+              <div class="fin-filter-group">
+                <div class="filter-pills" id="rev-preset-pills">
+                  <button type="button" class="filter-pill is-active" data-rev-preset="ALL">Semua</button>
+                  <button type="button" class="filter-pill" data-rev-preset="TODAY">Hari Ini</button>
+                  <button type="button" class="filter-pill" data-rev-preset="7D">7 Hari</button>
+                  <button type="button" class="filter-pill" data-rev-preset="MONTH">Bulan Ini</button>
+                </div>
+                <select id="rev-tenant-filter" class="select" style="width:195px;" aria-label="Filter Puskesmas">
+                  <option value="">Semua Puskesmas</option>
+                </select>
+              </div>
+              <div class="fin-filter-group">
+                <div class="entry-date-group">
+                  <label for="rev-start-date" class="entry-date-label">Dari</label>
+                  <input id="rev-start-date" type="date" class="input" style="width:138px;" />
+                </div>
+                <div class="entry-date-group">
+                  <label for="rev-end-date" class="entry-date-label">s/d</label>
+                  <input id="rev-end-date" type="date" class="input" style="width:138px;" />
+                </div>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No. Invoice</th>
+                    <th>Tanggal Bayar</th>
+                    <th>Puskesmas</th>
+                    <th>Paket / Durasi</th>
+                    <th>Nominal</th>
+                    <th>Pembayaran</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="rev-tbody"></tbody>
+              </table>
+            </div>
+            <div id="rev-pagination" class="entries-pagination" hidden>
+              <div id="rev-page-info" class="entries-page-info">Menampilkan 0 transaksi</div>
+              <div id="rev-page-buttons" class="entries-page-buttons"></div>
+            </div>
           </div>
 
-          <div class="section-subcard" style="margin-top:20px;border-color:rgba(56,189,248,0.28);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <!-- Sub-tab 3: Penarikan Dana -->
+          <div id="fin-pane-withdrawals" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
               <div>
-                <h4 style="margin:0;font-size:15px;">Saldo &amp; Penarikan Dana (Withdraw iPaymu)</h4>
-                <p class="cp-toolbar-sub" style="margin:3px 0 0;">Catat penarikan dana dari iPaymu agar sisa saldo &amp; biaya admin terpantau rapi.</p>
+                <h4 style="margin:0;font-size:14.5px;">Riwayat Penarikan Dana (Withdraw)</h4>
+                <p class="cp-toolbar-sub" style="margin:2px 0 0;">Semua catatan pencairan dana dari dashboard iPaymu.</p>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button id="btn-check-ipaymu-balance" class="btn btn-secondary btn-sm" type="button">Cek Saldo iPaymu</button>
-                <button id="btn-open-withdraw-modal" class="btn btn-primary btn-sm" type="button">+ Catat Penarikan</button>
-              </div>
+              <button id="btn-open-withdraw-modal-2" class="btn btn-primary btn-sm" type="button">+ Catat Penarikan</button>
             </div>
-
-            <div class="rev-kpi-grid" style="margin-bottom:14px;">
-              <div class="section-subcard rev-kpi-card" style="margin:0;">
-                <div class="stat-label">Total Sudah Ditarik</div>
-                <div class="stat-value" id="wd-total-amount" style="color:#f8fafc;">Rp 0</div>
-                <div class="kpi-sub" id="wd-total-count">0 kali penarikan</div>
-              </div>
-              <div class="section-subcard rev-kpi-card" style="margin:0;">
-                <div class="stat-label">Total Biaya Admin / Fee</div>
-                <div class="stat-value" id="wd-total-fee" style="color:#fbbf24;">Rp 0</div>
-                <div class="kpi-sub">Potongan penarikan iPaymu</div>
-              </div>
-              <div class="section-subcard rev-kpi-card" style="margin:0;">
-                <div class="stat-label">Estimasi Sisa Saldo</div>
-                <div class="stat-value" id="wd-remaining-est" style="color:#38bdf8;">Rp 0</div>
-                <div class="kpi-sub">Total lunas dikurangi ditarik &amp; fee</div>
-              </div>
-              <div class="section-subcard rev-kpi-card" style="margin:0;">
-                <div class="stat-label">Saldo Live iPaymu</div>
-                <div class="stat-value" id="wd-ipaymu-live" style="color:#34d399;">-</div>
-                <div class="kpi-sub" id="wd-ipaymu-live-sub">Klik Cek Saldo iPaymu</div>
-              </div>
-            </div>
-
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1614,6 +1648,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=29"></script>
+  <script src="/admin.js?v=30"></script>
 </body>
 </html>

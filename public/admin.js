@@ -1925,8 +1925,10 @@ async function loadRevenue(resetPage = false) {
   document.getElementById("rev-total-all-sub").textContent = `${s.paidCount || 0} transaksi lunas`;
   document.getElementById("rev-total-month").textContent = fmtRupiah(s.monthTotal);
   document.getElementById("rev-total-today").textContent = fmtRupiah(s.todayTotal);
-  document.getElementById("rev-total-filtered").textContent = fmtRupiah(s.filteredTotal);
-  document.getElementById("rev-pending-sub").textContent = `Pending: ${fmtRupiah(s.pendingAmount)} (${s.pendingCount || 0})`;
+  document.getElementById("rev-total-filtered").textContent = fmtRupiah(s.pendingAmount);
+  document.getElementById("rev-pending-sub").textContent = `${s.pendingCount || 0} transaksi menunggu bayar`;
+  const txBadge = document.getElementById("fin-badge-tx");
+  if (txBadge) txBadge.textContent = String((data.data || []).length);
 
   const sel = document.getElementById("rev-tenant-filter");
   if (sel && Array.isArray(data.tenants)) {
@@ -2516,6 +2518,8 @@ async function loadWithdrawals() {
   if (totAmtEl) totAmtEl.textContent = fmtRupiah(s.totalWithdrawn || 0);
   if (totCntEl) totCntEl.textContent = `${s.count || 0} kali penarikan`;
   if (totFeeEl) totFeeEl.textContent = fmtRupiah(s.totalFee || 0);
+  const wdBadge = document.getElementById("fin-badge-wd");
+  if (wdBadge) wdBadge.textContent = String(s.count || 0);
   updateCombinedRevenueBanner();
 
   const rows = Array.isArray(data.data) ? data.data : [];
@@ -2558,8 +2562,25 @@ async function loadWithdrawals() {
 }
 
 document.getElementById("btn-open-withdraw-modal")?.addEventListener("click", openWithdrawModal);
+document.getElementById("btn-open-withdraw-modal-2")?.addEventListener("click", openWithdrawModal);
 document.getElementById("btn-withdraw-modal-close")?.addEventListener("click", closeWithdrawModal);
 document.getElementById("btn-withdraw-cancel")?.addEventListener("click", closeWithdrawModal);
+
+// Sub-tab switcher inside Keuangan & Pendapatan
+document.querySelectorAll("[data-fin-subtab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.finSubtab;
+    document.querySelectorAll("[data-fin-subtab]").forEach(b => {
+      const active = b.dataset.finSubtab === key;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    ["summary", "transactions", "withdrawals"].forEach(k => {
+      const pane = document.getElementById(`fin-pane-${k}`);
+      if (pane) pane.hidden = (k !== key);
+    });
+  });
+});
 
 document.getElementById("withdraw-form")?.addEventListener("submit", async e => {
   e.preventDefault();
