@@ -1610,8 +1610,78 @@ document.getElementById("ann-form")?.addEventListener("submit", async e => {
 
 /* ── Tab Hasil Entrian ASIK per Puskesmas ──────────────────────────────── */
 let adminEntriesCache = [];
+let adminEntriesPage = 1;
+const ADM_ENTRIES_PAGE_SIZE = 10;
 
-async function loadAdminEntries() {
+function renderAdminEntriesPagination(totalRows, totalPages) {
+  const wrap = document.getElementById("adm-entries-pagination");
+  const info = document.getElementById("adm-entries-page-info");
+  const btns = document.getElementById("adm-entries-page-buttons");
+  if (!wrap || !info || !btns) return;
+  if (!totalRows) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  const startIdx = (adminEntriesPage - 1) * ADM_ENTRIES_PAGE_SIZE + 1;
+  const endIdx = Math.min(totalRows, adminEntriesPage * ADM_ENTRIES_PAGE_SIZE);
+  info.textContent = `Menampilkan ${startIdx}–${endIdx} dari ${totalRows.toLocaleString("id-ID")} data (Halaman ${adminEntriesPage}/${totalPages})`;
+
+  const pages = [];
+  const winStart = Math.max(1, adminEntriesPage - 2);
+  const winEnd = Math.min(totalPages, adminEntriesPage + 2);
+  if (winStart > 1) {
+    pages.push(1);
+    if (winStart > 2) pages.push("...");
+  }
+  for (let p = winStart; p <= winEnd; p++) pages.push(p);
+  if (winEnd < totalPages) {
+    if (winEnd < totalPages - 1) pages.push("...");
+    pages.push(totalPages);
+  }
+
+  let html = `<button type="button" class="page-btn" data-adm-ent-page="${adminEntriesPage - 1}" ${adminEntriesPage <= 1 ? "disabled" : ""}>‹</button>`;
+  for (const p of pages) {
+    if (p === "...") {
+      html += `<span style="padding:0 6px;color:var(--p-muted);font-size:12px;">...</span>`;
+    } else {
+      html += `<button type="button" class="page-btn ${p === adminEntriesPage ? "is-active" : ""}" data-adm-ent-page="${p}">${p}</button>`;
+    }
+  }
+  html += `<button type="button" class="page-btn" data-adm-ent-page="${adminEntriesPage + 1}" ${adminEntriesPage >= totalPages ? "disabled" : ""}>›</button>`;
+  btns.innerHTML = html;
+}
+
+function renderAdminEntriesTable() {
+  const tbody = document.getElementById("adm-entries-tbody");
+  if (!tbody) return;
+  const totalRows = adminEntriesCache.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / ADM_ENTRIES_PAGE_SIZE));
+  if (adminEntriesPage > totalPages) adminEntriesPage = totalPages;
+  if (adminEntriesPage < 1) adminEntriesPage = 1;
+  const slice = adminEntriesCache.slice(
+    (adminEntriesPage - 1) * ADM_ENTRIES_PAGE_SIZE,
+    adminEntriesPage * ADM_ENTRIES_PAGE_SIZE
+  );
+  tbody.innerHTML = slice.length
+    ? slice.map(r => `
+        <tr>
+          <td>${esc(r.tanggal_pelayanan || r.tanggal_daftar || "-")}<br><span style="font-size:10.5px;color:var(--p-muted);">${fmtDateTime(r.created_at)}</span></td>
+          <td><strong>${esc(r.tenant_name || "-")}</strong><br><span class="mono" style="font-size:10.5px;color:var(--p-muted);">${esc(r.faskes_code || "-")}</span></td>
+          <td><strong>${esc(r.nama || "-")}</strong></td>
+          <td class="mono">${esc(r.nik || "-")}</td>
+          <td><span class="badge badge-plus">${esc(r.kategori || "UMUM")}</span></td>
+          <td class="mono">${esc(r.no_tiket || "-")}</td>
+          <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${esc(r.status_pelayanan || "-")}</span></td>
+          <td>${esc(r.petugas_name || "-")}</td>
+        </tr>
+      `).join("")
+    : `<tr><td colspan="8" class="empty-state">Belum ada hasil entrian pada filter ini.</td></tr>`;
+  renderAdminEntriesPagination(totalRows, totalPages);
+}
+
+async function loadAdminEntries(resetPage = true) {
+  if (resetPage) adminEntriesPage = 1;
   const tenantEl = document.getElementById("adm-entry-tenant");
   const katEl = document.getElementById("adm-entry-kategori");
   const startEl = document.getElementById("adm-entry-start");
@@ -1698,24 +1768,15 @@ async function loadAdminEntries() {
   adminEntriesCache = data.data || [];
   const rowsBadge = document.getElementById("ent-badge-rows");
   if (rowsBadge) rowsBadge.textContent = String(adminEntriesCache.length);
-  const tbody = document.getElementById("adm-entries-tbody");
-  if (tbody) {
-    tbody.innerHTML = adminEntriesCache.length
-      ? adminEntriesCache.map(r => `
-          <tr>
-            <td>${esc(r.tanggal_pelayanan || r.tanggal_daftar || "-")}<br><span style="font-size:10.5px;color:var(--p-muted);">${fmtDateTime(r.created_at)}</span></td>
-            <td><strong>${esc(r.tenant_name || "-")}</strong><br><span class="mono" style="font-size:10.5px;color:var(--p-muted);">${esc(r.faskes_code || "-")}</span></td>
-            <td><strong>${esc(r.nama || "-")}</strong></td>
-            <td class="mono">${esc(r.nik || "-")}</td>
-            <td><span class="badge badge-plus">${esc(r.kategori || "UMUM")}</span></td>
-            <td class="mono">${esc(r.no_tiket || "-")}</td>
-            <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${esc(r.status_pelayanan || "-")}</span></td>
-            <td>${esc(r.petugas_name || "-")}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="8" class="empty-state">Belum ada hasil entrian pada filter ini.</td></tr>`;
-  }
+  renderAdminEntriesTable();
 }
+
+document.getElementById("adm-entries-page-buttons")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-adm-ent-page]");
+  if (!btn || btn.disabled) return;
+  adminEntriesPage = Number(btn.dataset.admEntPage || 1);
+  renderAdminEntriesTable();
+});
 
 function switchEntSubtab(key) {
   document.querySelectorAll("[data-ent-subtab]").forEach(b => {
