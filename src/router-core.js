@@ -1028,6 +1028,66 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const now = new Date().toISOString();
     const webLogin = isWebDevice(deviceId, deviceName);
     if (deviceId && !webLogin) {
+      const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
+      const forceKick = body.force_kick === true || body.forceKick === true || body.force_kick === 1 || body.force_kick === "1";
+
+      if (!isSuper && entitlement.maxDevices !== null) {
+        // Opsi 1: Auto-release perangkat lain yang sudah offline > 3 menit agar tidak nyangkut
+        const staleCutoffIso = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+        await db
+          .prepare(`
+            UPDATE devices
+            SET is_active = 0, kicked_by = 'auto-offline', kicked_at = ?
+            WHERE user_id = ?
+              AND is_active = 1
+              AND device_id != ?
+              AND device_id NOT LIKE 'web-%'
+              AND device_name != 'Web Control Panel'
+              AND (last_seen_at IS NULL OR last_seen_at = '' OR last_seen_at < ?)
+          `)
+          .run(now, user.id, deviceId, staleCutoffIso);
+
+        // Opsi 2: Jika masih ada perangkat lain yang benar-benar online, minta konfirmasi kick
+        const activeOtherDevices = await db
+          .prepare(`
+            SELECT id, device_name, hwid, ip_address, location, last_seen_at, client_type
+            FROM devices
+            WHERE user_id = ?
+              AND is_active = 1
+              AND device_id != ?
+              AND device_id NOT LIKE 'web-%'
+              AND device_name != 'Web Control Panel'
+            ORDER BY last_seen_at DESC
+          `)
+          .all(user.id, deviceId);
+
+        if (activeOtherDevices.length >= entitlement.maxDevices) {
+          if (forceKick) {
+            await db
+              .prepare(`
+                UPDATE devices
+                SET is_active = 0, kicked_by = 'user-takeover', kicked_at = ?
+                WHERE user_id = ?
+                  AND is_active = 1
+                  AND device_id != ?
+                  AND device_id NOT LIKE 'web-%'
+                  AND device_name != 'Web Control Panel'
+              `)
+              .run(now, user.id, deviceId);
+          } else {
+            const firstDev = activeOtherDevices[0]?.device_name || "perangkat lain";
+            return sendJson(res, 403, {
+              success: false,
+              code: "DEVICE_LIMIT_REACHED",
+              canForceKick: true,
+              error: `Akun sedang digunakan di ${firstDev}. Keluarkan perangkat tersebut dan lanjut masuk di sini?`,
+              maxDevices: entitlement.maxDevices,
+              activeDevices: activeOtherDevices
+            });
+          }
+        }
+      }
+
       const existingDev = await db.prepare("SELECT * FROM devices WHERE tenant_id = ? AND device_id = ?")
         .get(tenant.id, deviceId);
 
@@ -1035,24 +1095,6 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
         await db.prepare("UPDATE devices SET user_id = ?, device_name = ?, hwid = ?, client_type = ?, ip_address = ?, location = ?, last_seen_at = ?, is_active = 1, kicked_by = '', kicked_at = NULL WHERE id = ?")
           .run(user.id, deviceName, existingDev.hwid || hwid || "", clientType, ip, location, now, existingDev.id);
       } else {
-        const isSuper = String(user.role || "").toUpperCase() === "SUPERADMIN";
-        if (!isSuper && entitlement.maxDevices !== null) {
-          const activeCountRow = await db
-            .prepare("SELECT COUNT(*) AS cnt FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'")
-            .get(user.id);
-          if (activeCountRow.cnt >= entitlement.maxDevices) {
-            const activeDevices = await db
-              .prepare("SELECT id, device_name, hwid, ip_address, location, last_seen_at FROM devices WHERE user_id = ? AND is_active = 1 AND device_id NOT LIKE 'web-%' AND device_name != 'Web Control Panel'")
-              .all(user.id);
-            return sendJson(res, 403, {
-              success: false,
-              code: "DEVICE_LIMIT_REACHED",
-              error: `Batas perangkat akun (${entitlement.maxDevices} perangkat) sudah penuh. Keluarkan perangkat lama di Control Panel web.`,
-              maxDevices: entitlement.maxDevices,
-              activeDevices
-            });
-          }
-        }
         await db.prepare(`
           INSERT INTO devices (id, tenant_id, user_id, device_id, device_name, hwid, client_type, ip_address, location, last_seen_at, is_active)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
