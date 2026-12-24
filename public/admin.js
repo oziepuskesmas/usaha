@@ -1847,7 +1847,7 @@ function renderRevTable() {
         <td><code>${esc(o.id)}</code></td>
         <td>${fmtDateTime(o.paid_at || o.created_at)}</td>
         <td><strong>${esc(o.tenant_name)}</strong></td>
-        <td><span class="badge badge-plus">PRO · ${Number(o.duration_days || 30)} Hari</span></td>
+        <td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:10px;font-weight:800;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;background:rgba(14,165,233,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);">ENCO</span><span class="badge badge-plus">PRO · ${Number(o.duration_days || 30)} Hari</span></div></td>
         <td style="font-weight:700;color:var(--p-green);">${fmtRupiah(o.amount)}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;font-weight:500;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">${fmtRupiah(o.original_amount)}</span>` : ""}</div>` : ""}</td>
         <td>${renderPaymentMethodCell(o)}</td>
         <td><span class="badge badge-pro">LUNAS</span></td>
@@ -1891,7 +1891,7 @@ function renderRevPackages(byPackage = []) {
       <div class="rev-pkg-item">
         <div class="rev-pkg-head">
           <div>
-            <strong>${esc(p.label)}</strong>
+            <span style="font-size:10px;font-weight:800;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;background:rgba(14,165,233,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);margin-right:6px;">ENCO</span><strong>${esc(p.label)}</strong>
             <span style="font-size:11.5px;color:var(--p-muted);margin-left:6px;">${p.count}× laku</span>
           </div>
           <strong style="color:var(--p-green);">${fmtRupiah(p.amount)}</strong>
