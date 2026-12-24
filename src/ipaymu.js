@@ -149,6 +149,18 @@ function createIpaymuGateway(options = {}) {
       if (!id) throw new Error("transactionId wajib diisi.");
       const data = await post("/transaction", { transactionId: /^\d+$/.test(id) ? Number(id) : id });
       return normalizeTransactionStatus(data);
+    },
+
+    async checkBalance() {
+      if (!isConfigured) throw new Error("Gateway iPaymu belum dikonfigurasi.");
+      const data = await post("/balance", { account: va });
+      const merchantBalance = Number(data.MerchantBalance ?? data.merchantBalance ?? data.Balance ?? data.balance ?? 0);
+      const pendingBalance = Number(data.PendingBalance ?? data.pendingBalance ?? 0);
+      return {
+        account: String(data.Va ?? data.va ?? va),
+        merchantBalance: Number.isFinite(merchantBalance) ? merchantBalance : 0,
+        pendingBalance: Number.isFinite(pendingBalance) ? pendingBalance : 0
+      };
     }
   };
 }

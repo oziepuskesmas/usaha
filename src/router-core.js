@@ -2570,6 +2570,85 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     });
   }
 
+  // ── 12b. Superadmin: Penarikan Dana (Withdraw) & Cek Saldo iPaymu ────────
+  if (method === "GET" && pathname === "/api/saas/admin/ipaymu/balance") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    if (!paymentGateway || !paymentGateway.isConfigured) {
+      return sendJson(res, 400, { success: false, error: "Gateway iPaymu belum dikonfigurasi." });
+    }
+    try {
+      const balance = await paymentGateway.checkBalance();
+      return sendJson(res, 200, { success: true, balance, checked_at: new Date().toISOString() });
+    } catch (err) {
+      return sendJson(res, 502, { success: false, error: err.message || "Gagal memeriksa saldo iPaymu." });
+    }
+  }
+
+  if (method === "GET" && pathname === "/api/saas/admin/withdrawals") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const rows = await db.prepare(`
+      SELECT id, app_scope, amount, fee_amount, bank_account, reference_code, note, withdrawn_at, created_by, created_at
+      FROM withdrawals
+      ORDER BY withdrawn_at DESC, created_at DESC
+      LIMIT 200
+    `).all();
+    let totalWithdrawn = 0;
+    let totalFee = 0;
+    for (const r of rows) {
+      totalWithdrawn += Number(r.amount || 0);
+      totalFee += Number(r.fee_amount || 0);
+    }
+    return sendJson(res, 200, {
+      success: true,
+      summary: {
+        count: rows.length,
+        totalWithdrawn,
+        totalFee,
+        totalDeducted: totalWithdrawn + totalFee
+      },
+      data: rows
+    });
+  }
+
+  if (method === "POST" && pathname === "/api/saas/admin/withdrawals") {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const rawScope = String(body.app_scope || "ALL").trim().toUpperCase();
+    const appScope = (rawScope === "ENCO" || rawScope === "ENOK") ? rawScope : "ALL";
+    const amount = Math.round(Number(body.amount || 0));
+    const feeAmount = Math.max(0, Math.round(Number(body.fee_amount || 0)));
+    const bankAccount = String(body.bank_account || "").trim().slice(0, 120);
+    const referenceCode = String(body.reference_code || "").trim().slice(0, 80);
+    const note = String(body.note || "").trim().slice(0, 240);
+    const rawDate = String(body.withdrawn_at || "").trim();
+    const withdrawnAt = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getLocalTodayIso();
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return sendJson(res, 400, { success: false, error: "Nominal penarikan harus lebih dari 0." });
+    }
+    const id = `WD-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+    const nowIso = new Date().toISOString();
+    const createdBy = String(ctx.user?.email || ctx.user?.name || "SUPERADMIN").slice(0, 100);
+    await db.prepare(`
+      INSERT INTO withdrawals (id, app_scope, amount, fee_amount, bank_account, reference_code, note, withdrawn_at, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, appScope, amount, feeAmount, bankAccount, referenceCode, note, withdrawnAt, createdBy, nowIso);
+    const row = await db.prepare("SELECT * FROM withdrawals WHERE id = ?").get(id);
+    return sendJson(res, 201, { success: true, data: row });
+  }
+
+  if (method === "DELETE" && pathname.startsWith("/api/saas/admin/withdrawals/")) {
+    const ctx = await requireSuperadmin(req, res);
+    if (!ctx) return;
+    const wdId = decodeURIComponent(pathname.split("/")[5] || "").trim();
+    if (!wdId) return sendJson(res, 400, { success: false, error: "ID penarikan tidak valid." });
+    const existing = await db.prepare("SELECT id FROM withdrawals WHERE id = ?").get(wdId);
+    if (!existing) return sendJson(res, 404, { success: false, error: "Catatan penarikan tidak ditemukan." });
+    await db.prepare("DELETE FROM withdrawals WHERE id = ?").run(wdId);
+    return sendJson(res, 200, { success: true });
+  }
+
   if (method === "GET" && pathname === "/api/saas/admin/orders") {
     const ctx = await requireSuperadmin(req, res);
     if (!ctx) return;

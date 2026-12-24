@@ -791,6 +791,61 @@
             <div id="rev-page-info" class="entries-page-info">Menampilkan 0 transaksi</div>
             <div id="rev-page-buttons" class="entries-page-buttons"></div>
           </div>
+
+          <div class="section-subcard" style="margin-top:20px;border-color:rgba(56,189,248,0.28);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+              <div>
+                <h4 style="margin:0;font-size:15px;">Saldo &amp; Penarikan Dana (Withdraw iPaymu)</h4>
+                <p class="cp-toolbar-sub" style="margin:3px 0 0;">Catat penarikan dana dari iPaymu agar sisa saldo &amp; biaya admin terpantau rapi.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="btn-check-ipaymu-balance" class="btn btn-secondary btn-sm" type="button">Cek Saldo iPaymu</button>
+                <button id="btn-open-withdraw-modal" class="btn btn-primary btn-sm" type="button">+ Catat Penarikan</button>
+              </div>
+            </div>
+
+            <div class="rev-kpi-grid" style="margin-bottom:14px;">
+              <div class="section-subcard rev-kpi-card" style="margin:0;">
+                <div class="stat-label">Total Sudah Ditarik</div>
+                <div class="stat-value" id="wd-total-amount" style="color:#f8fafc;">Rp 0</div>
+                <div class="kpi-sub" id="wd-total-count">0 kali penarikan</div>
+              </div>
+              <div class="section-subcard rev-kpi-card" style="margin:0;">
+                <div class="stat-label">Total Biaya Admin / Fee</div>
+                <div class="stat-value" id="wd-total-fee" style="color:#fbbf24;">Rp 0</div>
+                <div class="kpi-sub">Potongan penarikan iPaymu</div>
+              </div>
+              <div class="section-subcard rev-kpi-card" style="margin:0;">
+                <div class="stat-label">Estimasi Sisa Saldo</div>
+                <div class="stat-value" id="wd-remaining-est" style="color:#38bdf8;">Rp 0</div>
+                <div class="kpi-sub">Total lunas dikurangi ditarik &amp; fee</div>
+              </div>
+              <div class="section-subcard rev-kpi-card" style="margin:0;">
+                <div class="stat-label">Saldo Live iPaymu</div>
+                <div class="stat-value" id="wd-ipaymu-live" style="color:#34d399;">-</div>
+                <div class="kpi-sub" id="wd-ipaymu-live-sub">Klik Cek Saldo iPaymu</div>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID / Tanggal</th>
+                    <th>Sumber</th>
+                    <th>Rekening Tujuan</th>
+                    <th>Nominal Ditarik</th>
+                    <th>Biaya Admin</th>
+                    <th>Ref / Catatan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="wd-tbody">
+                  <tr><td colspan="7" style="text-align:center;color:var(--p-muted);padding:18px;">Belum ada catatan penarikan dana.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- Tab 3: Blokir & Ban -->
@@ -1496,12 +1551,69 @@
     </div>
   </aside>
 
+  <!-- Modal Catat Penarikan Dana (Withdraw) -->
+  <div id="withdraw-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="withdraw-modal-title">
+    <div class="modal-box" style="max-width:500px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="withdraw-modal-title" style="margin:0;">Catat Penarikan Dana</h3>
+          <p class="cp-toolbar-sub" style="margin:4px 0 0;">Simpan riwayat pencairan dana dari dashboard iPaymu.</p>
+        </div>
+        <button id="btn-withdraw-modal-close" class="modal-close" type="button" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="withdraw-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label for="wd-scope" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Sumber Dana</label>
+            <select id="wd-scope" class="select">
+              <option value="ALL">Gabungan (ALL)</option>
+              <option value="ENCO">ENCO</option>
+              <option value="ENOK">ENOK</option>
+            </select>
+          </div>
+          <div>
+            <label for="wd-date" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tanggal Penarikan</label>
+            <input id="wd-date" type="date" class="input" required />
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label for="wd-amount" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Nominal Ditarik (Rp)</label>
+            <input id="wd-amount" type="number" min="1" step="1" class="input" required placeholder="Contoh: 150000" />
+          </div>
+          <div>
+            <label for="wd-fee" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Biaya Admin / Fee (Rp)</label>
+            <input id="wd-fee" type="number" min="0" step="1" class="input" value="0" placeholder="0" />
+          </div>
+        </div>
+        <div>
+          <label for="wd-bank" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Rekening / E-Wallet Tujuan</label>
+          <input id="wd-bank" type="text" class="input" maxlength="120" placeholder="Contoh: BCA 1234567890 a.n. Ozie" />
+        </div>
+        <div>
+          <label for="wd-ref" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">No. Referensi iPaymu (Opsional)</label>
+          <input id="wd-ref" type="text" class="input" maxlength="80" placeholder="Kode penarikan / settlement" />
+        </div>
+        <div>
+          <label for="wd-note" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Catatan (Opsional)</label>
+          <input id="wd-note" type="text" class="input" maxlength="240" placeholder="Keterangan tambahan" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button id="btn-withdraw-cancel" type="button" class="btn btn-secondary">Batal</button>
+          <button id="btn-withdraw-save" type="submit" class="btn btn-primary">Simpan Penarikan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=28"></script>
+  <script src="/admin.js?v=29"></script>
 </body>
 </html>

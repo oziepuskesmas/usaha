@@ -96,7 +96,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     switchAdminTab(target);
     if (target === "entries") loadAdminEntries();
     if (target === "orders") loadGlobalEnokOrders();
-    if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); }
+    if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); loadWithdrawals(); }
     if (target === "bans") loadBans();
     if (target === "redeem") { loadRedeemCodes(); loadGlobalRedeemScopes(); }
     if (target === "announce") loadAnnouncements();
@@ -396,12 +396,18 @@ async function loadGlobalEnokOrders() {
 }
 
 let lastEnokRevenueTotal = 0;
+let lastWithdrawDeducted = 0;
 function updateCombinedRevenueBanner() {
   const el = document.getElementById("global-combined-rev-total");
-  if (!el) return;
   const encoTxt = document.getElementById("rev-total-all")?.textContent || "0";
   const encoNum = Number(String(encoTxt).replace(/[^\d]/g, "")) || 0;
-  el.textContent = "Rp " + (encoNum + lastEnokRevenueTotal).toLocaleString("id-ID");
+  const combined = encoNum + lastEnokRevenueTotal;
+  if (el) el.textContent = "Rp " + combined.toLocaleString("id-ID");
+  const remEl = document.getElementById("wd-remaining-est");
+  if (remEl) {
+    const rem = combined - lastWithdrawDeducted;
+    remEl.textContent = (rem < 0 ? "-Rp " : "Rp ") + Math.abs(rem).toLocaleString("id-ID");
+  }
 }
 
 async function loadGlobalEnokRevenue() {
@@ -1934,6 +1940,7 @@ async function loadRevenue(resetPage = false) {
   renderRevPackages(data.byPackage || []);
   revRows = data.data || [];
   renderRevTable();
+  updateCombinedRevenueBanner();
 }
 
 document.getElementById("rev-page-buttons")?.addEventListener("click", e => {
@@ -2475,4 +2482,140 @@ document.getElementById("redeem-create-form")?.addEventListener("submit", async 
   syncRedeemFormType();
   closeRedeemCreateModal();
   loadRedeemCodes();
+});
+
+// ── Penarikan Dana (Withdraw) & Saldo Live iPaymu ───────────────────────────
+function openWithdrawModal() {
+  const modal = document.getElementById("withdraw-modal");
+  const dateEl = document.getElementById("wd-date");
+  if (dateEl && !dateEl.value) {
+    const d = new Date();
+    dateEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  if (modal) modal.hidden = false;
+}
+
+function closeWithdrawModal() {
+  const modal = document.getElementById("withdraw-modal");
+  if (modal) modal.hidden = true;
+}
+
+async function loadWithdrawals() {
+  const tbody = document.getElementById("wd-tbody");
+  if (!tbody) return;
+  const { ok, data } = await apiFetch("/api/saas/admin/withdrawals");
+  if (!ok || !data?.success) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#f87171;padding:18px;">${esc(data?.error || "Gagal memuat riwayat penarikan.")}</td></tr>`;
+    return;
+  }
+  const s = data.summary || {};
+  lastWithdrawDeducted = Number(s.totalDeducted || 0);
+  const totAmtEl = document.getElementById("wd-total-amount");
+  const totCntEl = document.getElementById("wd-total-count");
+  const totFeeEl = document.getElementById("wd-total-fee");
+  if (totAmtEl) totAmtEl.textContent = fmtRupiah(s.totalWithdrawn || 0);
+  if (totCntEl) totCntEl.textContent = `${s.count || 0} kali penarikan`;
+  if (totFeeEl) totFeeEl.textContent = fmtRupiah(s.totalFee || 0);
+  updateCombinedRevenueBanner();
+
+  const rows = Array.isArray(data.data) ? data.data : [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--p-muted);padding:18px;">Belum ada catatan penarikan dana.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const scope = String(r.app_scope || "ALL").toUpperCase();
+    const scopeColor = scope === "ENOK" ? "#34d399" : scope === "ENCO" ? "#38bdf8" : "#cbd5e1";
+    const refNote = [r.reference_code ? `Ref: ${r.reference_code}` : "", r.note || ""].filter(Boolean).join(" · ") || "-";
+    return `
+      <tr>
+        <td><div style="font-weight:700;font-size:12.5px;">${esc(r.id)}</div><div style="font-size:11px;color:var(--p-muted);">${esc(r.withdrawn_at || "-")}</div></td>
+        <td><span style="font-weight:800;font-size:11.5px;color:${scopeColor};">${esc(scope)}</span></td>
+        <td style="font-size:12.5px;">${esc(r.bank_account || "-")}</td>
+        <td style="font-weight:700;color:#f8fafc;">${fmtRupiah(r.amount || 0)}</td>
+        <td style="font-size:12.5px;color:#fbbf24;">${fmtRupiah(r.fee_amount || 0)}</td>
+        <td style="font-size:12px;color:var(--p-muted);max-width:220px;">${esc(refNote)}</td>
+        <td><button type="button" class="btn btn-danger btn-sm btn-del-wd" data-wd-id="${esc(r.id)}">Hapus</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll(".btn-del-wd").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const wdId = btn.dataset.wdId;
+      if (!wdId) return;
+      const okConfirm = window.confirm(`Hapus catatan penarikan ${wdId}?`);
+      if (!okConfirm) return;
+      const res = await apiFetch(`/api/saas/admin/withdrawals/${encodeURIComponent(wdId)}`, { method: "DELETE" });
+      if (!res.ok || !res.data?.success) {
+        window.notifyError?.("Gagal Menghapus", res.data?.error || "Tidak dapat menghapus catatan penarikan.");
+        return;
+      }
+      window.notifyToast?.("success", `Catatan ${wdId} dihapus.`);
+      loadWithdrawals();
+    });
+  });
+}
+
+document.getElementById("btn-open-withdraw-modal")?.addEventListener("click", openWithdrawModal);
+document.getElementById("btn-withdraw-modal-close")?.addEventListener("click", closeWithdrawModal);
+document.getElementById("btn-withdraw-cancel")?.addEventListener("click", closeWithdrawModal);
+
+document.getElementById("withdraw-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const saveBtn = document.getElementById("btn-withdraw-save");
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const payload = {
+      app_scope: document.getElementById("wd-scope")?.value || "ALL",
+      withdrawn_at: document.getElementById("wd-date")?.value || "",
+      amount: Number(document.getElementById("wd-amount")?.value || 0),
+      fee_amount: Number(document.getElementById("wd-fee")?.value || 0),
+      bank_account: (document.getElementById("wd-bank")?.value || "").trim(),
+      reference_code: (document.getElementById("wd-ref")?.value || "").trim(),
+      note: (document.getElementById("wd-note")?.value || "").trim()
+    };
+    const { ok, data } = await apiFetch("/api/saas/admin/withdrawals", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (!ok || !data?.success) {
+      window.notifyError?.("Gagal Menyimpan", data?.error || "Periksa kembali nominal penarikan.");
+      return;
+    }
+    window.notifyToast?.("success", `Penarikan ${data.data?.id || ""} berhasil dicatat!`);
+    e.target.reset();
+    closeWithdrawModal();
+    loadWithdrawals();
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+});
+
+document.getElementById("btn-check-ipaymu-balance")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btn-check-ipaymu-balance");
+  const valEl = document.getElementById("wd-ipaymu-live");
+  const subEl = document.getElementById("wd-ipaymu-live-sub");
+  const prevText = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Mengecek..."; }
+  try {
+    const { ok, data } = await apiFetch("/api/saas/admin/ipaymu/balance");
+    if (!ok || !data?.success || !data.balance) {
+      if (valEl) valEl.textContent = "Gagal";
+      if (subEl) subEl.textContent = data?.error || "Tidak dapat menghubungi iPaymu";
+      window.notifyError?.("Cek Saldo Gagal", data?.error || "Gagal memeriksa saldo iPaymu.");
+      return;
+    }
+    const b = data.balance;
+    if (valEl) valEl.textContent = fmtRupiah(b.merchantBalance || 0);
+    if (subEl) {
+      const pend = Number(b.pendingBalance || 0);
+      subEl.textContent = pend > 0
+        ? `Pending: ${fmtRupiah(pend)}`
+        : `VA: ${b.account || "-"} · Diperbarui barusan`;
+    }
+    window.notifyToast?.("success", `Saldo iPaymu: ${fmtRupiah(b.merchantBalance || 0)}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prevText || "Cek Saldo iPaymu"; }
+  }
 });
