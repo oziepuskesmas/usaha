@@ -71,6 +71,7 @@ function sanitizeUser(row) {
     accountType: row.account_type || "PERSONAL",
     institutionName: row.institution_name || "",
     role: row.role || "USER",
+    avatarId: row.avatar_id || "default",
     planCode: row.plan_code || "TRIAL",
     planLabel: row.plan_label || "Trial / Early Access",
     status: effectiveStatus,
@@ -1077,6 +1078,19 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
     return json(res, 401, { success: false, error: "Sesi ENOK tidak valid atau telah berakhir. Silakan login ulang." });
   }
   const { user, payload } = auth;
+
+  // PATCH /api/enok/auth/avatar
+  if (method === "PATCH" && pathname === "/api/enok/auth/avatar") {
+    const allowed = new Set(["default", "m1", "m2", "m3", "m4", "m5", "f1", "f2", "f3", "f4"]);
+    const raw = String(body.avatar_id || body.avatarId || "default").trim().toLowerCase();
+    const avatarId = allowed.has(raw) ? raw : "default";
+    await env.DB
+      .prepare("UPDATE enok_users SET avatar_id = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(avatarId, user.id)
+      .run();
+    const updated = await env.DB.prepare("SELECT * FROM enok_users WHERE id = ? LIMIT 1").bind(user.id).first();
+    return json(res, 200, { success: true, avatar_id: avatarId, user: sanitizeUser(updated) });
+  }
 
   // GET /api/enok/auth/me
   if (method === "GET" && pathname === "/api/enok/auth/me") {

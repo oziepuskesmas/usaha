@@ -1162,6 +1162,16 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
   }
 
   // ── 4b. Auth: Ganti Password ─────────────────────────────────────────────
+  if (method === "PATCH" && pathname === "/api/saas/auth/avatar") {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const allowed = new Set(["default", "m1", "m2", "m3", "m4", "m5", "f1", "f2", "f3", "f4"]);
+    const raw = String(body.avatar_id || body.avatarId || "default").trim().toLowerCase();
+    const avatarId = allowed.has(raw) ? raw : "default";
+    await db.prepare("UPDATE users SET avatar_id = ? WHERE id = ?").run(avatarId, ctx.user.id);
+    return sendJson(res, 200, { success: true, avatar_id: avatarId });
+  }
+
   if (method === "POST" && pathname === "/api/saas/auth/change-password") {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
