@@ -82,7 +82,7 @@ function switchAdminTab(target) {
     if (el) el.hidden = t !== target;
   });
   const encoKpi = document.getElementById("enco-kpi-strip");
-  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries" || target === "orders");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries" || target === "orders" || target === "bans");
   document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
   document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
   document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
@@ -454,6 +454,9 @@ async function loadGlobalRedeemScopes() {
 }
 
 document.getElementById("btn-global-orders-refresh")?.addEventListener("click", () => { loadOrders(); loadGlobalEnokOrders(); });
+document.getElementById("btn-open-ban-modal")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = false; });
+document.getElementById("btn-ban-modal-close")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = true; });
+document.getElementById("btn-ban-modal-cancel")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = true; });
 document.getElementById("btn-global-redeem-refresh")?.addEventListener("click", loadGlobalRedeemScopes);
 
 document.getElementById("global-ban-form")?.addEventListener("submit", async (e) => {

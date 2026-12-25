@@ -976,36 +976,47 @@
 
         <!-- Tab 3: Blokir & Ban -->
         <section id="tab-bans" class="panel-card" hidden>
-          <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(251,191,36,0.34);background:rgba(245,158,11,0.07);">
-            <strong style="color:#fcd34d;font-size:13.5px;">Blokir Lintas Aplikasi (ENCO · ENOK · ALL)</strong>
-            <form id="global-ban-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:flex-end;">
-              <select id="gb-scope" class="select" style="width:120px;">
-                <option value="ALL">Semua (ALL)</option>
-                <option value="ENCO">ENCO</option>
-                <option value="ENOK">ENOK</option>
-              </select>
-              <select id="gb-type" class="select" style="width:130px;">
-                <option value="ACCOUNT">Akun / Email</option>
-                <option value="IP">Alamat IP</option>
-              </select>
-              <input id="gb-value" class="input" style="flex:1 1 200px;" required placeholder="email@mail.com / username / IP" />
-              <input id="gb-reason" class="input" style="flex:1 1 180px;" placeholder="Alasan blokir (opsional)" />
-              <button type="submit" class="btn btn-danger btn-sm">Blokir Sekarang</button>
-            </form>
-            <div id="gb-msg" style="font-size:12px;margin-top:8px;color:#6ee7b7;" hidden></div>
-          </div>
-          <div class="cp-toolbar">
+          <!-- Header Ringkas -->
+          <div class="fin-head">
             <div>
-              <h3>Daftar Blokir (Ban Akun, IP &amp; HWID)</h3>
-              <p class="cp-toolbar-sub">Kelola blokir aktif maupun riwayat unban beserta alasan (Reason) dan pelaksana ban.</p>
+              <h3>Blokir &amp; Ban</h3>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Kelola blokir akun, IP, dan HWID lintas aplikasi ENCO &amp; ENOK beserta riwayat unban.</p>
             </div>
-            <div class="cp-toolbar-actions">
+            <div class="fin-head-actions">
+              <button type="button" id="btn-open-ban-modal" class="btn btn-danger btn-sm">+ Tambah Blokir</button>
+            </div>
+          </div>
+
+          <!-- 3 Kartu KPI Ban -->
+          <div class="fin-mini-grid" style="margin-bottom:18px;">
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">Akun Banned Aktif</div>
+              <div class="fin-kpi-val" id="ban-stat-acc" style="color:#f87171;">0</div>
+              <div class="fin-kpi-meta">Email / username diblokir</div>
+            </div>
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">IP Banned Aktif</div>
+              <div class="fin-kpi-val" id="ban-stat-ip" style="color:#fbbf24;">0</div>
+              <div class="fin-kpi-meta">Alamat IP dicegah masuk</div>
+            </div>
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">HWID Banned Aktif</div>
+              <div class="fin-kpi-val" id="ban-stat-hwid" style="color:#38bdf8;">0</div>
+              <div class="fin-kpi-meta">Perangkat diblokir permanen</div>
+            </div>
+          </div>
+
+          <!-- Baris Filter Rapi -->
+          <div class="fin-filter-bar">
+            <div class="fin-filter-group">
               <div class="filter-pills" id="ban-type-pills">
                 <button type="button" class="filter-pill is-active" data-ban-type="ALL">Semua Tipe</button>
                 <button type="button" class="filter-pill" data-ban-type="ACCOUNT">Akun</button>
                 <button type="button" class="filter-pill" data-ban-type="IP">IP</button>
                 <button type="button" class="filter-pill" data-ban-type="HWID">HWID</button>
               </div>
+            </div>
+            <div class="fin-filter-group">
               <div class="filter-pills" id="ban-filter-pills">
                 <button type="button" class="filter-pill is-active" data-ban-filter="ACTIVE">Aktif</button>
                 <button type="button" class="filter-pill" data-ban-filter="ALL">Semua Status</button>
@@ -1013,32 +1024,8 @@
             </div>
           </div>
 
-          <div class="grid-3" style="margin-bottom: 14px;">
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">Akun Banned Aktif</div>
-              <div class="stat-value" id="ban-stat-acc" style="font-size:20px;margin-top:4px;">0</div>
-            </div>
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">IP Banned Aktif</div>
-              <div class="stat-value" id="ban-stat-ip" style="font-size:20px;margin-top:4px;">0</div>
-            </div>
-            <div class="section-subcard" style="padding:12px 14px;">
-              <div class="stat-label">HWID Banned Aktif</div>
-              <div class="stat-value" id="ban-stat-hwid" style="font-size:20px;margin-top:4px;">0</div>
-            </div>
-          </div>
-
-          <form id="manual-ban-form" class="ban-quick-form">
-            <select id="mb-type" class="select" style="max-width: 140px;">
-              <option value="IP">Ban IP</option>
-              <option value="HWID">Ban HWID</option>
-            </select>
-            <input id="mb-value" class="input" required placeholder="Masukkan IP Address atau HWID..." style="flex:1; min-width:180px;" />
-            <input id="mb-reason" class="input" required placeholder="Alasan ban (Reason)..." style="flex:1; min-width:160px;" />
-            <button type="submit" class="btn btn-danger btn-sm">+ Tambah Ban</button>
-          </form>
-
-          <div class="table-wrap" style="margin-top: 14px;">
+          <!-- Tabel Daftar Blokir -->
+          <div class="table-wrap">
             <table>
               <thead>
                 <tr>
@@ -1053,6 +1040,54 @@
               </thead>
               <tbody id="bans-tbody"></tbody>
             </table>
+          </div>
+
+          <!-- Modal Tunggal Tambah Blokir -->
+          <div id="ban-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="ban-modal-title">
+            <div class="modal-box" style="max-width:480px;">
+              <div class="modal-head">
+                <div>
+                  <h3 id="ban-modal-title" style="margin:0;">Tambah Blokir / Ban</h3>
+                  <p class="cp-toolbar-sub" style="margin:4px 0 0;">Berlaku untuk ENCO, ENOK, atau semua aplikasi.</p>
+                </div>
+                <button id="btn-ban-modal-close" class="modal-close" type="button" aria-label="Tutup">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <form id="global-ban-form" style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <div>
+                    <label for="gb-scope" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Aplikasi</label>
+                    <select id="gb-scope" class="select">
+                      <option value="ALL">Semua Aplikasi</option>
+                      <option value="ENCO">ENCO</option>
+                      <option value="ENOK">ENOK</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="gb-type" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tipe Blokir</label>
+                    <select id="gb-type" class="select">
+                      <option value="ACCOUNT">Akun / Email</option>
+                      <option value="IP">Alamat IP</option>
+                      <option value="HWID">HWID Perangkat</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label for="gb-value" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Target Blokir</label>
+                  <input id="gb-value" class="input" required placeholder="email@mail.com / username / IP / HWID" />
+                </div>
+                <div>
+                  <label for="gb-reason" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Alasan (Reason)</label>
+                  <input id="gb-reason" class="input" placeholder="Contoh: Penyalahgunaan akun / spam" />
+                </div>
+                <div id="gb-msg" style="font-size:12px;color:#6ee7b7;" hidden></div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                  <button id="btn-ban-modal-cancel" type="button" class="btn btn-secondary">Batal</button>
+                  <button type="submit" class="btn btn-danger">Blokir Sekarang</button>
+                </div>
+              </form>
+            </div>
           </div>
         </section>
 
@@ -1740,6 +1775,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=37"></script>
+  <script src="/admin.js?v=38"></script>
 </body>
 </html>
