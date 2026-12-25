@@ -45,7 +45,8 @@
 
     const overlay = document.createElement("div");
     overlay.id = "tz-avatar-modal";
-    overlay.className = "modal-backdrop";
+    overlay.className = "modal-backdrop is-open";
+    overlay.style.opacity = "1";
     overlay.style.zIndex = "9999";
     overlay.innerHTML = `
       <div class="modal-box" role="dialog" aria-modal="true" style="max-width:520px;">
