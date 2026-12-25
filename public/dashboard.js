@@ -1128,8 +1128,11 @@ document.getElementById("btn-delete-all-entries")?.addEventListener("click", asy
 
 document.getElementById("btn-open-change-password")?.addEventListener("click", async () => {
   if (typeof window.Swal?.fire !== "function") return;
+  const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
   const result = await window.Swal.fire({
     title: "Ganti Password",
+    background: tc.background,
+    color: tc.color,
     html: `
       <div style="display:flex;flex-direction:column;gap:10px;text-align:left;margin-top:6px;">
         <div>
