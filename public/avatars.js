@@ -147,6 +147,15 @@
       applyAvatarToSelectors(avatarSelectors, id);
     };
 
+    const ensureAvatar = (el) => {
+      if (!el) return;
+      const id = getCurrentId();
+      const targetSrc = avatarUrl(id);
+      const img = el.querySelector("img");
+      if (img && img.getAttribute("src") === targetSrc) return;
+      applyAvatarToElement(el, id);
+    };
+
     const openPicker = () => {
       openAvatarPicker({
         currentId: getCurrentId(),
@@ -175,7 +184,17 @@
     };
 
     renderCurrent();
-    // Re-apply after async /me loads replace initials text
+    // Re-apply immediately whenever dashboard/admin JS overwrites initials text (e.g. "OZ")
+    const mo = new MutationObserver(() => {
+      avatarSelectors.forEach(sel => {
+        document.querySelectorAll(sel).forEach(ensureAvatar);
+      });
+    });
+    avatarSelectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        mo.observe(el, { childList: true, characterData: true, subtree: true });
+      });
+    });
     setTimeout(renderCurrent, 600);
     setTimeout(renderCurrent, 1800);
 
