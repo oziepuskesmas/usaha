@@ -1319,6 +1319,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           status_pelayanan: statusPelayanan,
           tanggal_daftar: String(item.tanggal_daftar || "").trim().slice(0, 10),
           tanggal_pelayanan: String(item.tanggal_pelayanan || item.attendDate || "").trim().slice(0, 10),
+          tanggal_lahir: String(item.tanggal_lahir || item.tgl_lahir || item.birthDate || "").trim().slice(0, 10),
+          umur: String(item.umur || item.age || "").trim(),
+          jenis_kelamin: String(item.jenis_kelamin || item.jk || item.gender || "").trim(),
+          kategori_usia: String(item.kategori_usia || item.age_category || item.ageCategory || "").trim(),
+          pemeriksaan: item.pemeriksaan ? (typeof item.pemeriksaan === "string" ? item.pemeriksaan : JSON.stringify(item.pemeriksaan)) : "",
           raw_details: rawDetails,
           dedup_key: computeEntryDedupKey(item)
         });
@@ -1478,32 +1483,49 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const q = String(urlObj.searchParams.get("q") || "").trim();
     const kategori = String(urlObj.searchParams.get("kategori") || "").trim().toUpperCase();
     const status = String(urlObj.searchParams.get("status") || "").trim().toUpperCase();
+    const currentYear = String(new Date().getFullYear());
+    const rawYear = String(urlObj.searchParams.get("year") || "").trim();
+    const year = /^\d{4}$/.test(rawYear) ? rawYear : currentYear;
+    const ageCategory = String(urlObj.searchParams.get("age_category") || "").trim().toUpperCase();
+    const gender = String(urlObj.searchParams.get("gender") || "").trim().toUpperCase();
     const startDate = String(urlObj.searchParams.get("start_date") || "").trim();
     const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
     const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "100", 10) || 100));
     const offset = Math.max(0, parseInt(urlObj.searchParams.get("offset") || "0", 10) || 0);
 
     if (entryStore) {
-      // Hanya tampilkan data yang sudah selesai diperiksa / selesai pelayanan
+      // Hanya tampilkan data yang sudah selesai diperiksa / selesai pelayanan (default: tahun berjalan)
       const allCompleted = await entryStore.queryEntries(ctx.tenant.id, {
         q,
         kategori,
         status: "SELESAI",
+        year,
+        ageCategory,
+        gender,
         startDate,
         endDate,
         limit: 5000,
         offset: 0,
-        maxFiles: startDate || endDate || q ? 62 : 31
+        maxFiles: startDate || endDate || q || ageCategory || gender ? 62 : 31
       });
       const rows = allCompleted.slice(offset, offset + limit);
       const sumRow = await db.prepare(`
         SELECT COALESCE(SUM(selesai_count), 0) AS selesai
         FROM entry_daily_summary
+        WHERE tenant_id = ? AND substr(entry_date, 1, 4) = ?
+      `).get(ctx.tenant.id, year);
+      const yearRows = await db.prepare(`
+        SELECT DISTINCT substr(entry_date, 1, 4) AS yr
+        FROM entry_daily_summary
         WHERE tenant_id = ?
-      `).get(ctx.tenant.id);
+        ORDER BY yr DESC
+      `).all(ctx.tenant.id);
+      const availableYears = Array.from(new Set([currentYear, ...yearRows.map(r => String(r.yr || "")).filter(y => /^\d{4}$/.test(y))])).sort((a, b) => b.localeCompare(a));
       const selesaiTotal = Number(sumRow?.selesai || 0);
       return sendJson(res, 200, {
         success: true,
+        year,
+        availableYears,
         data: rows,
         totalFiltered: allCompleted.length,
         stats: {
@@ -2102,6 +2124,11 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     const q = String(urlObj.searchParams.get("q") || "").trim();
     const kategori = String(urlObj.searchParams.get("kategori") || "").trim().toUpperCase();
     const status = String(urlObj.searchParams.get("status") || "").trim().toUpperCase();
+    const currentYear = String(new Date().getFullYear());
+    const rawYear = String(urlObj.searchParams.get("year") || "").trim();
+    const year = /^\d{4}$/.test(rawYear) ? rawYear : currentYear;
+    const ageCategory = String(urlObj.searchParams.get("age_category") || "").trim().toUpperCase();
+    const gender = String(urlObj.searchParams.get("gender") || "").trim().toUpperCase();
     const startDate = String(urlObj.searchParams.get("start_date") || "").trim();
     const endDate = String(urlObj.searchParams.get("end_date") || "").trim();
     const limit = Math.min(500, Math.max(1, parseInt(urlObj.searchParams.get("limit") || "200", 10) || 200));
@@ -2111,15 +2138,22 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
     if (entryStore) {
       const byTenantRows = await db.prepare(`
         SELECT t.id AS tenant_id, t.name AS tenant_name, t.faskes_code,
-          COALESCE(SUM(s.total_count), 0) AS total_entries,
-          COALESCE(SUM(s.selesai_count), 0) AS selesai_entries,
-          COALESCE(SUM(CASE WHEN s.entry_date = ? THEN s.total_count ELSE 0 END), 0) AS today_entries,
-          MAX(s.last_entry_at) AS last_entry_at
+          COALESCE(SUM(CASE WHEN substr(s.entry_date, 1, 4) = ? THEN s.total_count ELSE 0 END), 0) AS total_entries,
+          COALESCE(SUM(CASE WHEN substr(s.entry_date, 1, 4) = ? THEN s.selesai_count ELSE 0 END), 0) AS selesai_entries,
+          COALESCE(SUM(CASE WHEN s.entry_date = ? AND substr(s.entry_date, 1, 4) = ? THEN s.total_count ELSE 0 END), 0) AS today_entries,
+          MAX(CASE WHEN substr(s.entry_date, 1, 4) = ? THEN s.last_entry_at ELSE NULL END) AS last_entry_at
         FROM tenants t
         LEFT JOIN entry_daily_summary s ON s.tenant_id = t.id
         GROUP BY t.id, t.name, t.faskes_code
         ORDER BY total_entries DESC, t.name ASC
-      `).all(todayIso);
+      `).all(year, year, todayIso, year, year);
+
+      const yearRows = await db.prepare(`
+        SELECT DISTINCT substr(entry_date, 1, 4) AS yr
+        FROM entry_daily_summary
+        ORDER BY yr DESC
+      `).all();
+      const availableYears = Array.from(new Set([currentYear, ...yearRows.map(r => String(r.yr || "")).filter(y => /^\d{4}$/.test(y))])).sort((a, b) => b.localeCompare(a));
 
       const byTenant = byTenantRows.map(r => ({
         ...r,
@@ -2142,6 +2176,9 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
           q,
           kategori,
           status,
+          year,
+          ageCategory,
+          gender,
           startDate,
           endDate,
           limit,
@@ -2166,6 +2203,8 @@ async function verifyAndSettleOrder(order, trxIdHint = "") {
 
       return sendJson(res, 200, {
         success: true,
+        year,
+        availableYears,
         byTenant,
         data: rows.slice(0, limit),
         stats: { total, selesai, today },

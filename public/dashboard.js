@@ -685,23 +685,35 @@ function renderEntriesTable() {
 
 async function loadEntries(q = "", resetPage = false) {
   if (resetPage) entriesPage = 1;
+  const yearEl = document.getElementById("entry-year");
+  const year = yearEl?.value || String(new Date().getFullYear());
   const kat = document.getElementById("entry-kategori")?.value || "ALL";
+  const ageCat = document.getElementById("entry-age-category")?.value || "ALL";
+  const gender = document.getElementById("entry-gender")?.value || "ALL";
   const startD = document.getElementById("entry-start-date")?.value || "";
   const endD = document.getElementById("entry-end-date")?.value || "";
-  const qs = new URLSearchParams({ limit: "2000", status: "SELESAI" });
+  const qs = new URLSearchParams({ limit: "2000", status: "SELESAI", year });
   if (q) qs.set("q", q);
   if (kat !== "ALL") qs.set("kategori", kat);
+  if (ageCat !== "ALL") qs.set("age_category", ageCat);
+  if (gender !== "ALL") qs.set("gender", gender);
   if (startD) qs.set("start_date", startD);
   if (endD) qs.set("end_date", endD);
 
   const { ok, data } = await apiFetch(`/api/saas/entries?${qs.toString()}`);
   if (!ok || !data.success) return;
+  if (yearEl && Array.isArray(data.availableYears) && data.availableYears.length) {
+    const activeYear = String(data.year || year);
+    yearEl.innerHTML = data.availableYears
+      .map(y => `<option value="${escHtml(y)}"${String(y) === activeYear ? " selected" : ""}>${escHtml(y)}</option>`)
+      .join("");
+  }
   currentEntries = (data.data || []).filter(r =>
     String(r.status_pelayanan || "").toLowerCase().includes("selesai")
   );
   const doneTotal = data.stats?.selesai ?? currentEntries.length;
-  document.getElementById("st-total-entries").textContent = doneTotal;
-  document.getElementById("st-selesai-entries").textContent = `${doneTotal} selesai diperiksa`;
+  document.getElementById("st-total-entries").textContent = Number(doneTotal).toLocaleString("id-ID");
+  document.getElementById("st-selesai-entries").textContent = `${Number(doneTotal).toLocaleString("id-ID")} selesai (${data.year || year})`;
   renderEntriesTable();
 }
 
@@ -904,7 +916,7 @@ async function handlePaymentReturn() {
 document.getElementById("entry-search")?.addEventListener("input", e => {
   loadEntries(e.target.value, true);
 });
-["entry-kategori", "entry-start-date", "entry-end-date"].forEach(id => {
+["entry-year", "entry-kategori", "entry-age-category", "entry-gender", "entry-start-date", "entry-end-date"].forEach(id => {
   document.getElementById(id)?.addEventListener("change", () => {
     loadEntries(document.getElementById("entry-search")?.value || "", true);
   });

@@ -210,10 +210,26 @@
               <p class="cp-toolbar-sub">Hanya menampilkan &amp; merekam data pasien yang sudah selesai diperiksa beserta data pemeriksaannya.</p>
             </div>
             <div class="cp-toolbar-actions">
+              <select id="entry-year" class="select" style="width: 108px;" aria-label="Filter tahun">
+                <option value="2026">2026</option>
+              </select>
               <select id="entry-kategori" class="select" style="width: 136px;" aria-label="Filter kategori">
                 <option value="ALL">Semua Kategori</option>
                 <option value="UMUM">UMUM</option>
                 <option value="SEKOLAH">SEKOLAH</option>
+              </select>
+              <select id="entry-age-category" class="select" style="width: 150px;" aria-label="Filter kategori usia">
+                <option value="ALL">Semua Usia</option>
+                <option value="BAYI">Bayi / Balita</option>
+                <option value="ANAK">Anak</option>
+                <option value="REMAJA">Remaja</option>
+                <option value="DEWASA">Dewasa</option>
+                <option value="LANSIA">Lansia</option>
+              </select>
+              <select id="entry-gender" class="select" style="width: 120px;" aria-label="Filter jenis kelamin">
+                <option value="ALL">Semua JK</option>
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
               </select>
               <div class="entry-date-group">
                 <label for="entry-start-date" class="entry-date-label">Dari</label>
@@ -543,6 +559,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/dashboard.js?v=26"></script>
+  <script src="/dashboard.js?v=27"></script>
 </body>
 </html>

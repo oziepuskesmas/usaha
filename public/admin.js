@@ -1682,16 +1682,22 @@ function renderAdminEntriesTable() {
 
 async function loadAdminEntries(resetPage = true) {
   if (resetPage) adminEntriesPage = 1;
+  const yearEl = document.getElementById("adm-entry-year");
   const tenantEl = document.getElementById("adm-entry-tenant");
   const katEl = document.getElementById("adm-entry-kategori");
+  const ageCatEl = document.getElementById("adm-entry-age-category");
+  const genderEl = document.getElementById("adm-entry-gender");
   const startEl = document.getElementById("adm-entry-start");
   const endEl = document.getElementById("adm-entry-end");
   const searchEl = document.getElementById("adm-entry-search");
   if (!tenantEl) return;
 
-  const qs = new URLSearchParams();
+  const year = yearEl?.value || String(new Date().getFullYear());
+  const qs = new URLSearchParams({ year });
   if (tenantEl.value) qs.set("tenant_id", tenantEl.value);
   if (katEl?.value && katEl.value !== "ALL") qs.set("kategori", katEl.value);
+  if (ageCatEl?.value && ageCatEl.value !== "ALL") qs.set("age_category", ageCatEl.value);
+  if (genderEl?.value && genderEl.value !== "ALL") qs.set("gender", genderEl.value);
   if (startEl?.value) qs.set("start_date", startEl.value);
   if (endEl?.value) qs.set("end_date", endEl.value);
   if (searchEl?.value.trim()) qs.set("q", searchEl.value.trim());
@@ -1699,6 +1705,13 @@ async function loadAdminEntries(resetPage = true) {
 
   const { ok, data } = await apiFetch(`/api/saas/admin/entries?${qs.toString()}`);
   if (!ok || !data.success) return;
+
+  if (yearEl && Array.isArray(data.availableYears) && data.availableYears.length) {
+    const activeYear = String(data.year || year);
+    yearEl.innerHTML = data.availableYears
+      .map(y => `<option value="${esc(y)}"${String(y) === activeYear ? " selected" : ""}>${esc(y)}</option>`)
+      .join("");
+  }
 
   const prevTenant = tenantEl.value;
   const byTenant = data.byTenant || [];
@@ -1802,7 +1815,7 @@ window.selectAdminEntryTenant = (tenantId, openDetail = false) => {
 };
 
 document.getElementById("btn-adm-all-tenants")?.addEventListener("click", () => window.selectAdminEntryTenant(""));
-["adm-entry-tenant", "adm-entry-kategori", "adm-entry-start", "adm-entry-end"].forEach(id => {
+["adm-entry-year", "adm-entry-tenant", "adm-entry-kategori", "adm-entry-age-category", "adm-entry-gender", "adm-entry-start", "adm-entry-end"].forEach(id => {
   document.getElementById(id)?.addEventListener("change", () => loadAdminEntries());
 });
 document.getElementById("adm-entry-search")?.addEventListener("input", () => loadAdminEntries());

@@ -14,6 +14,14 @@ function isSelesaiStatus(statusPelayanan) {
   return String(statusPelayanan || "").toLowerCase().includes("selesai");
 }
 
+function normalizeGenderCode(val) {
+  const s = String(val || "").trim().toUpperCase();
+  if (!s) return "";
+  if (s === "L" || s.startsWith("LAKI") || s === "M" || s === "MALE" || s === "PRIA") return "L";
+  if (s === "P" || s.startsWith("PEREMPUAN") || s === "F" || s === "FEMALE" || s === "WANITA") return "P";
+  return s;
+}
+
 function getDailyObjectKey(tenantId, dateStr) {
   return `entries/${sanitizeKeySegment(tenantId)}/${dateStr}.json`;
 }
@@ -48,10 +56,11 @@ function createR2EntryStore(bucket) {
     });
   }
 
-  async function listDayDates(tenantId, { startDate = "", endDate = "", maxFiles = 7 } = {}) {
+  async function listDayDates(tenantId, { year = "", startDate = "", endDate = "", maxFiles = 7 } = {}) {
     if (typeof bucket.list !== "function") return [];
     const prefix = buildTenantPrefix(tenantId);
     const dates = [];
+    const yearPrefix = /^\d{4}$/.test(String(year || "")) ? `${year}-` : "";
     let cursor = undefined;
     for (let page = 0; page < 5; page++) {
       const listed = await bucket.list({ prefix, cursor, limit: 1000 });
@@ -60,6 +69,7 @@ function createR2EntryStore(bucket) {
         const m = String(obj.key || "").match(/\/(\d{4}-\d{2}-\d{2})\.json$/);
         if (!m) continue;
         const d = m[1];
+        if (yearPrefix && !d.startsWith(yearPrefix)) continue;
         if (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && d < startDate) continue;
         if (/^\d{4}-\d{2}-\d{2}$/.test(endDate) && d > endDate) continue;
         dates.push(d);
@@ -123,6 +133,11 @@ function createR2EntryStore(bucket) {
             status_pelayanan: mergeNonEmpty(prev.status_pelayanan || "", item.status_pelayanan || ""),
             tanggal_daftar: mergeNonEmpty(prev.tanggal_daftar || "", item.tanggal_daftar || ""),
             tanggal_pelayanan: mergeNonEmpty(prev.tanggal_pelayanan || "", item.tanggal_pelayanan || ""),
+            tanggal_lahir: mergeNonEmpty(prev.tanggal_lahir || "", item.tanggal_lahir || ""),
+            umur: mergeNonEmpty(prev.umur || "", item.umur || ""),
+            jenis_kelamin: mergeNonEmpty(prev.jenis_kelamin || "", normalizeGenderCode(item.jenis_kelamin || "")),
+            kategori_usia: mergeNonEmpty(prev.kategori_usia || "", item.kategori_usia || ""),
+            pemeriksaan: mergeNonEmpty(prev.pemeriksaan || "", item.pemeriksaan || ""),
             raw_details: mergeNonEmpty(prev.raw_details || "", item.raw_details || ""),
             dedup_key: mergeNonEmpty(prev.dedup_key || "", item.dedup_key || "")
           };
@@ -143,6 +158,11 @@ function createR2EntryStore(bucket) {
             status_pelayanan: item.status_pelayanan || "",
             tanggal_daftar: item.tanggal_daftar || "",
             tanggal_pelayanan: item.tanggal_pelayanan || "",
+            tanggal_lahir: item.tanggal_lahir || "",
+            umur: item.umur || "",
+            jenis_kelamin: normalizeGenderCode(item.jenis_kelamin || ""),
+            kategori_usia: item.kategori_usia || "",
+            pemeriksaan: item.pemeriksaan || "",
             raw_details: item.raw_details || "",
             dedup_key: item.dedup_key || "",
             created_at: nowIso
@@ -172,9 +192,18 @@ function createR2EntryStore(bucket) {
     return { inserted, updated, summaries };
   }
 
-  function matchesFilter(rec, { q = "", kategori = "", status = "", startDate = "", endDate = "" } = {}) {
+  function matchesFilter(rec, { q = "", kategori = "", status = "", year = "", ageCategory = "", gender = "", startDate = "", endDate = "" } = {}) {
     if (kategori && kategori !== "ALL" && String(rec.kategori || "").toUpperCase() !== kategori.toUpperCase()) {
       return false;
+    }
+    if (ageCategory && ageCategory !== "ALL") {
+      const recAge = String(rec.kategori_usia || "").toUpperCase();
+      if (!recAge || !recAge.includes(ageCategory.toUpperCase())) return false;
+    }
+    if (gender && gender !== "ALL") {
+      const recGender = normalizeGenderCode(rec.jenis_kelamin || "");
+      const targetGender = normalizeGenderCode(gender);
+      if (recGender !== targetGender) return false;
     }
     if (status === "SELESAI" || status === "DONE") {
       if (!isSelesaiStatus(rec.status_pelayanan)) return false;
@@ -182,11 +211,12 @@ function createR2EntryStore(bucket) {
       if (isSelesaiStatus(rec.status_pelayanan)) return false;
     }
     const effDate = String(rec.tanggal_pelayanan || rec.tanggal_daftar || String(rec.created_at || "").slice(0, 10));
+    if (/^\d{4}$/.test(String(year || "")) && !effDate.startsWith(`${year}-`)) return false;
     if (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && effDate < startDate) return false;
     if (/^\d{4}-\d{2}-\d{2}$/.test(endDate) && effDate > endDate) return false;
     if (q) {
       const ql = q.toLowerCase();
-      const hay = `${rec.nama || ""} ${rec.nik || ""} ${rec.no_tiket || ""} ${rec.petugas_name || ""}`.toLowerCase();
+      const hay = `${rec.nama || ""} ${rec.nik || ""} ${rec.no_tiket || ""} ${rec.petugas_name || ""} ${rec.kategori_usia || ""} ${rec.pemeriksaan || ""}`.toLowerCase();
       if (!hay.includes(ql)) return false;
     }
     return true;
@@ -197,6 +227,9 @@ function createR2EntryStore(bucket) {
       q = "",
       kategori = "",
       status = "",
+      year = "",
+      ageCategory = "",
+      gender = "",
       startDate = "",
       endDate = "",
       limit = 100,
@@ -204,15 +237,16 @@ function createR2EntryStore(bucket) {
       maxFiles = 7
     } = opts;
     const dates = await listDayDates(tenantId, {
+      year,
       startDate,
       endDate,
-      maxFiles: startDate || endDate || q ? Math.max(maxFiles, 31) : maxFiles
+      maxFiles: startDate || endDate || q || (ageCategory && ageCategory !== "ALL") || (gender && gender !== "ALL") ? Math.max(maxFiles, 31) : maxFiles
     });
     const out = [];
     for (const dateStr of dates) {
       const recs = await readDayRecords(tenantId, dateStr);
       for (const r of recs) {
-        if (matchesFilter(r, { q, kategori, status, startDate, endDate })) {
+        if (matchesFilter(r, { q, kategori, status, year, ageCategory, gender, startDate, endDate })) {
           out.push(r);
         }
       }
