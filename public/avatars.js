@@ -50,7 +50,7 @@
     overlay.style.zIndex = "9999";
     overlay.innerHTML = `
       <div class="modal-box" role="dialog" aria-modal="true" style="max-width:520px;">
-        <div class="modal-head" style="margin-bottom:14px;">
+        <div class="modal-header" style="margin-bottom:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
           <div>
             <h3 style="margin:0;font-size:18px;">Pilih Avatar Profil</h3>
             <p class="cp-toolbar-sub" style="margin:4px 0 0;">Pilih salah satu dari 10 avatar 2D bawaan Tokozie.</p>
