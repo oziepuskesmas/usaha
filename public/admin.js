@@ -1664,21 +1664,59 @@ function renderAdminEntriesTable() {
     adminEntriesPage * ADM_ENTRIES_PAGE_SIZE
   );
   tbody.innerHTML = slice.length
-    ? slice.map(r => `
+    ? slice.map((r, idx) => {
+        const jk = String(r.jenis_kelamin || "").trim() || "-";
+        const usia = String(r.kategori_usia || r.umur || "").trim() || "-";
+        const hasDetail = Boolean(r.pemeriksaan || r.raw_details);
+        const globalIdx = (adminEntriesPage - 1) * ADM_ENTRIES_PAGE_SIZE + idx;
+        return `
         <tr>
           <td>${esc(r.tanggal_pelayanan || r.tanggal_daftar || "-")}<br><span style="font-size:10.5px;color:var(--p-muted);">${fmtDateTime(r.created_at)}</span></td>
           <td><strong>${esc(r.tenant_name || "-")}</strong><br><span class="mono" style="font-size:10.5px;color:var(--p-muted);">${esc(r.faskes_code || "-")}</span></td>
           <td><strong>${esc(r.nama || "-")}</strong></td>
           <td class="mono">${esc(r.nik || "-")}</td>
           <td><span class="badge badge-plus">${esc(r.kategori || "UMUM")}</span></td>
+          <td style="font-size:12px;color:var(--p-muted);white-space:nowrap;">${esc(jk)} · ${esc(usia)}</td>
           <td class="mono">${esc(r.no_tiket || "-")}</td>
           <td><span class="badge ${String(r.status_pelayanan).includes("Selesai") ? "badge-pro" : "badge-warn"}">${esc(r.status_pelayanan || "-")}</span></td>
+          <td>${hasDetail ? `<button type="button" class="btn btn-secondary btn-sm" data-adm-view-exam="${globalIdx}">Lihat</button>` : `<span style="color:var(--p-muted);font-size:12px;">-</span>`}</td>
           <td>${esc(r.petugas_name || "-")}</td>
         </tr>
-      `).join("")
-    : `<tr><td colspan="8" class="empty-state">Belum ada hasil entrian pada filter ini.</td></tr>`;
+      `;
+      }).join("")
+    : `<tr><td colspan="10" class="empty-state">Belum ada hasil entrian pada filter ini.</td></tr>`;
   renderAdminEntriesPagination(totalRows, totalPages);
 }
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-adm-view-exam]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.admViewExam);
+  const rec = adminEntriesCache[idx];
+  if (!rec || !window.Swal?.fire) return;
+  const raw = rec.pemeriksaan || rec.raw_details || "";
+  let bodyHtml = "";
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      bodyHtml = Object.entries(parsed)
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--p-border);font-size:12.5px;"><span style="color:var(--p-muted);">${esc(k)}</span><strong style="color:var(--p-text);text-align:right;overflow-wrap:anywhere;">${esc(typeof v === "object" ? JSON.stringify(v) : String(v ?? "-"))}</strong></div>`)
+        .join("");
+    } else {
+      bodyHtml = `<pre style="text-align:left;white-space:pre-wrap;font-size:12px;margin:0;">${esc(String(raw || "-"))}</pre>`;
+    }
+  } catch (_) {
+    bodyHtml = `<pre style="text-align:left;white-space:pre-wrap;font-size:12px;margin:0;">${esc(String(raw || "-"))}</pre>`;
+  }
+  const tc = window.getEncoSwalColors?.() || { background: "#131822", color: "#f1f5f9" };
+  window.Swal.fire({
+    title: `Pemeriksaan · ${rec.nama || "Pasien"}`,
+    html: `<div style="text-align:left;max-height:60vh;overflow:auto;">${bodyHtml || "-"}</div>`,
+    background: tc.background,
+    color: tc.color,
+    confirmButtonText: "Tutup"
+  });
+});
 
 async function loadAdminEntries(resetPage = true) {
   if (resetPage) adminEntriesPage = 1;
