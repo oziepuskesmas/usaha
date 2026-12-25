@@ -201,45 +201,16 @@
 
         <!-- Tab 1: Entries -->
         <section id="tab-entries" class="panel-card" hidden>
-          <div class="cp-toolbar">
+          <!-- Header Ringkas + Tombol Aksi Utama -->
+          <div class="fin-head">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3>Rekam Hasil Entry Pasien</h3>
+                <h3 style="margin:0;">Rekam Hasil Entry Pasien</h3>
                 <span class="badge badge-pro" style="font-size:10px;">Selesai Diperiksa</span>
               </div>
-              <p class="cp-toolbar-sub">Hanya menampilkan &amp; merekam data pasien yang sudah selesai diperiksa beserta data pemeriksaannya.</p>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Menampilkan &amp; merekam data pasien yang sudah selesai diperiksa beserta data pemeriksaannya.</p>
             </div>
-            <div class="cp-toolbar-actions">
-              <select id="entry-year" class="select" style="width: 108px;" aria-label="Filter tahun">
-                <option value="2026">2026</option>
-              </select>
-              <select id="entry-kategori" class="select" style="width: 136px;" aria-label="Filter kategori">
-                <option value="ALL">Semua Kategori</option>
-                <option value="UMUM">UMUM</option>
-                <option value="SEKOLAH">SEKOLAH</option>
-              </select>
-              <select id="entry-age-category" class="select" style="width: 150px;" aria-label="Filter kategori usia">
-                <option value="ALL">Semua Usia</option>
-                <option value="BAYI">Bayi / Balita</option>
-                <option value="ANAK">Anak</option>
-                <option value="REMAJA">Remaja</option>
-                <option value="DEWASA">Dewasa</option>
-                <option value="LANSIA">Lansia</option>
-              </select>
-              <select id="entry-gender" class="select" style="width: 120px;" aria-label="Filter jenis kelamin">
-                <option value="ALL">Semua JK</option>
-                <option value="L">Laki-laki</option>
-                <option value="P">Perempuan</option>
-              </select>
-              <div class="entry-date-group">
-                <label for="entry-start-date" class="entry-date-label">Dari</label>
-                <input id="entry-start-date" type="date" class="input" style="width: 140px;" title="Filter dari tanggal entry" />
-              </div>
-              <div class="entry-date-group">
-                <label for="entry-end-date" class="entry-date-label">s/d</label>
-                <input id="entry-end-date" type="date" class="input" style="width: 140px;" title="Filter sampai tanggal entry" />
-              </div>
-              <input id="entry-search" class="input" style="width: 195px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+            <div class="fin-head-actions">
               <button id="btn-reset-entry-filter" class="btn btn-secondary btn-sm" type="button" title="Reset filter">Reset</button>
 
               <div class="export-wrap" id="export-wrap">
@@ -268,6 +239,46 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 <span>Hapus Semua</span>
               </button>
+            </div>
+          </div>
+
+          <!-- Baris Filter Lega & Rapi (Tidak Kepotong) -->
+          <div class="fin-filter-bar">
+            <div class="fin-filter-group">
+              <select id="entry-year" class="select" style="width: 108px;" aria-label="Filter tahun">
+                <option value="2026">2026</option>
+              </select>
+              <select id="entry-kategori" class="select" style="width: 162px;" aria-label="Filter kategori">
+                <option value="ALL">Semua Kategori</option>
+                <option value="UMUM">UMUM</option>
+                <option value="SEKOLAH">SEKOLAH</option>
+              </select>
+              <select id="entry-age-category" class="select" style="width: 150px;" aria-label="Filter kategori usia">
+                <option value="ALL">Semua Usia</option>
+                <option value="BAYI">Bayi / Balita</option>
+                <option value="ANAK">Anak</option>
+                <option value="REMAJA">Remaja</option>
+                <option value="DEWASA">Dewasa</option>
+                <option value="LANSIA">Lansia</option>
+              </select>
+              <select id="entry-gender" class="select" style="width: 128px;" aria-label="Filter jenis kelamin">
+                <option value="ALL">Semua JK</option>
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
+              </select>
+            </div>
+            <div class="fin-filter-group">
+              <div class="entry-date-group">
+                <label for="entry-start-date" class="entry-date-label">Dari</label>
+                <input id="entry-start-date" type="date" class="input" style="width: 140px;" title="Filter dari tanggal entry" />
+              </div>
+              <div class="entry-date-group">
+                <label for="entry-end-date" class="entry-date-label">s/d</label>
+                <input id="entry-end-date" type="date" class="input" style="width: 140px;" title="Filter sampai tanggal entry" />
+              </div>
+              <input id="entry-search" class="input" style="width: 210px;" placeholder="Cari NIK / Nama / Tiket..." aria-label="Cari hasil entry" />
+            </div>
+          </div>
             </div>
           </div>
           <div class="table-wrap">
