@@ -82,7 +82,7 @@ function switchAdminTab(target) {
     if (el) el.hidden = t !== target;
   });
   const encoKpi = document.getElementById("enco-kpi-strip");
-  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries" || target === "orders");
   document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
   document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
   document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
@@ -95,7 +95,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     const target = btn.dataset.tab;
     switchAdminTab(target);
     if (target === "entries") loadAdminEntries();
-    if (target === "orders") loadGlobalEnokOrders();
+    if (target === "orders") { loadOrders(); loadGlobalEnokOrders(); }
     if (target === "revenue") { loadRevenue(); loadGlobalEnokRevenue(); loadWithdrawals(); loadIpaymuBalance({ silent: true }); }
     if (target === "bans") loadBans();
     if (target === "redeem") { loadRedeemCodes(); loadGlobalRedeemScopes(); }
@@ -453,7 +453,7 @@ async function loadGlobalRedeemScopes() {
   } catch (_) {}
 }
 
-document.getElementById("btn-global-orders-refresh")?.addEventListener("click", loadGlobalEnokOrders);
+document.getElementById("btn-global-orders-refresh")?.addEventListener("click", () => { loadOrders(); loadGlobalEnokOrders(); });
 document.getElementById("btn-global-redeem-refresh")?.addEventListener("click", loadGlobalRedeemScopes);
 
 document.getElementById("global-ban-form")?.addEventListener("submit", async (e) => {
@@ -1445,19 +1445,45 @@ function renderPaymentMethodCell(o) {
   `;
 }
 
-async function loadOrders() {
-  const { ok, data } = await apiFetch("/api/saas/admin/orders");
-  if (!ok || !data.success) return;
-  document.getElementById("orders-tbody").innerHTML = (data.data || []).length
-    ? data.data
+let ordersCache = [];
+let ordersStatusFilter = "ALL";
+let enokOrdersCount = 0;
+
+function updateOrdersKpis() {
+  const pending = ordersCache.filter(o => o.status === "PENDING").length;
+  const paid = ordersCache.filter(o => o.status === "PAID").length;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  set("ord-kpi-pending", pending.toLocaleString("id-ID"));
+  set("ord-kpi-paid", paid.toLocaleString("id-ID"));
+  set("ord-kpi-total", (ordersCache.length + enokOrdersCount).toLocaleString("id-ID"));
+  set("ord-kpi-sub", `ENCO ${ordersCache.length} · ENOK ${enokOrdersCount}`);
+  set("ord-badge-enco", ordersCache.length);
+  set("ord-badge-enok", enokOrdersCount);
+}
+
+function renderOrdersTable() {
+  const tbody = document.getElementById("orders-tbody");
+  if (!tbody) return;
+  const q = (document.getElementById("ord-search")?.value || "").trim().toLowerCase();
+  const rows = ordersCache.filter(o => {
+    if (ordersStatusFilter === "PENDING" && o.status !== "PENDING") return false;
+    if (ordersStatusFilter === "PAID" && o.status !== "PAID") return false;
+    if (ordersStatusFilter === "FAILED" && !["CANCELLED", "EXPIRED", "FAILED"].includes(o.status)) return false;
+    if (q) {
+      const hay = `${o.id || ""} ${o.tenant_name || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  tbody.innerHTML = rows.length
+    ? rows
         .map(
           o => `
           <tr>
             <td><code>${esc(o.id)}</code></td>
-            <td>${esc(o.tenant_name)}</td>
-            <td><span class="badge badge-pro">PRO</span></td>
-            <td>${o.duration_days || 30} Hari</td>
-            <td>Rp ${Number(o.amount).toLocaleString("id-ID")}${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">Rp ${Number(o.original_amount).toLocaleString("id-ID")}</span>` : ""}</div>` : ""}</td>
+            <td><strong>${esc(o.tenant_name)}</strong></td>
+            <td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:10px;font-weight:800;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;background:rgba(14,165,233,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.38);">ENCO</span><span class="badge badge-pro">PRO · ${o.duration_days || 30} Hari</span></div></td>
+            <td><strong>Rp ${Number(o.amount).toLocaleString("id-ID")}</strong>${o.voucher_code ? `<div style="margin-top:4px;font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="badge badge-plus" style="font-size:10px;padding:1px 6px;">🎟 ${esc(o.voucher_code)}</span>${Number(o.original_amount) > Number(o.amount) ? `<span style="color:var(--p-muted);text-decoration:line-through;">Rp ${Number(o.original_amount).toLocaleString("id-ID")}</span>` : ""}</div>` : ""}</td>
             <td>${renderPaymentMethodCell(o)}</td>
             <td><span class="badge ${o.status === "PAID" ? "badge-pro" : (o.status === "CANCELLED" || o.status === "EXPIRED" || o.status === "FAILED") ? "badge-err" : "badge-warn"}">${o.status === "PAID" ? "LUNAS" : o.status === "PENDING" ? "MENUNGGU" : o.status === "CANCELLED" || o.status === "EXPIRED" ? "BATAL" : esc(o.status)}</span></td>
             <td>
@@ -1470,7 +1496,41 @@ async function loadOrders() {
         `
         )
         .join("")
-    : `<tr><td colspan="8" class="empty-state">Belum ada order.</td></tr>`;
+    : `<tr><td colspan="7" class="empty-state">Tidak ada order pada filter ini.</td></tr>`;
+}
+
+document.querySelectorAll("[data-ord-subtab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.ordSubtab;
+    document.querySelectorAll("[data-ord-subtab]").forEach(b => {
+      const active = b.dataset.ordSubtab === key;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    ["enco", "enok"].forEach(k => {
+      const pane = document.getElementById(`ord-pane-${k}`);
+      if (pane) pane.hidden = (k !== key);
+    });
+  });
+});
+
+document.querySelectorAll("#ord-status-pills [data-ord-status]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#ord-status-pills .filter-pill").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    ordersStatusFilter = btn.dataset.ordStatus || "ALL";
+    renderOrdersTable();
+  });
+});
+
+document.getElementById("ord-search")?.addEventListener("input", renderOrdersTable);
+
+async function loadOrders() {
+  const { ok, data } = await apiFetch("/api/saas/admin/orders");
+  if (!ok || !data.success) return;
+  ordersCache = data.data || [];
+  updateOrdersKpis();
+  renderOrdersTable();
 }
 
 window.approveOrder = async id => {

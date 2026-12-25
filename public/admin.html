@@ -668,43 +668,90 @@
 
         <!-- Tab 2: Persetujuan Order -->
         <section id="tab-orders" class="panel-card" hidden>
-          <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(52,211,153,0.34);background:rgba(16,185,129,0.08);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-              <div>
-                <strong style="color:#34d399;font-size:13.5px;">Order ENOK (Entry Otomatis ASIK)</strong>
-                <div style="font-size:11.5px;color:var(--p-muted);">Setujui atau tolak transaksi ENOK langsung dari sini.</div>
-              </div>
-              <button type="button" id="btn-global-orders-refresh" class="btn btn-secondary btn-sm">↻ Refresh Order ENOK</button>
+          <!-- Header Ringkas -->
+          <div class="fin-head">
+            <div>
+              <h3>Persetujuan Order</h3>
+              <p class="cp-toolbar-sub" style="margin:4px 0 0;">Konfirmasi pembayaran manual maupun verifikasi riwayat tagihan ENCO &amp; ENOK.</p>
             </div>
-            <div class="table-wrap" style="margin-top:0;">
+            <div class="fin-head-actions">
+              <button type="button" id="btn-global-orders-refresh" class="btn btn-secondary btn-sm">↻ Refresh Order</button>
+            </div>
+          </div>
+
+          <!-- 3 Kartu KPI Order -->
+          <div class="fin-mini-grid" style="margin-bottom:18px;">
+            <div class="fin-kpi-card">
+              <div class="fin-kpi-label">Menunggu Persetujuan</div>
+              <div class="fin-kpi-val" id="ord-kpi-pending" style="color:#fbbf24;">0</div>
+              <div class="fin-kpi-meta">Order perlu dicek admin</div>
+            </div>
+            <div class="fin-kpi-card fin-kpi-card--income">
+              <div class="fin-kpi-label">Total Lunas</div>
+              <div class="fin-kpi-val" id="ord-kpi-paid" style="color:#34d399;">0</div>
+              <div class="fin-kpi-meta">Transaksi terverifikasi</div>
+            </div>
+            <div class="fin-kpi-card fin-kpi-card--balance">
+              <div class="fin-kpi-label">Total Order</div>
+              <div class="fin-kpi-val" id="ord-kpi-total" style="color:#38bdf8;">0</div>
+              <div class="fin-kpi-meta" id="ord-kpi-sub">ENCO 0 · ENOK 0</div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab Order -->
+          <div class="fin-subtabs" role="tablist" aria-label="Bagian Order">
+            <button type="button" class="fin-subtab is-active" data-ord-subtab="enco" role="tab" aria-selected="true">
+              <span>ENCO</span>
+              <span class="fin-subtab-badge" id="ord-badge-enco">0</span>
+            </button>
+            <button type="button" class="fin-subtab" data-ord-subtab="enok" role="tab" aria-selected="false">
+              <span>ENOK</span>
+              <span class="fin-subtab-badge" id="ord-badge-enok">0</span>
+            </button>
+          </div>
+
+          <!-- Sub-tab 1: ENCO Orders -->
+          <div id="ord-pane-enco">
+            <div class="fin-filter-bar">
+              <div class="fin-filter-group">
+                <div class="filter-pills" id="ord-status-pills">
+                  <button type="button" class="filter-pill is-active" data-ord-status="ALL">Semua</button>
+                  <button type="button" class="filter-pill" data-ord-status="PENDING">Menunggu</button>
+                  <button type="button" class="filter-pill" data-ord-status="PAID">Lunas</button>
+                  <button type="button" class="filter-pill" data-ord-status="FAILED">Batal / Gagal</button>
+                </div>
+              </div>
+              <div class="fin-filter-group">
+                <input id="ord-search" class="input" style="width:230px;" placeholder="Cari invoice / puskesmas..." />
+              </div>
+            </div>
+
+            <div class="table-wrap">
               <table>
-                <thead><tr><th>ID Order</th><th>Akun ENOK</th><th>Paket</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
-                <tbody id="global-enok-orders-tbody"><tr><td colspan="6" class="empty-state">Memuat order ENOK...</td></tr></tbody>
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Puskesmas</th>
+                    <th>Aplikasi / Paket</th>
+                    <th>Nominal</th>
+                    <th>Pembayaran</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-tbody"></tbody>
               </table>
             </div>
           </div>
-          <div class="cp-toolbar">
-            <div>
-              <h3>Order Upgrade Paket</h3>
-              <p class="cp-toolbar-sub">Konfirmasi pembayaran manual maupun verifikasi riwayat tagihan Puskesmas.</p>
+
+          <!-- Sub-tab 2: ENOK Orders -->
+          <div id="ord-pane-enok" hidden>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID Order</th><th>Akun ENOK</th><th>Aplikasi / Paket</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody id="global-enok-orders-tbody"><tr><td colspan="6" class="empty-state">Belum ada order ENOK masuk.</td></tr></tbody>
+              </table>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Invoice</th>
-                  <th>Puskesmas</th>
-                  <th>Paket</th>
-                  <th>Durasi</th>
-                  <th>Nominal</th>
-                  <th>Pembayaran</th>
-                  <th>Status</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="orders-tbody"></tbody>
-            </table>
           </div>
         </section>
 
@@ -1693,6 +1740,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="/panel-ui.js?v=4"></script>
   <script src="/notify.js?v=10"></script>
-  <script src="/admin.js?v=36"></script>
+  <script src="/admin.js?v=37"></script>
 </body>
 </html>
