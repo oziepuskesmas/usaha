@@ -1,18 +1,18 @@
 (function () {
   const AVATARS = [
-    { id: "default", label: "Default", group: "Default" },
+    { id: "f1", label: "Perempuan 1", group: "Perempuan" },
+    { id: "f2", label: "Perempuan 2", group: "Perempuan" },
+    { id: "f3", label: "Perempuan 3", group: "Perempuan" },
+    { id: "f4", label: "Perempuan 4", group: "Perempuan" },
+    { id: "f5", label: "Perempuan 5", group: "Perempuan" },
     { id: "m1", label: "Laki-laki 1", group: "Laki-laki" },
     { id: "m2", label: "Laki-laki 2", group: "Laki-laki" },
     { id: "m3", label: "Laki-laki 3", group: "Laki-laki" },
     { id: "m4", label: "Laki-laki 4", group: "Laki-laki" },
-    { id: "m5", label: "Laki-laki 5", group: "Laki-laki" },
-    { id: "f1", label: "Perempuan 1", group: "Perempuan" },
-    { id: "f2", label: "Perempuan 2", group: "Perempuan" },
-    { id: "f3", label: "Perempuan 3", group: "Perempuan" },
-    { id: "f4", label: "Perempuan 4", group: "Perempuan" }
+    { id: "m5", label: "Laki-laki 5", group: "Laki-laki" }
   ];
 
-  const VALID_IDS = new Set(AVATARS.map(a => a.id));
+  const VALID_IDS = new Set(["default", ...AVATARS.map(a => a.id)]);
 
   function normalizeAvatarId(id) {
     const clean = String(id || "default").trim().toLowerCase();
@@ -20,7 +20,8 @@
   }
 
   function avatarUrl(id) {
-    return `/avatars/${normalizeAvatarId(id)}.svg`;
+    const norm = normalizeAvatarId(id);
+    return norm === "default" ? "/avatars/default.svg" : `/avatars/${norm}.png`;
   }
 
   function applyAvatarToElement(el, id) {

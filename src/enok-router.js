@@ -1081,7 +1081,7 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
 
   // PATCH /api/enok/auth/avatar
   if (method === "PATCH" && pathname === "/api/enok/auth/avatar") {
-    const allowed = new Set(["default", "m1", "m2", "m3", "m4", "m5", "f1", "f2", "f3", "f4"]);
+    const allowed = new Set(["default", "m1", "m2", "m3", "m4", "m5", "f1", "f2", "f3", "f4", "f5"]);
     const raw = String(body.avatar_id || body.avatarId || "default").trim().toLowerCase();
     const avatarId = allowed.has(raw) ? raw : "default";
     await env.DB
