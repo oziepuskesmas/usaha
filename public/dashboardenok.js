@@ -714,11 +714,36 @@
     }
   });
 
+  async function tryAdminSso() {
+    const adminToken = localStorage.getItem("enco_saas_token") || "";
+    if (!adminToken) return false;
+    try {
+      const res = await fetch("/api/enok/auth/sso", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + adminToken }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.token) {
+        setSession(data.token, data.user);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   fetchEnokAccessStatus();
   if (getToken()) {
     showPanel();
-    loadMe().then(() => { loadEntries(); loadEnokAnnouncements(); }).catch(() => showAuth());
+    loadMe().then(() => { loadEntries(); loadEnokAnnouncements(); }).catch(() => {
+      tryAdminSso().then((ok) => {
+        if (ok) { showPanel(); loadMe().then(() => { loadEntries(); loadEnokAnnouncements(); }).catch(() => showAuth()); }
+        else showAuth();
+      });
+    });
   } else {
-    showAuth();
+    tryAdminSso().then((ok) => {
+      if (ok) { showPanel(); loadMe().then(() => { loadEntries(); loadEnokAnnouncements(); }).catch(() => showAuth()); }
+      else showAuth();
+    });
   }
 })();

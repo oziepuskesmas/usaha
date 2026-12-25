@@ -1025,6 +1025,52 @@ async function handleEnokApi({ env, req, res, urlObj, method, body, telegramConf
     });
   }
 
+  // POST /api/enok/auth/sso (Khusus SUPERADMIN / ADMIN yang sudah login di dashboard admin/ENCO)
+  if (method === "POST" && pathname === "/api/enok/auth/sso") {
+    const rawToken = getBearerToken(req);
+    if (!rawToken) return json(res, 401, { success: false, error: "Token admin tidak ditemukan." });
+    const decoded = verifyJwt(rawToken);
+    if (!decoded || !decoded.userId) {
+      return json(res, 401, { success: false, error: "Token admin tidak valid." });
+    }
+    const saasUser = await env.DB
+      .prepare("SELECT id, email, full_name, password_hash, role, is_active FROM users WHERE id = ? AND is_active = 1 LIMIT 1")
+      .bind(decoded.userId)
+      .first();
+    if (!saasUser || !["SUPERADMIN", "ADMIN"].includes(String(saasUser.role || "").toUpperCase())) {
+      return json(res, 403, { success: false, error: "SSO hanya tersedia untuk akun SUPERADMIN / ADMIN." });
+    }
+    const emailLower = String(saasUser.email || "").trim().toLowerCase();
+    const uname = (emailLower.split("@")[0] || "superadmin").replace(/[^a-z0-9._-]/g, "");
+    const existing = await env.DB
+      .prepare("SELECT * FROM enok_users WHERE LOWER(email) = ? LIMIT 1")
+      .bind(emailLower)
+      .first();
+    let enokUser = existing;
+    if (existing) {
+      await env.DB
+        .prepare("UPDATE enok_users SET role = ?, status = 'ACTIVE', plan_code = 'SUPERADMIN', plan_label = 'Superadmin All-Access', expires_at = NULL, updated_at = datetime('now') WHERE id = ?")
+        .bind(saasUser.role, existing.id)
+        .run();
+      enokUser = await env.DB.prepare("SELECT * FROM enok_users WHERE id = ? LIMIT 1").bind(existing.id).first();
+    } else {
+      await env.DB
+        .prepare(`
+          INSERT INTO enok_users (username, email, full_name, phone, account_type, institution_name, password_hash, role, plan_code, plan_label, status, expires_at)
+          VALUES (?, ?, ?, '', 'INSTANSI', 'Superadmin All-Access', ?, ?, 'SUPERADMIN', 'Superadmin All-Access', 'ACTIVE', NULL)
+        `)
+        .bind(uname, emailLower, saasUser.full_name || "Superadmin", saasUser.password_hash || "", saasUser.role)
+        .run();
+      enokUser = await env.DB.prepare("SELECT * FROM enok_users WHERE LOWER(email) = ? LIMIT 1").bind(emailLower).first();
+    }
+    if (!enokUser) return json(res, 500, { success: false, error: "Gagal menyiapkan sesi SSO ENOK." });
+    const enokToken = signJwt(
+      { scope: "enok", uid: enokUser.id, role: enokUser.role, did: "web-sso-admin" },
+      30 * 86400
+    );
+    return json(res, 200, { success: true, token: enokToken, user: sanitizeUser(enokUser) });
+  }
+
   // Semua endpoint di bawah ini wajib login ENOK
   const auth = await authenticateEnok(env, req);
   if (!auth) {
