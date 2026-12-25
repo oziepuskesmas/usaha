@@ -108,7 +108,7 @@ function createIpaymuGateway(options = {}) {
         });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || Number(data.Status) !== 200 || !data.Data) {
-      throw new Error(data.Message || `Request iPaymu gagal (${res.status})`);
+      throw new Error(data.Message || data.error || `Request iPaymu gagal (${res.status})`);
     }
     return data.Data;
   }
