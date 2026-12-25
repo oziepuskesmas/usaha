@@ -82,7 +82,7 @@ function switchAdminTab(target) {
     if (el) el.hidden = t !== target;
   });
   const encoKpi = document.getElementById("enco-kpi-strip");
-  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries" || target === "orders" || target === "bans");
+  if (encoKpi) encoKpi.hidden = (target === "enok" || target === "access" || target === "accounts" || target === "entries" || target === "orders" || target === "bans" || target === "redeem");
   document.getElementById("eco-card-enco")?.classList.toggle("is-active", target !== "enok" && target !== "access");
   document.getElementById("eco-card-enok")?.classList.toggle("is-active", target === "enok");
   document.getElementById("eco-card-access")?.classList.toggle("is-active", target === "access");
@@ -457,6 +457,20 @@ document.getElementById("btn-global-orders-refresh")?.addEventListener("click", 
 document.getElementById("btn-open-ban-modal")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = false; });
 document.getElementById("btn-ban-modal-close")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = true; });
 document.getElementById("btn-ban-modal-cancel")?.addEventListener("click", () => { const m = document.getElementById("ban-modal"); if (m) m.hidden = true; });
+document.querySelectorAll("[data-rdm-subtab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.rdmSubtab;
+    document.querySelectorAll("[data-rdm-subtab]").forEach(b => {
+      const active = b.dataset.rdmSubtab === key;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    ["codes", "claims", "scopes"].forEach(k => {
+      const pane = document.getElementById(`rdm-pane-${k}`);
+      if (pane) pane.hidden = (k !== key);
+    });
+  });
+});
 document.getElementById("btn-global-redeem-refresh")?.addEventListener("click", loadGlobalRedeemScopes);
 
 document.getElementById("global-ban-form")?.addEventListener("submit", async (e) => {
