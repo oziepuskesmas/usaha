@@ -200,6 +200,11 @@
     document.getElementById("hdr-avatar-initials").textContent = init;
     document.getElementById("prof-avatar-initials").textContent = init;
     document.getElementById("acc-avatar-initials").textContent = init;
+    const isSuper = ["SUPERADMIN", "ADMIN"].includes(String(u.role || "").toUpperCase());
+    const adminLink = document.getElementById("link-enok-to-admin");
+    const encoLink = document.getElementById("link-enok-to-enco");
+    if (adminLink) adminLink.hidden = !isSuper;
+    if (encoLink) encoLink.hidden = !isSuper;
     document.getElementById("prof-name").textContent = u.fullName || u.username || "-";
     document.getElementById("prof-email").textContent = u.email || "-";
     document.getElementById("prof-role-badge").textContent = u.accountType || "PERSONAL";
