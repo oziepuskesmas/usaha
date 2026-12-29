@@ -11,7 +11,7 @@
     html, body {
       margin: 0;
       padding: 0;
-      height: 100%;
+      min-height: 100%;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background: #060b12;
       color: #f8fafc;
@@ -53,32 +53,71 @@
       -webkit-text-fill-color: transparent;
     }
 
-    /* Split-Screen Shell */
+    /* Stacking Cards Deck Shell */
     .split-shell {
       position: relative;
       display: flex;
+      flex-direction: column;
       width: 100%;
-      min-height: 100vh;
-      min-height: 100dvh;
-      overflow: hidden;
       background: #050a10;
     }
 
-    /* Individual Side Panel */
+    /* Individual Sticky Deck Card */
     .split-pane {
-      position: relative;
-      flex: 1 1 0%;
-      min-width: 0;
+      position: sticky;
+      top: 0;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 64px 44px 86px;
+      padding: 108px 44px 96px;
       text-decoration: none;
       color: inherit;
       overflow: hidden;
-      will-change: flex-grow, filter;
-      transition: flex-grow 0.95s cubic-bezier(0.16, 1, 0.3, 1), filter 0.75s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.6s ease;
+      will-change: transform, filter;
+      transition: filter 0.45s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.6s ease;
       outline: none;
+    }
+
+    .split-pane--enco {
+      z-index: 1;
+    }
+
+    .split-pane--enok {
+      z-index: 2;
+      border-top: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 32px 32px 0 0;
+      box-shadow:
+        0 -24px 64px -12px rgba(0, 0, 0, 0.82),
+        0 -4px 24px rgba(16, 185, 129, 0.12);
+    }
+
+    /* Scroll hint pill on first card */
+    .scroll-hint {
+      position: absolute;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #7dd3fc;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      pointer-events: none;
+      animation: tz-scroll-bob 2.2s ease-in-out infinite;
+    }
+    @keyframes tz-scroll-bob {
+      0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.78; }
+      50% { transform: translateX(-50%) translateY(5px); opacity: 1; }
     }
 
     /* Subtle sliding light sheen on hover */
@@ -553,6 +592,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </span>
       </div>
+      <span class="scroll-hint" aria-hidden="true">Scroll untuk ENOK ↓</span>
     </a>
 
     <!-- RIGHT: ENOK (Green) -->
