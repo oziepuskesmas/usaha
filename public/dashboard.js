@@ -1401,8 +1401,8 @@ async function loadDownloadMeta() {
   downloadMetaLoaded = true;
   try {
     const [apkRes, deskRes] = await Promise.allSettled([
-      fetch("https://apk.tokozie.web.id/apk/latest.json", { cache: "no-store" }),
-      fetch("https://apk.tokozie.web.id/desktop/latest.json", { cache: "no-store" })
+      fetch("https://github.com/oziepuskesmas/encosiap/releases/latest/download/apk-latest.json", { cache: "no-store" }),
+      fetch("https://github.com/oziepuskesmas/encosiap/releases/latest/download/desktop-latest.json", { cache: "no-store" })
     ]);
     if (apkRes.status === "fulfilled" && apkRes.value.ok) {
       const apk = await apkRes.value.json();
