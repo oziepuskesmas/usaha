@@ -3,6 +3,7 @@ import enokRouterPkg from "./enok-router.js";
 import d1AdapterPkg from "./d1-adapter.js";
 import ipaymuPkg from "./ipaymu.js";
 import entryStorePkg from "./entry-store.js";
+import dynamoBucketPkg from "./dynamo-bucket.js";
 import securityPkg from "./security.js";
 
 const { createRouter } = routerCorePkg;
@@ -10,6 +11,7 @@ const { handleEnokApi } = enokRouterPkg;
 const { createD1Adapter, createD1Wilayah } = d1AdapterPkg;
 const { createIpaymuGateway } = ipaymuPkg;
 const { createR2EntryStore } = entryStorePkg;
+const { createDynamoBucket } = dynamoBucketPkg;
 const { verifyAdminCookieAccess } = securityPkg;
 
 const ALLOWED_ADMIN_ORIGINS = new Set(["https://tokozie.web.id", "https://enco.web.id"]);
@@ -140,7 +142,7 @@ export default {
       const router = createRouter({
         db: createD1Adapter(env.DB),
         wilayah: createD1Wilayah(env.DB),
-        entryStore: createR2EntryStore(env.ENTRIES_R2),
+        entryStore: createR2EntryStore(createDynamoBucket(env) || env.ENTRIES_R2),
         telegramConfig: {
           botToken: env.TELEGRAM_BOT_TOKEN || "",
           chatId: env.TELEGRAM_CHAT_ID || "",
